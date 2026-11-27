@@ -39,7 +39,7 @@ const CUBRE = {
   contorno: ['contorno', 'oversize', 'no_convencional'],
   residencial: ['residencial'],
   remota: ['remota', 'area_remota', 'area_extendida'],
-  surge: ['surge'],
+  surge: ['surge', 'demanda_irregular'],
   ipf: ['ipf'],
   ddp: ['ddp'],
   derechos: ['derechos'],

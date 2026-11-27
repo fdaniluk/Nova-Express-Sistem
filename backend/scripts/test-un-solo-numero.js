@@ -94,7 +94,10 @@ async function main() {
   // Se crea el envío y después se le BORRA el fuel, que es como están los envíos cargados
   // antes de que el sistema lo congelara. Es el caso que producía el precio sin combustible.
   const env = await J('POST', '/api/envios', {
-    cliente_id: cli.id, fecha: '2026-08-07', courier: 'UPS', tipo_envio: 'exportacion',
+    // Fecha del 27/11/2026 o posterior: un bulto de 30 kg paga manejo, y desde ese día el
+    // manejo lleva el recargo por demanda de 2,25. Un envío anterior NO lo lleva (a propósito),
+    // así que con una fecha vieja este envío y la cotización de hoy difieren en 2,25 justos.
+    cliente_id: cli.id, fecha: '2026-11-27', courier: 'UPS', tipo_envio: 'exportacion',
     numero_guia: '1Z000REGLA0000001', pais_destino: 'Estados Unidos', servicio_ups: 'UPS_EXP',
     peso_real: 30, largo: 10, ancho: 10, alto: 10, fob: 0,
   });

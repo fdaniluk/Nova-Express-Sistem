@@ -88,6 +88,11 @@ function labelATipo(label) {
   if (l.startsWith('Área extendida'))                          return 'area_extendida';
   if (l.startsWith('DDP'))                                     return 'ddp';
   if (l.startsWith('Protección de documentos'))                return 'proteccion_doc';
+  // Extra por bultos irregulares de UPS (27/11/2026). Tipo PROPIO, no 'surge': el surge por
+  // kilo lleva combustible y este no; la revisión de facturas lo cruza con la familia del
+  // surge igual (anomalias-factura CUBRE.surge), porque la factura lo trae como
+  // "RECARGO POR DEMANDA-AD/-LA".
+  if (l.startsWith('Recargo por demanda'))                     return 'demanda_irregular';
   if (l.startsWith('Manejo adicional'))                        return 'manejo';
   if (l.startsWith('Paquete mayor tamaño') || l.includes('contorno')) return 'contorno';
   if (l.startsWith('Entrega residencial'))                     return 'residencial';

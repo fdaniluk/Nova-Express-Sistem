@@ -78,6 +78,22 @@ const CHINA_HK_MACAO=new Set(['China','Hong Kong','Macao']);
 // figuran en ninguna región (Egipto, Sudán, Irak, Irán, Afganistán, LATAM) quedan en 0.50
 // hasta que UPS aclare. Los nombres son los del sistema (ZONAS_UPS_I).
 const SURGE_IMPORT_NUEVO_DESDE='2026-09-27';
+// Actualización del 15-nov-2026 (comunicado UPS "Surge Emergency Fee", noviembre 2026):
+// solo suben dos filas de IMPORTACIÓN — China/HK/Macao 2.00 → 2.28 e India 1.70 → 1.96.
+// El resto de importación y toda la exportación quedan igual. Un envío anterior al 15/11
+// recotizado con su fecha mantiene la tarifa de septiembre.
+const SURGE_IMPORT_NOV26_DESDE='2026-11-15';
+// Cargo extraordinario por bultos irregulares (comunicado UPS de noviembre 2026, página 3:
+// "Demand Surcharge for Irregular Shipments", vigente en UPS desde el 27-sep-2026). Se SUMA
+// al recargo normal, por paquete, en expo e impo: +2.25 a cada bulto con Manejo adicional y
+// +18.00 a cada Paquete de Mayor Tamaño. En la factura viene como renglón aparte ("RECARGO
+// POR DEMANDA-AD" / "-LA"; visto en 28 guías entre oct y nov 2026). El cotizador lo suma
+// desde el 27-nov-2026 (OK de Felipe: "desde hoy, sin recalcular lo ya cotizado"); un envío
+// anterior recotizado con su fecha no lo lleva. Va a costo, sin ganancia ni fuel, igual que
+// el manejo adicional. Límites Máximos Excedidos (+201) no se cotiza: esos bultos se avisan.
+const UPS_DEMANDA_IRREG_DESDE='2026-11-27';
+const UPS_DEMANDA_MANEJO=2.25;
+const UPS_DEMANDA_MAYOR_TAMANO=18.00;
 const SURGE_I_EUROPA=new Set(['Albania','Alemania','Armenia','Austria','Belarús','Bélgica','Bosnia-Herzegovina','Bulgaria','Chipre','Croacia','Dinamarca','Eslovaquia','Eslovenia','España','Estonia','Finlandia','Francia','Georgia','Grecia','Hungría','Irlanda','Israel','Italia','Letonia','Liechtenstein','Lituania','Luxemburgo','Malta','Moldova','Mónaco','Montenegro','Noruega','Países Bajos','Polonia','Portugal','Reino Unido','República Checa','Rumania','Rusia','San Marino','Serbia','Suecia','Suiza','Turquía','Ucrania']);
 const SURGE_I_MEDIO_ORIENTE=new Set(['Arabia Saudita','Bahréin','Bangladesh','Jordania','Kuwait','Líbano','Nepal','Omán','Pakistán','Qatar','Sri Lanka']);
 const SURGE_I_ISMEA=new Set(['Angola','Azerbaiyán','Burkina Faso','Burundi','Benín','Botswana','Congo','Costa de Marfil','Camerún','Cabo Verde','Yibuti','Argelia','Eritrea','Etiopía','Gabón','Ghana','Gambia','Guinea','Guinea Ecuatorial','Guinea-Bissau','Kenia','Kirguistán','Comoros','Kazajistán','Liberia','Lesotho','Libia','Marruecos','Madagascar','Mali','Mauritania','Mauricio','Maldivas','Malaui','Mozambique','Namibia','Níger','Nigeria','Reunión','Ruanda','Seychelles','Sierra Leona','Senegal','Santo Tomé y Príncipe','Esuatini','Chad','Togo','Turkmenistán','Túnez','Tanzania','Uganda','Uzbekistán','Yemen','Mayotte','Sudáfrica','Zambia','Zimbabue','Emiratos Árabes Unidos']);
@@ -280,7 +296,7 @@ function getSurgeDHL(pais,tipo,pf,fecha){
 function getSurge(pais,tipo,pf,fecha){
   if(tipo==='import'){
     const f=fecha||hoyISO();
-    if(f>=SURGE_IMPORT_NUEVO_DESDE)return pf*getSurgeImportNuevo(pais);
+    if(f>=SURGE_IMPORT_NUEVO_DESDE)return pf*getSurgeImportNuevo(pais,f);
     if(pais==='Emiratos Árabes Unidos')return pf*3.30;
     if(ISMEA.has(pais))return pf*2.95;
     if(INDIA.has(pais))return pf*1.45;
@@ -292,9 +308,10 @@ function getSurge(pais,tipo,pf,fecha){
   return pf*0.50;
 }
 // Tarifa por kg de importación vigente desde el 27-sep-2026 (ver comentario de los sets).
-function getSurgeImportNuevo(pais){
-  if(CHINA_HK_MACAO.has(pais))return 2.00;
-  if(INDIA.has(pais))return 1.70;
+function getSurgeImportNuevo(pais,fecha){
+  const nov26=(fecha||hoyISO())>=SURGE_IMPORT_NOV26_DESDE;
+  if(CHINA_HK_MACAO.has(pais))return nov26?2.28:2.00;
+  if(INDIA.has(pais))return nov26?1.96:1.70;
   if(SURGE_I_OCEANIA.has(pais)||SURGE_I_RESTO_ASIA.has(pais))return 1.70;
   if(SURGE_I_MEDIO_ORIENTE.has(pais))return 2.95;
   if(SURGE_I_EUROPA.has(pais)||SURGE_I_ISMEA.has(pais))return 1.06;
@@ -736,6 +753,14 @@ function cotizarServicio(servicio, params) {
   const extras=[];
   if(manejoCount>0)  extras.push([`Manejo adicional (${manejoCount} bulto${manejoCount>1?'s':''})`,manejoCount*27.65]);
   if(contornoExtra>0)extras.push(['Paquete mayor tamaño — contorno >300 cm',contornoExtra]);
+  // Recargo por demanda de bultos irregulares (ver UPS_DEMANDA_IRREG_DESDE).
+  const mayorCount=Math.round(contornoExtra/120.10);
+  const demandaIrreg=(fecha||hoyISO())>=UPS_DEMANDA_IRREG_DESDE
+    ? parseFloat((manejoCount*UPS_DEMANDA_MANEJO+mayorCount*UPS_DEMANDA_MAYOR_TAMANO).toFixed(2)):0;
+  if(demandaIrreg>0){
+    const nb=manejoCount+mayorCount;
+    extras.push([`Recargo por demanda — bultos irregulares (${nb} bulto${nb>1?'s':''})`,demandaIrreg]);
+  }
   if(seguroObj.monto>0)extras.push(['Seguro',seguroObj.monto]);
   // Peso redondeado a 0,5 (y con el mínimo de mayor tamaño), el mismo que usa el flete: es
   // el peso facturable que UPS usa para el recargo por kilo (29/09/2026).
@@ -762,7 +787,7 @@ function cotizarServicio(servicio, params) {
     servicio:servicioLabel,zona,pf:pfRound,
     fleteBase,feeUSA,surge,surgeAmt:surge,flete,
     conGan,conGanLista,descuentoPct:descuento*100,descuentoMonto,subtotalConSurge,fuelMonto,extras,extrasTotal,total,
-    manejoCount,contornoExtra,contornoWarn,manejo,
+    manejoCount,contornoExtra,contornoWarn,manejo,demandaIrreg,
     seguro:seguroObj.monto,goGreen:0,dhlDimExtra:0,
     minPesoAplicado,minPesoExtra,avisosTope:topesUPS,
     modoVenta:usaPorKg?'por_kg':'porcentaje',
@@ -785,7 +810,7 @@ if(typeof module!=='undefined'&&module.exports){
     UPS_SAVER_ES_IT,UPS_SAVER_ES_PK,UPS_SAVER_IT_PK,
     resolverZona,
     getPesoVol,getDHL,getDHLBig,getDHLE50,getUPS,getUPSSaverEsIt,
-    getSurge,getSurgeImportNuevo,getSurgeDHL,DHL_DEMANDA_DESDE,DHL_DEMANDA_HASTA,SURGE_IMPORT_NUEVO_DESDE,calcSeguroUPS,calcSeguroDHL,calcSeguro,seguroPropioMonto,DHL_PROTECCION_DOC,calcDHLExtras,calcUPSDimExtras,calcImpuestos,calcZonaEntrega,normalizarEntrega,
+    getSurge,getSurgeImportNuevo,getSurgeDHL,DHL_DEMANDA_DESDE,DHL_DEMANDA_HASTA,SURGE_IMPORT_NUEVO_DESDE,SURGE_IMPORT_NOV26_DESDE,UPS_DEMANDA_IRREG_DESDE,UPS_DEMANDA_MANEJO,UPS_DEMANDA_MAYOR_TAMANO,calcSeguroUPS,calcSeguroDHL,calcSeguro,seguroPropioMonto,DHL_PROTECCION_DOC,calcDHLExtras,calcUPSDimExtras,calcImpuestos,calcZonaEntrega,normalizarEntrega,
     TOPES_PIEZA,calcTopesPieza,MSG_CONTORNO_UPS,
     cotizarServicio,
   };

@@ -949,7 +949,7 @@ async function chequeoRecargosCouriers(db) {
   for (const f of fuel) {
     detalle.push({ recargo: `${f.courier} · fuel`, estado: `${f.fuel_pct}% cargado${f.fecha_actualizacion ? ' el ' + fechaCorta(String(f.fecha_actualizacion).slice(0, 10)) : ''}`, donde: 'Configuración → Fuel (ups.com / dhl.com: recargo por combustible del mes)' });
   }
-  detalle.push({ recargo: 'UPS · surge fee (export e import)', estado: `tabla de importación vigente desde el ${fechaCorta(core.SURGE_IMPORT_NUEVO_DESDE)}`, donde: 'ups.com → recargos → "Surge fee"; se carga en shared/cotizador/cotizador-core.js' });
+  detalle.push({ recargo: 'UPS · surge fee (export e import)', estado: `tabla de importación vigente desde el ${fechaCorta(core.SURGE_IMPORT_NOV26_DESDE || core.SURGE_IMPORT_NUEVO_DESDE)}`, donde: 'ups.com → recargos → "Surge fee"; se carga en shared/cotizador/cotizador-core.js' });
   detalle.push({ recargo: 'UPS/DHL · áreas remotas y extendidas', estado: 'listas en el motor', donde: 'ups.com / dhl.com → áreas remotas; SURGE-Y-AREAS-UPS-SEP-2026.md' });
   if (severidad === 'ok' && !revisadoEsteMes) severidad = 'ambar';
   const resumen = severidad === 'rojo'

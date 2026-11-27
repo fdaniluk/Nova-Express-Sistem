@@ -56,6 +56,21 @@ check('import NUEVA Estados Unidos = 0.70', cerca(surgeN('Estados Unidos'), 0.70
 check('import NUEVA Canadá = 0.50', cerca(surgeN('Canadá'), 0.50), surgeN('Canadá'));
 check('el 26-sep todavía usa la vieja (China 0.70)', cerca(core.getSurge('China', 'import', 1, '2026-09-26'), 0.70));
 
+// Actualización del 15-nov-2026 (comunicado UPS de noviembre): solo China/HK/Macao e India.
+const surgeNov = (pais, tipo = 'import') => core.getSurge(pais, tipo, 1, '2026-11-15');
+check('import NOV-26 China = 2.28', cerca(surgeNov('China'), 2.28), surgeNov('China'));
+check('import NOV-26 Hong Kong y Macao = 2.28', cerca(surgeNov('Hong Kong'), 2.28) && cerca(surgeNov('Macao'), 2.28));
+check('import NOV-26 India = 1.96', cerca(surgeNov('India'), 1.96), surgeNov('India'));
+check('el 14-nov todavía cobra lo de septiembre (China 2.00, India 1.70)',
+  cerca(core.getSurge('China', 'import', 1, '2026-11-14'), 2.00) && cerca(core.getSurge('India', 'import', 1, '2026-11-14'), 1.70));
+check('sin fecha (hoy) ya cobra la de noviembre', cerca(core.getSurge('China', 'import', 1), 2.28), core.getSurge('China', 'import', 1));
+check('import NOV-26: el resto no cambia (Japón 1.70 · Australia 1.70 · Alemania 1.06 · E.A.U. 1.06 · Qatar 2.95 · Canadá 0.50 · EE.UU. 0.70)',
+  cerca(surgeNov('Japón'), 1.70) && cerca(surgeNov('Australia'), 1.70) && cerca(surgeNov('Alemania'), 1.06) && cerca(surgeNov('Emiratos Árabes Unidos'), 1.06)
+  && cerca(surgeNov('Qatar'), 2.95) && cerca(surgeNov('Canadá'), 0.50) && cerca(surgeNov('Estados Unidos'), 0.70));
+check('export NOV-26 no cambia (Israel 3.30 · E.A.U. 3.30 · Egipto 2.95 · EE.UU. 0.50 · China 0.50 · India 0.50)',
+  cerca(surgeNov('Israel', 'export'), 3.30) && cerca(surgeNov('Emiratos Árabes Unidos', 'export'), 3.30) && cerca(surgeNov('Egipto', 'export'), 2.95)
+  && cerca(surgeNov('Estados Unidos', 'export'), 0.50) && cerca(surgeNov('China', 'export'), 0.50) && cerca(surgeNov('India', 'export'), 0.50));
+
 // ISMEA es taxativo: los 14 del comunicado, ni uno más
 const ISMEA_OFICIAL = ['Afganistán', 'Arabia Saudita', 'Bahréin', 'Bangladesh', 'Egipto',
   'Irak', 'Jordania', 'Kuwait', 'Líbano', 'Nepal', 'Omán', 'Pakistán', 'Qatar', 'Sri Lanka'];
@@ -289,6 +304,51 @@ check('DHL tiene un solo cargo de zona: 40 o 0.80/kg',
   && cerca(zonaDe('DHL', 'Brasil', 'remota').monto, 40));
 check('DHL con 100 kg cobra 0.80/kg (80.00)',
   cerca(zonaDe('DHL', 'Brasil', 'remota', 100).monto, 80));
+
+// ── Recargo por demanda de bultos irregulares (comunicado UPS nov-2026, página 3) ──────
+console.log('\n7b. Recargo por demanda UPS por bultos irregulares (+2.25 manejo, +18 mayor tamaño)\n');
+{
+  const q = (bultos, extra = {}) => core.cotizarServicio('UPS_EXP', { ...base, pais: 'Estados Unidos', tipo: 'export', pf: 60, bultosProc: bultos, ...extra });
+  const linea = (r) => (r.extras || []).find(([n]) => /^Recargo por demanda/.test(n));
+  const sin = q([bulto(40, 30, 20, 10)]);
+  check('bulto común: no hay recargo por demanda de bultos', !linea(sin) && sin.demandaIrreg === 0);
+
+  const uno = q([bulto(60, 40, 30, 30)]);
+  check('1 bulto con manejo: 27.65 de manejo + 2.25 de recargo por demanda, en renglón aparte',
+    uno.manejoCount === 1 && linea(uno) && cerca(linea(uno)[1], 2.25) && cerca(uno.manejo, 27.65), JSON.stringify(uno.extras));
+  const tres = q([bulto(60, 40, 30, 30), bulto(60, 40, 30, 30), bulto(60, 40, 30, 30)]);
+  check('3 bultos con manejo: 6.75', linea(tres) && cerca(linea(tres)[1], 6.75) && /3 bultos/.test(linea(tres)[0]), JSON.stringify(linea(tres)));
+  const grande = q([bulto(260, 15, 12, 5)]);
+  check('paquete de mayor tamaño: 120.10 + 18.00 (y sin los 2.25 de manejo)',
+    cerca(grande.contornoExtra, 120.10) && linea(grande) && cerca(linea(grande)[1], 18), JSON.stringify(grande.extras));
+  const mixto = q([bulto(260, 15, 12, 5), bulto(60, 40, 30, 30)]);
+  check('uno de mayor tamaño + uno con manejo: 18 + 2.25 = 20.25', linea(mixto) && cerca(linea(mixto)[1], 20.25), JSON.stringify(linea(mixto)));
+
+  // A costo: ni ganancia ni fuel. El total sube exactamente el recargo.
+  const p = { fuelPct: 40, profitPct: 100 };
+  const conGan = q([bulto(60, 40, 30, 30)], p);
+  const viejo = q([bulto(60, 40, 30, 30)], { ...p, fecha: '2026-11-26' });
+  check('va a costo: con 100 % de ganancia y 40 % de fuel el total sube 2.25 justos', cerca(conGan.total - viejo.total, 2.25), (conGan.total - viejo.total).toFixed(4));
+  check('un envío anterior al 27/11 recotizado con su fecha no lo lleva', !linea(viejo) && viejo.demandaIrreg === 0);
+  check('desde el 27/11 sí', !!linea(q([bulto(60, 40, 30, 30)], { fecha: '2026-11-27' })));
+  const impo = core.cotizarServicio('UPS_EXP', { ...base, pais: 'Estados Unidos', tipo: 'import', pf: 60, bultosProc: [bulto(60, 40, 30, 30)] });
+  check('importación también lo lleva', linea(impo) && cerca(linea(impo)[1], 2.25));
+  const dhl = core.cotizarServicio('DHL', { ...base, pais: 'Estados Unidos', tipo: 'export', pf: 60, bultosProc: [bulto(60, 40, 30, 30)] });
+  check('DHL no lo lleva', !linea(dhl));
+  // El desglose del alta le pone tipo propio (no 'surge', que lleva fuel) y la revisión de
+  // facturas lo cruza con "RECARGO POR DEMANDA-AD" de la factura.
+  const calc = require('../src/services/calculos.service');
+  const anom = require('../src/utils/anomalias-factura');
+  const fn = calc.labelATipo || (calc._test && calc._test.labelATipo);
+  if (fn) check('el desglose lo guarda con tipo propio (demanda_irregular), no como surge', fn(linea(uno)[0]) === 'demanda_irregular', fn(linea(uno)[0]));
+  const detectar = anom.detectarAnomalias || anom;
+  const extrasEnvio = [{ tipo: 'surge', label: 'Recargo por demanda (surge)', monto: 14.5 }, { tipo: 'manejo', label: 'Manejo adicional (1 bulto)', monto: 27.65 }];
+  const factura = { cargos: [{ nombre: 'Additional Handling', monto: 27.65 }, { nombre: 'SURGE FEE - COM', monto: 14.5 }, { nombre: 'RECARGO POR DEMANDA-AD', monto: 6.75 }] };
+  const antes = detectar({ extras: extrasEnvio, seguro: 0, derechos: 0, peso_facturable: 30 }, { ...factura, peso_facturado: 30 });
+  const ahora = detectar({ extras: [...extrasEnvio, { tipo: 'demanda_irregular', label: 'Recargo por demanda — bultos irregulares (3 bultos)', monto: 6.75 }], seguro: 0, derechos: 0, peso_facturable: 30 }, { ...factura, peso_facturado: 30 });
+  check('revisión de facturas: sin el recargo previsto avisa la diferencia; con el recargo previsto, cruza y no avisa',
+    antes.some((a) => a.tipo === 'surge') && !ahora.some((a) => a.tipo === 'surge'), JSON.stringify({ antes: antes.map((a) => a.texto), ahora: ahora.map((a) => a.texto) }));
+}
 
 // COMPATIBILIDAD: esto es lo que protege a los envíos ya cargados
 console.log('\n8. Compatibilidad: los envíos ya cargados no cambian de precio\n');

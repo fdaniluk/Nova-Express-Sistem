@@ -98,6 +98,7 @@ const LABEL_ADICIONAL = {
   gogreen: 'GoGreen',
   manejo: 'Manejo adicional',
   contorno: 'Mayor tamaño',
+  demanda_irregular: 'Recargo por demanda (bultos irregulares)',
   remota: 'Área remota',
   // Los tipos que produce labelATipo (calculos.service): antes no tenían rótulo acá y el
   // Excel al cliente mostraba el label crudo del motor (29/09/2026).
