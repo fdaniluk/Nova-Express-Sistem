@@ -14,6 +14,13 @@
    test-pantalla-cotizacion-cliente.js espía cada fillText y controla que nada se encime
    ni se vaya del margen.
 
+   EMPROLIJADA (25/11/2026, Felipe: "quedó medio IA, más que nada con más de 1 bulto"):
+     · una sola tipografía (DM Sans): se fue la monoespaciada de los números y las medidas;
+     · los bultos ya no van en una caja con fondo y borde: es una tabla limpia, con los
+       bultos IGUALES y seguidos en un solo renglón ("Bultos 1 a 7 · c/u") y una fila Total;
+     · con esa tabla, la línea de medidas de arriba deja de repetir los kilos.
+   El resto (cabecera, desglose, leyenda, pie) queda donde estaba.
+
    USO:
      const canvas = await CotizacionImagen.dibujar({
        nombre,                 // nombre del cliente para la cabecera ('' = sin renglón)
@@ -92,8 +99,7 @@
       await Promise.all([
         document.fonts.load('600 15px "DM Sans"'), document.fonts.load('400 13px "DM Sans"'),
         document.fonts.load('700 14px "DM Sans"'), document.fonts.load('italic 400 10.5px "DM Sans"'),
-        document.fonts.load('600 23px "DM Mono"'), document.fonts.load('500 13px "DM Mono"'),
-        document.fonts.load('400 9.5px "DM Mono"'),
+        document.fonts.load('500 13px "DM Sans"'),
       ]);
     } catch (_) { /* sin la fuente se dibuja igual */ }
   }
@@ -139,16 +145,27 @@
     /* Panel de bultos (solo con más de uno): caja clara con título, encabezados de
        columna y una fila alineada por bulto. PANEL_PAD arriba/abajo adentro de la caja,
        H_BTIT el título + encabezados, H_BULTO cada fila, BULTOS_BOT el aire hasta el desglose. */
-    const H_BULTO = 19, H_BTIT = 34, PANEL_PAD = 10, BULTOS_BOT = 16;
-    const H_PANEL = bultos.length > 1 ? PANEL_PAD + H_BTIT + bultos.length * H_BULTO + PANEL_PAD : 0;
+    /* 25/11/2026: tabla limpia (sin caja). Los bultos iguales y seguidos van en UN renglón
+       ("Bultos 1 a 7 · c/u"): diez cajas iguales ya no son diez renglones repetidos.
+       H_BTIT los encabezados, H_BULTO cada renglón, H_BTOT la fila Total. */
+    const H_BULTO = 22, H_BTIT = 22, H_BTOT = 27, BULTOS_BOT = 14;
+    const gruposBultos = (() => {
+      const g = [];
+      bultos.forEach((b, i) => {
+        const num = Number(b.num) || i + 1;
+        const u = g[g.length - 1];
+        const igual = u && ['pr', 'l', 'a', 'al', 'pv', 'pf'].every((k) => Number(u.b[k]) === Number(b[k])) && u.hasta === num - 1;
+        if (igual) u.hasta = num; else g.push({ b, desde: num, hasta: num });
+      });
+      return g;
+    })();
+    const H_PANEL = bultos.length > 1 ? H_BTIT + gruposBultos.length * H_BULTO + H_BTOT : 0;
     const H_BULTOS = H_PANEL ? H_PANEL + BULTOS_BOT : 0;
     const filas = filasDe(d);
     /* La línea de medidas se arma en TRAMOS: el peso facturable es el dato que decide el
        precio, así que va en negrita y más oscuro (pedido del padre de Felipe, 20/08). */
     const metaTramos = (() => {
-      const prT = bultos.reduce((s, x) => s + (Number(x.pr) || 0), 0);
-      const pvT = bultos.reduce((s, x) => s + (Number(x.pv) || 0), 0);
-      const dir = tipo === 'export' ? 'Exportación' : 'Importación';
+            const dir = tipo === 'export' ? 'Exportación' : 'Importación';
       const cab = `Zona ${d.zona}`;
       if (bultos.length === 1) {
         const u = bultos[0];
@@ -159,10 +176,12 @@
           [` · 1 bulto · ${dir}${valor > 0 ? ` · FOB ${fmt(valor)}` : ''}`, false],
         ];
       }
+      /* Con varios bultos los kilos reales y volumétricos están en la tabla de abajo
+         (fila Total): acá queda solo lo que define el precio. */
       return [
-        [`${cab} · ${prT.toFixed(1)} kg real · ${pvT.toFixed(1)} kg vol · `, false],
+        [`${cab} · ${dir} · ${bultos.length} bultos · `, false],
         [`${pf.toFixed(1)} kg facturable`, true],
-        [` · ${bultos.length} bultos · ${dir}${valor > 0 ? ` · FOB ${fmt(valor)}` : ''}`, false],
+        [valor > 0 ? ` · FOB ${fmt(valor)}` : '', false],
       ];
     })();
 
@@ -203,7 +222,7 @@
     /* Hasta dónde llega lo escrito en el renglón: el país y el cartel +50 se van pegando a
        continuación, cada uno solo si entra antes del total. */
     let xFin = P + anchoNova + x.measureText(' – ' + nombreCorto(d.servicio)).width;
-    x.font = '600 23px "DM Mono", monospace';
+    x.font = '700 24px "DM Sans", sans-serif';
     const topeIzq = W - P - x.measureText(fmt(total)).width - 14;
     /* El PAÍS de destino, a continuación del servicio (pedido de Felipe, 29/09): al cliente
        la "zona 5" sola no le dice nada. Va en el renglón del courier y no en el de medidas,
@@ -234,14 +253,14 @@
       }
     }
     x.textAlign = 'right';
-    x.fillStyle = '#1a1916'; x.font = '600 23px "DM Mono", monospace';
+    x.fillStyle = '#1a1916'; x.font = '700 24px "DM Sans", sans-serif';
     x.fillText(fmt(total), W - P, yc + 2);
     x.textAlign = 'left';
     yc += H_META;
     /* La línea de medidas SE ACHICA lo justo para entrar de margen a margen (25/08). */
-    const TAM_META = 10.5;
+    const TAM_META = 11.5;
     const anchoMeta = metaTramos.reduce((suma, [txt, fuerte]) => {
-      x.font = (fuerte ? '500 ' : '400 ') + TAM_META + 'px "DM Mono", monospace';
+      x.font = (fuerte ? '600 ' : '400 ') + TAM_META + 'px "DM Sans", sans-serif';
       return suma + x.measureText(txt).width;
     }, 0);
     const tamMeta = anchoMeta > W - 2 * P
@@ -249,8 +268,8 @@
       : TAM_META;
     let xm = P;
     metaTramos.forEach(([txt, fuerte]) => {
-      x.font = (fuerte ? '500 ' : '400 ') + tamMeta + 'px "DM Mono", monospace';
-      x.fillStyle = fuerte ? (esDhl ? '#7a5f1f' : '#3d5a8a') : (esDhl ? '#a8853a' : '#7d92b5');
+      x.font = (fuerte ? '600 ' : '400 ') + tamMeta + 'px "DM Sans", sans-serif';
+      x.fillStyle = fuerte ? (esDhl ? '#7a5f1f' : '#2f4a78') : (esDhl ? '#94752f' : '#62779c');
       x.fillText(txt, xm, yc);
       xm += x.measureText(txt).width;
     });
@@ -267,37 +286,55 @@
     /* ── BULTOS (solo si hay más de uno) ──────────────────────────────────────────── */
     let y = hCab + CUERPO_TOP;
     if (H_BULTOS) {
-      const px = P, pw = W - P * 2;
-      x.fillStyle = esDhl ? '#fdf8ec' : '#eef3fb';
-      const rr = (rx, ry, rw, rh, r) => { x.beginPath(); x.moveTo(rx + r, ry); x.arcTo(rx + rw, ry, rx + rw, ry + rh, r); x.arcTo(rx + rw, ry + rh, rx, ry + rh, r); x.arcTo(rx, ry + rh, rx, ry, r); x.arcTo(rx, ry, rx + rw, ry, r); x.closePath(); };
-      rr(px, y, pw, H_PANEL, 6); x.fill();
-      x.strokeStyle = esDhl ? '#eedca0' : '#cddcf3'; x.lineWidth = 1;
-      rr(px + 0.5, y + 0.5, pw - 1, H_PANEL - 1, 6); x.stroke();
-      const cx = { num: px + 14, real: px + 110, med: px + 215, vol: px + 380, fact: px + pw - 14 };
-      const acento = esDhl ? '#7a5f1f' : '#3d5a8a';
-      const suave = esDhl ? '#a8853a' : '#7d92b5';
-      let yy = y + PANEL_PAD;
-      x.font = '700 10px "DM Sans", sans-serif'; x.fillStyle = acento; x.textAlign = 'left';
-      x.fillText('DETALLE DE BULTOS', cx.num, yy + 10);
-      yy += 20;
-      x.font = '500 10px "DM Mono", monospace'; x.fillStyle = suave;
-      x.fillText('kg real', cx.real, yy + 9);
-      x.fillText('medidas (cm)', cx.med, yy + 9);
-      x.fillText('kg vol', cx.vol, yy + 9);
-      x.textAlign = 'right'; x.fillText('kg facturable', cx.fact, yy + 9); x.textAlign = 'left';
-      yy += 14;
-      bultos.forEach((b, i) => {
-        const base = yy + 13;
-        x.font = '600 11px "DM Sans", sans-serif'; x.fillStyle = acento;
-        x.fillText(`Bulto ${b.num || i + 1}`, cx.num, base);
-        x.font = '400 11.5px "DM Mono", monospace'; x.fillStyle = '#5c5a54';
-        x.fillText(String(Number(b.pr)), cx.real, base);
+      const gris = '#8a8880', tinta = '#1a1916', cuerpo = '#44423d', linea = '#e2e0d8';
+      /* Columnas: el nombre a la izquierda; los números, alineados a la derecha cada uno
+         en su columna; las medidas arrancan parejas. */
+      const cx = { num: P, real: P + 250, med: P + 300, vol: P + 510, fact: W - P };
+      const sp = (v) => { try { x.letterSpacing = v; } catch (_) { /* navegador viejo */ } };
+      const kg = (n) => Number(n).toFixed(1);
+      let yy = y;
+      x.font = '600 9.5px "DM Sans", sans-serif'; x.fillStyle = gris; sp('0.5px');
+      x.textAlign = 'left'; x.fillText('BULTOS', cx.num, yy + 11);
+      x.fillText('MEDIDAS (CM)', cx.med, yy + 11);
+      x.textAlign = 'right';
+      x.fillText('PESO (KG)', cx.real, yy + 11);
+      x.fillText('VOLUMÉTRICO (KG)', cx.vol, yy + 11);
+      x.fillText('FACTURABLE (KG)', cx.fact, yy + 11);
+      x.textAlign = 'left'; sp('0px');
+      yy += H_BTIT;
+      x.fillStyle = linea; x.fillRect(P, yy - 4, W - P * 2, 1);
+      gruposBultos.forEach((g) => {
+        const b = g.b, base = yy + 15, varios = g.hasta > g.desde;
+        const etq = !varios ? `Bulto ${g.desde}` : (g.hasta === g.desde + 1 ? `Bultos ${g.desde} y ${g.hasta}` : `Bultos ${g.desde} a ${g.hasta}`);
+        x.font = '500 12px "DM Sans", sans-serif'; x.fillStyle = tinta;
+        x.fillText(etq, cx.num, base);
+        if (varios) {
+          const w = x.measureText(etq).width;
+          x.font = '400 11px "DM Sans", sans-serif'; x.fillStyle = gris;
+          x.fillText('· c/u', cx.num + w + 6, base);
+        }
+        x.font = '400 12px "DM Sans", sans-serif'; x.fillStyle = cuerpo;
         x.fillText(`${b.l} × ${b.a} × ${b.al}`, cx.med, base);
-        x.fillText(Number(b.pv).toFixed(1), cx.vol, base);
-        x.font = '600 11.5px "DM Mono", monospace'; x.fillStyle = '#1a1916'; x.textAlign = 'right';
-        x.fillText(Number(b.pf).toFixed(1), cx.fact, base); x.textAlign = 'left';
+        x.textAlign = 'right';
+        x.fillText(kg(b.pr), cx.real, base);
+        x.fillText(kg(b.pv), cx.vol, base);
+        x.fillText(kg(b.pf), cx.fact, base);
+        x.textAlign = 'left';
         yy += H_BULTO;
       });
+      /* Fila Total: lo que antes se repetía en la línea de medidas de la cabecera. */
+      x.fillStyle = linea; x.fillRect(P, yy + 2, W - P * 2, 1);
+      const baseT = yy + 20;
+      const suma = (k) => bultos.reduce((a, b) => a + (Number(b[k]) || 0), 0);
+      x.font = '600 12px "DM Sans", sans-serif'; x.fillStyle = tinta;
+      x.fillText(`Total · ${bultos.length} bultos`, cx.num, baseT);
+      x.textAlign = 'right';
+      x.font = '500 12px "DM Sans", sans-serif'; x.fillStyle = cuerpo;
+      x.fillText(kg(suma('pr')), cx.real, baseT);
+      x.fillText(kg(suma('pv')), cx.vol, baseT);
+      x.font = '700 12px "DM Sans", sans-serif'; x.fillStyle = tinta;
+      x.fillText(kg(pf), cx.fact, baseT);
+      x.textAlign = 'left';
       y += H_PANEL + BULTOS_BOT;
     }
 
@@ -311,7 +348,7 @@
       x.font = (esTot ? '700 14px' : (tipoF === 'subtotal' ? '500 13px' : '400 13px')) + ' "DM Sans", sans-serif';
       x.fillText(izq, P, base);
       x.fillStyle = '#1a1916';
-      x.font = (esTot ? '700 15px' : '500 13px') + ' "DM Mono", monospace';
+      x.font = (esTot ? '700 15px' : '500 13px') + ' "DM Sans", sans-serif';
       x.textAlign = 'right'; x.fillText(der, W - P, base); x.textAlign = 'left';
       y += H_FILA;
     });
@@ -358,12 +395,12 @@
         xTexto = P + w + 20;
       }
       if (conVal) {
-        x.fillStyle = '#9c9a94'; x.font = '400 9.5px "DM Mono", monospace';
+        x.fillStyle = '#8a8880'; x.font = '400 10.5px "DM Sans", sans-serif';
         x.fillText(fechaEmision, xTexto, yp + 29);
         x.fillText('válida hasta el ' + validaHasta, xTexto, yp + 43);
       }
       if (logo) {
-        x.fillStyle = '#9c9a94'; x.font = '400 9.5px "DM Mono", monospace'; x.textAlign = 'right';
+        x.fillStyle = '#8a8880'; x.font = '400 10.5px "DM Sans", sans-serif'; x.textAlign = 'right';
         x.fillText('Nova Express · Courier internacional', W - P, yp + 29);
         x.fillText('Buenos Aires · WhatsApp +54 9 11 6500-2047', W - P, yp + 43);
         x.textAlign = 'left';

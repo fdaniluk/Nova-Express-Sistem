@@ -541,3 +541,13 @@ td.tarifa-cell.salto { background: #fee2e2 !important; color: #b91c1c !important
 .tarifas-ultimo-aumento { font-size: 0.8rem; color: #555; margin: 0 0 .4rem; display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
 .tarifas-ultimo-aumento:empty { display: none; }
 .tarifas-ultimo-aumento button { margin:0; padding:.15rem .5rem; font-size:.72rem; }
+
+/* Arrastrar para copiar, como en Excel (27/11/2026). El cuadradito aparece al pasar por una
+   celda con valor, en edición; el rectángulo elegido se marca hasta soltar. */
+td.tarifa-cell .cell-fill { display: none; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; background: #2a3661; border: 1px solid #fff; cursor: crosshair; z-index: 1; }
+td.tarifa-cell:hover .cell-fill, td.tarifa-cell.fill-origen .cell-fill { display: block; }
+td.tarifa-cell.fill-sel { box-shadow: inset 0 0 0 2px #2a3661; background: #eaf1f8 !important; }
+td.tarifa-cell.fill-origen { box-shadow: inset 0 0 0 2px #ea6749; }
+body.rellenando, body.rellenando td.tarifa-cell { cursor: crosshair; user-select: none; }
+body.rellenando td.tarifa-cell:not(.fill-origen) .cell-fill { display: none; }
+#tarifas-grid.guardando-relleno { opacity: 0.6; pointer-events: none; }

@@ -566,8 +566,26 @@ async function main() {
   const b2 = trazos2.find((t) => /^Bulto 2$/.test(t.txt));
   check('la imagen lista Bulto 1 y Bulto 2', !!b1 && !!b2, trazos2.map((t) => t.txt.trim()).filter((s) => /Bulto/.test(s)).join(' | '));
   const filaB2 = trazos2.filter((t) => b2 && Math.abs(t.y - b2.y) < 1).map((t) => t.txt.trim());
-  check('cada renglón lleva peso real, medidas, vol y facturable del bulto', filaB2.includes('12') && filaB2.includes('40 × 30 × 20') && filaB2.includes('4.8') && filaB2.includes('12.0'), filaB2.join(' | '));
-  check('el panel tiene título y encabezados de columna', !!trazos2.find((t) => /DETALLE DE BULTOS/.test(t.txt)) && !!trazos2.find((t) => /^kg facturable$/.test(t.txt)));
+  check('cada renglón lleva peso real, medidas, vol y facturable del bulto', filaB2.includes('40 × 30 × 20') && filaB2.includes('4.8') && filaB2.filter((v) => v === '12.0').length === 2, filaB2.join(' | '));
+  // Emprolijada del 25/11/2026: tabla limpia (sin caja ni título suelto), con fila Total.
+  check('la tabla de bultos tiene encabezados de columna y fila Total', ['BULTOS', 'PESO (KG)', 'MEDIDAS (CM)', 'VOLUMÉTRICO (KG)', 'FACTURABLE (KG)'].every((h) => trazos2.some((t) => t.txt === h)) && trazos2.some((t) => /^Total · 2 bultos$/.test(t.txt)), trazos2.map((t) => t.txt.trim()).filter((v) => /BULTO|KG|Total/.test(v)).join(' | '));
+  check('la imagen usa una sola tipografía (sin monoespaciada)', trazos2.every((t) => !/Mono|monospace/i.test(t.font)), [...new Set(trazos2.map((t) => t.font).filter((f) => /Mono|monospace/i.test(f)))].join(' | '));
+  // Bultos iguales y seguidos: un solo renglón "Bultos 1 a 3 · c/u"; el distinto, aparte.
+  const agr = await page.evaluate(async () => {
+    const B = (pr, l, a, al, pv, pf) => ({ pr, l, a, al, pv, pf });
+    const t = []; const proto = CanvasRenderingContext2D.prototype; const orig = proto.fillText;
+    proto.fillText = function (txt, xx, yy) { t.push({ txt: String(txt), x: xx, y: yy, align: this.textAlign }); return orig.apply(this, arguments); };
+    try {
+      await CotizacionImagen.dibujar({ nombre: 'Prueba', servicio: 'UPS Worldwide Expedited', zona: 3, pais: 'Guatemala', pf: 80.5, total: 700, flete: 480, surge: 0, subtotal: 480, fuel_pct: 39, fuel_monto: 187.2, extras: [],
+        bultos: [B(22.6, 46, 35, 21, 6.8, 23), B(22.6, 46, 35, 21, 6.8, 23), B(22.6, 46, 35, 21, 6.8, 23), B(11.3, 46, 35, 21, 6.8, 11.5)], tipo: 'export', valor: 300 });
+    } finally { proto.fillText = orig; }
+    return t;
+  });
+  const fila = (re) => { const o = agr.find((t) => re.test(t.txt)); return o ? agr.filter((t) => Math.abs(t.y - o.y) < 1).map((t) => t.txt.trim()) : []; };
+  check('3 bultos iguales seguidos van en un renglón "Bultos 1 a 3 · c/u" con los valores de cada uno', fila(/^Bultos 1 a 3$/).includes('· c/u') && fila(/^Bultos 1 a 3$/).includes('22.6') && fila(/^Bultos 1 a 3$/).includes('23.0') && !agr.some((t) => /^Bulto [123]$/.test(t.txt)), fila(/^Bultos 1 a 3$/).join(' | '));
+  check('el bulto distinto va en su renglón, con su número real (Bulto 4)', fila(/^Bulto 4$/).includes('11.3') && fila(/^Bulto 4$/).includes('11.5'), fila(/^Bulto 4$/).join(' | '));
+  check('la fila Total suma todos los bultos: 79.1 kg reales, 27.2 vol y 80.5 facturables', fila(/^Total · 4 bultos$/).includes('79.1') && fila(/^Total · 4 bultos$/).includes('27.2') && fila(/^Total · 4 bultos$/).includes('80.5'), fila(/^Total · 4 bultos$/).join(' | '));
+  check('ningún texto de la tabla se va del margen (28 px de cada lado, ancho 680)', await page.evaluate((tr) => { const m = document.createElement('canvas').getContext('2d'); return tr.every((o) => o.align === 'right' ? o.x <= 652.5 : o.x >= 27.5); }, agr));
   const tot2 = trazos2.find((t) => /^Total$/.test(t.txt)) || trazos2.find((t) => /Precio|TOTAL/i.test(t.txt));
   check('los bultos van arriba del desglose y no lo pisan', !!b2 && (!tot2 || tot2.y > b2.y + 10));
   const choques2 = [];

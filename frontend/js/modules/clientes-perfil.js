@@ -1114,9 +1114,10 @@
         const val = ob ? (unidadTodas === 'kg' ? ob.precio_kg : ob.profit_pct) : null;
         let extra = unidadTodas === 'kg' && propio && val === 0 ? ' cero' : '';
         html += `<td class="${banda.vieja ? 'celda-vieja' : 'tarifa-cell'} col-todas ${propio ? 'propio' : 'heredado sin-valor'}${extra}"`
-          + ` ${dataST} data-zona="" data-min="${banda.min}" data-max="${maxAttr}"`
+          + ` ${dataST} data-zona="" data-min="${banda.min}" data-max="${maxAttr}" data-val="${propio && val !== null ? val : ''}"`
           + ` title="${editando === null ? 'Precio de este tramo para las seis zonas.' : 'Precio de este tramo para las seis zonas. Hacé clic para ponerlo.'}">`
           + `${propio && editando !== null ? '<span class="cell-del" title="Quitar el precio de todas las zonas">✕</span>' : ''}`
+          + `${propio && editando !== null && !banda.vieja ? ASA_RELLENO : ''}`
           + `<span class="cell-val">${propio ? formatoValor(val, unidadTodas) : '—'}</span></td>`;
       }
 
@@ -1135,9 +1136,10 @@
           : (ef.pisada ? ef.pisada + ' Clic para cambiarla.' : 'Hacé clic para cambiar el valor de esta zona');
         if (banda.vieja) cls = cls.replace('tarifa-cell', 'celda-vieja');
         if (saltoEn.has(`${zona}|${banda.max === null ? `${banda.min}+` : `${banda.min}-${banda.max}`}`)) cls += ' salto';
-        html += `<td class="${cls}" ${dataST} data-zona="${zona}" data-min="${banda.min}" data-max="${maxAttr}"`
+        const asa = editando !== null && !banda.vieja && ef.val !== null && ef.val !== undefined ? ASA_RELLENO : '';
+        html += `<td class="${cls}" ${dataST} data-zona="${zona}" data-min="${banda.min}" data-max="${maxAttr}" data-val="${ef.val !== null && ef.val !== undefined ? ef.val : ''}"`
           + ` title="${banda.vieja ? 'Tramo viejo: se cobra igual que siempre, pero no se puede editar desde acá.' : title}">`
-          + `${banda.vieja ? '' : del}<span class="cell-val">${banda.vieja ? '' : formatoValor(ef.val, ef.unidad)}</span></td>`;
+          + `${banda.vieja ? '' : del}${asa}<span class="cell-val">${banda.vieja ? '' : formatoValor(ef.val, ef.unidad)}</span></td>`;
       });
       html += '</tr>';
     });
@@ -1157,7 +1159,7 @@
       <button class="vista-btn ${editando === null ? 'on' : ''}" data-vista="cobra">Lo que se cobra</button>
       <button class="vista-btn ${editando === 'pct' ? 'on' : ''}" data-vista="pct">Editar porcentaje</button>
       <button class="vista-btn ${editando === 'kg' ? 'on' : ''}" data-vista="kg">Editar precio por kilo</button>
-      ${editando === null ? '' : `<span class="tarifas-hint" style="flex-basis:auto">${editando === 'kg' ? 'Editando los PRECIOS POR KILO: clic en una celda; la ✕ quita ese precio.' : 'Editando los PORCENTAJES: clic en una celda; la ✕ quita ese valor.'}</span>`}
+      ${editando === null ? '' : `<span class="tarifas-hint" style="flex-basis:auto">${editando === 'kg' ? 'Editando los PRECIOS POR KILO: clic en una celda; la ✕ quita ese precio.' : 'Editando los PORCENTAJES: clic en una celda; la ✕ quita ese valor.'} Para copiar un valor a varias celdas, arrastrá el cuadradito de la esquina de abajo.</span>`}
     </div>`;
     for (const s of SERVICIOS_MATRIZ) {
       html += `<div class="tarifa-seccion" id="sec-${s.serv}">`;
@@ -1217,7 +1219,8 @@
     if (editando !== null) {
       wrap.querySelectorAll('td.tarifa-cell').forEach((td) => {
         td.addEventListener('click', (e) => {
-          if (e.target.classList.contains('cell-del')) return;
+          if (e.target.classList.contains('cell-del') || e.target.classList.contains('cell-fill')) return;
+          if (Date.now() - rellenoSoltado < 300) return; // el clic que cierra un arrastre no abre el editor
           abrirEditorCelda(td);
         });
       });
@@ -1369,6 +1372,147 @@
     input.addEventListener('blur', confirmar);
   }
 
+  // ── Arrastrar para copiar, como en Excel (27/11/2026, Felipe) ──────────────
+  // "Supongamos que a un cliente le quiero poner 50 % en zona 1 a 4 y de 5 a 50 kg: escribo
+  // en uno de los casilleros, arrastro y se rellenan los casilleros seleccionados."
+  // En edición, cada celda con valor tiene un cuadradito abajo a la derecha. Se arrastra y
+  // el valor de ESA celda se copia a todo el rectángulo. Reglas:
+  //   · no sale de su tabla (un servicio y expo/impo por vez);
+  //   · desde una zona se copia a zonas; desde "Todas", solo a la columna "Todas";
+  //   · los tramos viejos (fuera del juego del cliente) no se tocan;
+  //   · si pisa celdas que ya tenían OTRO valor propio, pregunta antes;
+  //   · nada se graba hasta soltar; Escape cancela.
+  // Los % van en un solo pedido (el /bulk, que valida todo antes de grabar: o entran todas
+  // o ninguna). Los precios por kilo van de a tandas por el mismo camino que la carga a mano.
+  const ASA_RELLENO = '<span class="cell-fill" title="Arrastrá para copiar este valor a otras celdas"></span>';
+  let relleno = null;        // { origen, valor, celdas, x, y, timer }
+  let rellenoSoltado = 0;    // cuándo se soltó el último arrastre
+
+  function celdasDelRelleno(origen, destino) {
+    const tabla = origen.closest('table');
+    if (!destino || destino.closest('table') !== tabla) return null;
+    const filas = [...tabla.tBodies[0].rows];
+    const f0 = filas.indexOf(origen.parentNode);
+    const f1 = filas.indexOf(destino.parentNode);
+    if (f0 < 0 || f1 < 0) return null;
+    const enTodas = origen.dataset.zona === '';
+    const z0 = enTodas ? null : Number(origen.dataset.zona);
+    const z1 = enTodas ? null : (destino.dataset.zona === '' ? TARIFAS_ZONAS[0] : Number(destino.dataset.zona));
+    const out = [];
+    for (let f = Math.min(f0, f1); f <= Math.max(f0, f1); f++) {
+      filas[f].querySelectorAll('td.tarifa-cell').forEach((td) => {
+        if (enTodas) { if (td.dataset.zona === '') out.push(td); return; }
+        if (td.dataset.zona === '') return;
+        const z = Number(td.dataset.zona);
+        if (z >= Math.min(z0, z1) && z <= Math.max(z0, z1)) out.push(td);
+      });
+    }
+    return out;
+  }
+
+  function pintarRelleno() {
+    document.querySelectorAll('#tarifas-grid td.fill-sel').forEach((td) => td.classList.remove('fill-sel'));
+    if (!relleno) return;
+    relleno.celdas.forEach((td) => td.classList.add('fill-sel'));
+  }
+
+  function moverRelleno() {
+    if (!relleno) return;
+    const bajo = document.elementFromPoint(relleno.x, relleno.y);
+    const td = bajo && bajo.closest ? bajo.closest('td.tarifa-cell') : null;
+    const celdas = td ? celdasDelRelleno(relleno.origen, td) : null;
+    if (celdas && celdas.length) { relleno.celdas = celdas; pintarRelleno(); }
+  }
+
+  function terminarRelleno() {
+    if (!relleno) return null;
+    const r = relleno;
+    clearInterval(r.timer);
+    relleno = null;
+    rellenoSoltado = Date.now();
+    document.body.classList.remove('rellenando');
+    r.origen.classList.remove('fill-origen');
+    return r;
+  }
+
+  async function soltarRelleno() {
+    const r = terminarRelleno();
+    if (!r) return;
+    const destinos = r.celdas.filter((td) => td !== r.origen);
+    if (!destinos.length) { pintarRelleno(); return; }
+    const unidad = editando;
+    const pisa = destinos.filter((td) => td.classList.contains('propio') && td.dataset.val !== '' && Number(td.dataset.val) !== r.valor).length;
+    if (pisa && !window.confirm(`${pisa === 1 ? 'Una de esas celdas ya tiene' : `${pisa} de esas celdas ya tienen`} otro valor cargado. ¿Pisar con ${formatoValor(r.valor, unidad)}?`)) {
+      pintarRelleno();
+      return;
+    }
+    const serv = r.origen.dataset.serv;
+    const tipo = r.origen.dataset.tipo;
+    const coords = destinos.map((td) => coordsDeCelda(td));
+    document.getElementById('tarifas-grid').classList.add('guardando-relleno');
+    try {
+      if (unidad === 'kg') {
+        for (let i = 0; i < coords.length; i += 4) {
+          await Promise.all(coords.slice(i, i + 4).map((c) => NovaAPI.clientes.tarifaKg.guardar(clienteId, { servicio: serv, tipo, ...c, precio_kg: r.valor })));
+        }
+      } else {
+        await NovaAPI.put(`/clientes/${clienteId}/profit-matrix/bulk`, { servicio: serv, tipo, celdas: coords.map((c) => ({ ...c, profit_pct: r.valor })) });
+      }
+      NovaUtils.showAlert(alertBox, `Listo: ${formatoValor(r.valor, unidad)} copiado a ${destinos.length === 1 ? 'una celda' : `${destinos.length} celdas`}.`, 'success');
+    } catch (err) {
+      NovaUtils.showAlert(alertBox, err.message);
+    }
+    document.getElementById('tarifas-grid').classList.remove('guardando-relleno');
+    await cargarMatriz();
+  }
+
+  function bindRelleno() {
+    const wrap = document.getElementById('tarifas-grid');
+    if (!wrap) return;
+    wrap.addEventListener('mousedown', (e) => {
+      const asa = e.target.closest ? e.target.closest('.cell-fill') : null;
+      if (!asa || editando === null || e.button !== 0) return;
+      const td = asa.closest('td.tarifa-cell');
+      if (!td || td.dataset.val === '' || td.dataset.val === undefined) return;
+      const valor = Number(td.dataset.val);
+      if (!Number.isFinite(valor)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      relleno = { origen: td, valor, celdas: [td], x: e.clientX, y: e.clientY, timer: null };
+      td.classList.add('fill-origen');
+      document.body.classList.add('rellenando');
+      pintarRelleno();
+      // Si el puntero llega al borde, la página (o la tabla larga, que tiene scroll propio)
+      // se corre sola, para poder arrastrar hasta tramos que no entran en pantalla.
+      relleno.timer = setInterval(() => {
+        if (!relleno) return;
+        const caja = relleno.origen.closest('.tarifas-grid-wrap.largo');
+        const margen = 45;
+        let movio = false;
+        if (caja) {
+          const rc = caja.getBoundingClientRect();
+          if (relleno.y > rc.bottom - margen && caja.scrollTop < caja.scrollHeight - caja.clientHeight) { caja.scrollTop += 22; movio = true; }
+          else if (relleno.y < rc.top + margen + 30 && caja.scrollTop > 0) { caja.scrollTop -= 22; movio = true; }
+        }
+        if (!movio) {
+          if (relleno.y > window.innerHeight - margen) { window.scrollBy(0, 22); movio = true; }
+          else if (relleno.y < margen) { window.scrollBy(0, -22); movio = true; }
+        }
+        if (movio) moverRelleno();
+      }, 40);
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!relleno) return;
+      relleno.x = e.clientX;
+      relleno.y = e.clientY;
+      moverRelleno();
+    });
+    document.addEventListener('mouseup', () => { if (relleno) soltarRelleno(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && relleno) { terminarRelleno(); pintarRelleno(); }
+    });
+  }
+
   async function borrarCelda(td) {
     const coords = coordsDeCelda(td);
     const cuerpo = {
@@ -1412,6 +1556,7 @@
 
   function bindTarifas() {
     bindPaso();
+    bindRelleno();
     const btnEditar = document.getElementById('btn-editar-tarifas');
     const panel = document.getElementById('tarifas-panel');
     const tabs = document.getElementById('tarifas-tabs');
