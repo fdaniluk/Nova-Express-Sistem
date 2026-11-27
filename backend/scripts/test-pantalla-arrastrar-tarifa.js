@@ -72,6 +72,8 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   // 1) Escape cancela: no se graba nada.
   await arrastrar(sel(1, t0.min), sel(3, tramos[2].min), { soltar: false });
   const marcadas = await page.locator('td.fill-sel').count();
+  const cartel = await page.textContent('#relleno-cartel').catch(() => '');
+  check('un cartel dice el rango exacto antes de soltar', new RegExp(`50% → Zona 1 a 3 · ${t0.min} a ${tramos[2].max} kg · 9 celdas`).test(cartel), cartel);
   await page.keyboard.press('Escape'); await page.mouse.up(); await esperar(500);
   check('mientras se arrastra se marca el rectángulo (3 zonas × 3 tramos = 9)', marcadas === 9, String(marcadas));
   check('Escape cancela: no se grabó nada ni quedó el editor abierto', (await pct()).length === 2 && (await page.locator('td.tarifa-cell input').count()) === 0 && (await page.locator('td.fill-sel').count()) === 0, String((await pct()).length));
@@ -101,6 +103,27 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await arrastrar(sel(6, tramos[1].min), sel(5, t0.min));
   o = await pct();
   check('arrastrar hacia arriba y a la izquierda también copia', en(5, t0.min) && en(5, t0.min).profit_pct === 50 && en(6, t0.min) && en(6, t0.min).profit_pct === 50);
+
+  // 4b) Soltar con la celda de destino cerca del borde de abajo de la pantalla NO agarra una
+  // fila de más (pasó el 27/11: la página se corría sola y entraba el tramo siguiente).
+  {
+    const d = sel(1, t0.min, 'UPS_SAVER'); const h = sel(2, tramos[2].min, 'UPS_SAVER');
+    await J('PUT', `/clientes/${cli.id}/profit-matrix`, { servicio: 'UPS_SAVER', tipo: 'export', zona: 1, peso_min: t0.min, peso_max: t0.max, profit_pct: 65 });
+    await page.reload(); await page.waitForSelector('#btn-editar-tarifas'); await page.click('#btn-editar-tarifas'); await page.waitForSelector('#tarifas-vista .vista-btn', { state: 'visible' }); await esperar(600);
+    await page.click('.vista-btn[data-vista="pct"]'); await esperar(400);
+    // Se acomoda la página para que el destino quede a ~20 px del borde de abajo.
+    await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); window.scrollBy(0, r.bottom - (window.innerHeight - 20)); }, h);
+    await esperar(200);
+    await page.hover(d);
+    const asa = await page.locator(`${d} .cell-fill`).boundingBox();
+    await page.mouse.move(asa.x + asa.width / 2, asa.y + asa.height / 2); await page.mouse.down();
+    const b = await page.locator(h).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+    await esperar(700); // quieto ahí un rato: no tiene que correrse solo
+    await page.mouse.up(); await esperar(900);
+    const s = await pct('UPS_SAVER');
+    check('soltar cerca del borde de abajo copia solo lo marcado (2 zonas × 3 tramos)', s.length === 6 && s.every((x) => x.profit_pct === 65 && x.peso_min <= tramos[2].min), JSON.stringify(s.map((x) => [x.zona, x.peso_min])));
+  }
 
   // 5) El motor cobra lo copiado.
   const res = await J('GET', `/clientes/${cli.id}/profit-resolve?servicio=DHL&tipo=export&zona=3&pf=${t4.max}`);

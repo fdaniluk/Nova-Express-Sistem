@@ -1410,10 +1410,32 @@
     return out;
   }
 
+  // Qué se está por copiar, en palabras: "50% → Zona 1 a 4 · 5 a 50 kg · 28 celdas". Es plata:
+  // el rango exacto se lee antes de soltar, no se adivina por el dibujo.
+  function textoRelleno(r) {
+    const zonas = [...new Set(r.celdas.map((td) => td.dataset.zona))];
+    const mins = r.celdas.map((td) => Number(td.dataset.min));
+    const tope = r.celdas.reduce((m, td) => (m === null || td.dataset.max === '' ? null : Math.max(m, Number(td.dataset.max))), 0);
+    const desde = Math.min(...mins);
+    const zTxt = zonas[0] === '' ? 'Todas las zonas'
+      : (zonas.length === 1 ? `Zona ${zonas[0]}` : `Zona ${Math.min(...zonas.map(Number))} a ${Math.max(...zonas.map(Number))}`);
+    const kgTxt = tope === null ? `desde ${desde} kg` : `${desde} a ${tope} kg`;
+    return `${formatoValor(r.valor, editando)} → ${zTxt} · ${kgTxt} · ${r.celdas.length === 1 ? '1 celda' : `${r.celdas.length} celdas`}`;
+  }
+
   function pintarRelleno() {
     document.querySelectorAll('#tarifas-grid td.fill-sel').forEach((td) => td.classList.remove('fill-sel'));
-    if (!relleno) return;
+    let cartel = document.getElementById('relleno-cartel');
+    if (!relleno) { if (cartel) cartel.remove(); return; }
     relleno.celdas.forEach((td) => td.classList.add('fill-sel'));
+    if (!cartel) {
+      cartel = document.createElement('div');
+      cartel.id = 'relleno-cartel';
+      document.body.appendChild(cartel);
+    }
+    cartel.textContent = textoRelleno(relleno);
+    cartel.style.left = `${Math.min(relleno.x + 16, window.innerWidth - 330)}px`;
+    cartel.style.top = `${Math.max(relleno.y - 38, 6)}px`;
   }
 
   function moverRelleno() {
@@ -1421,7 +1443,8 @@
     const bajo = document.elementFromPoint(relleno.x, relleno.y);
     const td = bajo && bajo.closest ? bajo.closest('td.tarifa-cell') : null;
     const celdas = td ? celdasDelRelleno(relleno.origen, td) : null;
-    if (celdas && celdas.length) { relleno.celdas = celdas; pintarRelleno(); }
+    if (celdas && celdas.length) relleno.celdas = celdas;
+    pintarRelleno();
   }
 
   function terminarRelleno() {
@@ -1432,6 +1455,8 @@
     rellenoSoltado = Date.now();
     document.body.classList.remove('rellenando');
     r.origen.classList.remove('fill-origen');
+    const cartel = document.getElementById('relleno-cartel');
+    if (cartel) cartel.remove();
     return r;
   }
 
@@ -1486,20 +1511,22 @@
       // se corre sola, para poder arrastrar hasta tramos que no entran en pantalla.
       relleno.timer = setInterval(() => {
         if (!relleno) return;
+        // Solo con el puntero casi AFUERA (27/11): con un margen ancho, soltar cerca del borde
+        // corría la página sola y el rectángulo agarraba una fila de más.
         const caja = relleno.origen.closest('.tarifas-grid-wrap.largo');
-        const margen = 45;
+        const margen = 10;
         let movio = false;
         if (caja) {
           const rc = caja.getBoundingClientRect();
-          if (relleno.y > rc.bottom - margen && caja.scrollTop < caja.scrollHeight - caja.clientHeight) { caja.scrollTop += 22; movio = true; }
-          else if (relleno.y < rc.top + margen + 30 && caja.scrollTop > 0) { caja.scrollTop -= 22; movio = true; }
+          if (relleno.y > rc.bottom - margen && caja.scrollTop < caja.scrollHeight - caja.clientHeight) { caja.scrollTop += 14; movio = true; }
+          else if (relleno.y < rc.top + margen && caja.scrollTop > 0) { caja.scrollTop -= 14; movio = true; }
         }
         if (!movio) {
-          if (relleno.y > window.innerHeight - margen) { window.scrollBy(0, 22); movio = true; }
-          else if (relleno.y < margen) { window.scrollBy(0, -22); movio = true; }
+          if (relleno.y > window.innerHeight - margen) { window.scrollBy(0, 14); movio = true; }
+          else if (relleno.y < margen) { window.scrollBy(0, -14); movio = true; }
         }
         if (movio) moverRelleno();
-      }, 40);
+      }, 60);
     });
     document.addEventListener('mousemove', (e) => {
       if (!relleno) return;
