@@ -58,3 +58,21 @@
 .pdv-ganancia-panel .pdv-etiqueta { color: #2a3661; }
 .pdv-ganancia-panel .pdv-ganancia { font-size: 1.6rem; }
 .pdv [hidden], .pdv-aviso[hidden] { display: none !important; }
+/* Avisos (01/12, Felipe): lo usa gente que no conoce el rubro. Rojo = no se puede enviar;
+   amarillo = se puede, pero paga recargo. Son colores de señal, no de marca. */
+.pdv-estado { grid-column: 1 / -1; margin: 0; padding: 0.55rem 0.8rem; border-radius: 8px; font-size: 0.92rem; font-weight: 700; }
+.pdv-bulto.no .pdv-estado { background: #fdecea; color: #a31515; border: 1.5px solid #c62828; }
+.pdv-bulto.recargo .pdv-estado { background: #fff6dc; color: #6b4a00; border: 1.5px solid #e0a800; }
+.pdv-bulto.no input { border-color: #c62828; background: #fffafa; }
+.pdv-bulto.recargo input { border-color: #e0a800; }
+.pdv-bloqueo { background: #c62828; color: #fff; border-radius: 14px; padding: 1.3rem 1.5rem; }
+.pdv-bloqueo h3 { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 800; color: #fff; }
+.pdv-bloqueo ul { margin: 0 0 0.7rem; padding-left: 1.2rem; font-size: 1.05rem; font-weight: 600; }
+.pdv-bloqueo li { margin-bottom: 0.3rem; }
+.pdv-bloqueo p { margin: 0; font-size: 0.95rem; }
+.pdv-recargos { background: #fff6dc; color: #4a3500; border: 2px solid #e0a800; border-radius: 14px; padding: 1.1rem 1.3rem; }
+.pdv-recargos h3 { margin: 0 0 0.25rem; font-size: 1.15rem; font-weight: 800; color: #4a3500; }
+.pdv-recargos p { margin: 0 0 0.5rem; font-size: 0.92rem; }
+.pdv-recargos ul { margin: 0; padding-left: 1.2rem; font-size: 0.98rem; }
+.pdv-recargos li { margin-bottom: 0.3rem; }
+.pdv-chip { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; background: #e0a800; color: #2b1f00; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; }

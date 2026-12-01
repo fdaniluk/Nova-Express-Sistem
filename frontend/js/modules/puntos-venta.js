@@ -55,7 +55,8 @@
       <label>Largo (cm)<input type="number" class="b-largo" min="0" step="1" inputmode="numeric"></label>
       <label>Ancho (cm)<input type="number" class="b-ancho" min="0" step="1" inputmode="numeric"></label>
       <label>Alto (cm)<input type="number" class="b-alto" min="0" step="1" inputmode="numeric"></label>
-      <button type="button" class="pdv-quitar" aria-label="Quitar esta caja" title="Quitar esta caja"${n === 0 ? ' hidden' : ''}>✕</button>`;
+      <button type="button" class="pdv-quitar" aria-label="Quitar esta caja" title="Quitar esta caja"${n === 0 ? ' hidden' : ''}>✕</button>
+      <p class="pdv-estado" hidden></p>`;
     div.querySelector('.pdv-quitar').addEventListener('click', () => { div.remove(); calcular(); });
     div.querySelectorAll('input').forEach((i) => i.addEventListener('input', calcular));
     return div;
@@ -73,7 +74,62 @@
     }));
   }
 
-  function mostrar({ total, ganancia, lineas, consultar }) {
+  // Qué pasa con UNA caja, antes de mirar tarifa ni país. Tres niveles:
+  //   'no'      → no se puede despachar (cartel rojo; no se cotiza)
+  //   'recargo' → se puede, pero paga un recargo (cartel amarillo)
+  //   null      → caja común
+  // Las reglas de recargo son las del motor (calcUPSDimExtras): más de 25 kg, lado más largo
+  // de más de 122 cm, segundo lado de más de 76 cm (manejo adicional) y largo + contorno de
+  // más de 300 cm (paquete de mayor tamaño).
+  function estadoDeCaja(b) {
+    const t = cfg.topes_caja;
+    const d = [b.l, b.a, b.al].sort((x, y) => y - x);
+    const contorno = d[0] + 2 * d[1] + 2 * d[2];
+    const no = [];
+    if (b.pr > t.peso_kg) no.push(`pesa ${num(b.pr)} kg y el máximo por caja es ${num(t.peso_kg)} kg. Hay que repartir el contenido en cajas más livianas`);
+    if (d[0] > t.lado_cm) no.push(`mide ${num(d[0])} cm de largo y el máximo es ${num(t.lado_cm)} cm`);
+    if (d[0] > 0 && contorno > t.contorno_cm) no.push(`es demasiado grande: el largo más el contorno suman ${num(contorno)} cm y el máximo es ${num(t.contorno_cm)} cm`);
+    if (no.length) return { nivel: 'no', motivos: no };
+    const rec = [];
+    if (d[0] > 0 && contorno > 300) rec.push('es un paquete de mayor tamaño (el largo más el contorno pasan los 300 cm)');
+    else {
+      if (b.pr > 25) rec.push('pesa más de 25 kg');
+      if (d[0] > 122) rec.push('mide más de 122 cm de largo');
+      if (d[1] > 76) rec.push('su segundo lado mide más de 76 cm');
+    }
+    if (rec.length) return { nivel: 'recargo', motivos: rec };
+    return null;
+  }
+
+  // Pinta el cartel de cada caja y devuelve los bloqueos (texto listo para el cartel rojo).
+  function revisarCajas(bultos) {
+    const filas = [...document.querySelectorAll('.pdv-bulto')];
+    const bloqueos = [];
+    bultos.forEach((b, i) => {
+      const e = estadoDeCaja(b);
+      const p = filas[i].querySelector('.pdv-estado');
+      filas[i].classList.toggle('no', !!e && e.nivel === 'no');
+      filas[i].classList.toggle('recargo', !!e && e.nivel === 'recargo');
+      p.hidden = !e;
+      if (!e) return;
+      const cual = bultos.length > 1 ? `La caja ${i + 1}` : 'Esta caja';
+      if (e.nivel === 'no') {
+        p.textContent = `No se puede enviar: ${e.motivos.join('; ')}.`;
+        e.motivos.forEach((m) => bloqueos.push(`${cual} ${m}.`));
+      } else {
+        p.textContent = `Paga recargo: ${e.motivos.join(' y ')}.`;
+      }
+    });
+    return bloqueos;
+  }
+
+  function mostrar({ total, ganancia, lineas, consultar, bloqueos }) {
+    const bq = $('pdv-bloqueo');
+    bq.hidden = !bloqueos || !bloqueos.length;
+    $('pdv-bloqueo-lista').innerHTML = (bloqueos || []).map((t) => `<li>${esc(t)}</li>`).join('');
+    const recargos = (lineas || []).filter((l) => l.recargo);
+    $('pdv-recargos').hidden = !recargos.length;
+    $('pdv-recargos-lista').innerHTML = recargos.map((l) => `<li><b>${esc(l.texto)}: ${usd(l.monto)}.</b> ${esc(l.motivo || '')}</li>`).join('');
     $('pdv-total').textContent = total == null ? '—' : usd(total);
     $('pdv-ganancia').textContent = ganancia == null ? '—' : usd(ganancia);
     $('pdv-precio').classList.toggle('vacio', total == null);
@@ -84,7 +140,7 @@
     p.hidden = !lineas || !lineas.length;
     if (lineas && lineas.length) {
       $('pdv-lineas').innerHTML = lineas.map((l) => `
-        <div class="pdv-linea"><span>${esc(l.texto)}</span><span class="pdv-monto">${usd(l.monto)}</span></div>
+        <div class="pdv-linea${l.recargo ? ' es-recargo' : ''}"><span>${l.recargo ? '<span class="pdv-chip">Recargo</span> ' : ''}${esc(l.texto)}</span><span class="pdv-monto">${usd(l.monto)}</span></div>
         ${l.motivo ? `<p class="pdv-motivo">${esc(l.motivo)}</p>` : ''}`).join('');
       $('pdv-suma-total').textContent = usd(total);
     }
@@ -95,6 +151,10 @@
     if (!seguroTocado) $('pdv-asegurado').checked = (parseFloat($('pdv-valor').value) || 0) >= SEGURO_DESDE;
     const pais = $('pdv-pais').value;
     const bultos = leerBultos();
+    // Primero lo que NO se puede despachar: se avisa apenas se tipea, aunque falte el país o
+    // la tarifa (01/12: una caja de 55 kg mostraba un aviso de tarifa en vez del de peso).
+    const bloqueos = revisarCajas(bultos);
+    if (bloqueos.length) { mostrar({ bloqueos }); return; }
     const completos = bultos.filter((b) => b.pr > 0 && (contenido === 'documento' || (b.l > 0 && b.a > 0 && b.al > 0)));
     if (!pais || !completos.length || completos.length !== bultos.length) { mostrar({}); return; }
 
@@ -120,7 +180,7 @@
     let avisoDoc = '';
     if (contenido === 'documento' && pf > 0.5) { tabla = cfg.tarifa.paquete; avisoDoc = 'Los documentos van hasta 0,5 kg. Como pesa más, se cobra como paquete.'; }
     const escalon = cfg.escalones.find((e) => e >= pf && tabla[e]);
-    if (!escalon) { mostrar({ consultar: `El envío factura ${num(pf)} kg y la tarifa llega hasta ${num(cfg.escalones[cfg.escalones.length - 1])} kg. Consultá a la oficina.` }); return; }
+    if (!escalon) { mostrar({ consultar: `Este envío factura ${num(pf)} kg. Los puntos de venta cotizan hasta ${num(cfg.escalones[cfg.escalones.length - 1])} kg: para envíos más pesados, consultá a la oficina.` }); return; }
 
     const zona = zonaDeVenta(pais);
     const base = tabla[escalon][zona - 1];
@@ -146,7 +206,8 @@
     for (const [label, monto] of (r.extras || [])) {
       if (!(monto > 0)) continue;
       extras += monto;
-      lineas.push({ texto: label, monto, motivo: motivoDe(label) });
+      // Todo lo que no es el envío en sí ni el seguro es un recargo que hay que avisar.
+      lineas.push({ texto: label, monto, motivo: motivoDe(label), recargo: !/^Seguro|^Tarifa de procesamiento/.test(label) });
     }
     const total = Math.round((precio + extras) * 100) / 100;
     mostrar({ total, ganancia, lineas });

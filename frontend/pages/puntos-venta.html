@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261201b">
+  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261201c">
 </head>
 <body>
 <div class="app-layout">
@@ -177,7 +177,19 @@
             </div>
           </div>
 
+          <div class="pdv-bloqueo" id="pdv-bloqueo" role="alert" hidden>
+            <h3>No se puede enviar así</h3>
+            <ul id="pdv-bloqueo-lista"></ul>
+            <p>No lo cotices ni lo recibas. Si el cliente quiere mandarlo igual, consultá a la oficina.</p>
+          </div>
+
           <div class="pdv-consultar" id="pdv-consultar" hidden></div>
+
+          <div class="pdv-recargos" id="pdv-recargos" hidden>
+            <h3>Atención: este envío tiene recargos</h3>
+            <p>Avisale al cliente antes de cobrar. Ya están sumados en el precio.</p>
+            <ul id="pdv-recargos-lista"></ul>
+          </div>
 
           <div class="pdv-porque" id="pdv-porque" hidden>
             <h3>Por qué sale esto</h3>
@@ -196,6 +208,6 @@
 <script src="../js/api.js?v=20261110a"></script>
 <script src="../js/main.js?v=20261104a"></script>
 <script src="/shared/cotizador/cotizador-core.js?v=20261127a"></script>
-<script src="../js/modules/puntos-venta.js?v=20261201b"></script>
+<script src="../js/modules/puntos-venta.js?v=20261201c"></script>
 </body>
 </html>

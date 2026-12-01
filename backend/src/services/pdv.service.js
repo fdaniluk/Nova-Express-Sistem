@@ -18,6 +18,10 @@ const CONFIG = {
   // Zonas de venta. La equivalencia país → zona es provisoria (ver puntos-venta.js).
   zonas: ['América', 'América del Norte', 'Europa', 'Resto del mundo'],
   escalones: [0.5, 1, 2, 5, 10, 15, 20, 25],
+  // Lo que un punto de venta NO puede despachar (cartel rojo en el cotizador). El peso por
+  // caja es el tope que pidió Felipe para los locales (01/12/2026): 50 kg. Las medidas son
+  // las del motor (cotizador-core TOPES_PIEZA): lado más largo y largo + contorno.
+  topes_caja: { peso_kg: 50, lado_cm: 274, contorno_cm: 400 },
   // Tarifa base en USD, sin extracargos: [zona 1, zona 2, zona 3, zona 4].
   tarifa: {
     documento: {

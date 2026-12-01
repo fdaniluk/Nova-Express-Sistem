@@ -101,12 +101,36 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   check('si pasa a 15 kg facturables paga el escalón de 15: 277,70 × 0,90 + 2,50 = 252,43', (await txt('pdv-total')).includes('252,43'), await txt('pdv-total'));
   // Más de 25 kg: no cotiza, manda a consultar.
   await caja(1, 22, 40, 30, 25); await esperar(150);
-  check('más de 25 kg: no inventa precio y manda a consultar a la oficina', (await txt('pdv-total')).trim() === '—' && /Consultá a la oficina/.test(await page.textContent('#pdv-consultar')), await page.textContent('#pdv-consultar'));
+  check('más de 25 kg: no inventa precio y manda a consultar a la oficina', (await txt('pdv-total')).trim() === '—' && /consultá a la oficina/i.test(await page.textContent('#pdv-consultar')) && !(await page.locator('#pdv-bloqueo').isVisible()), await page.textContent('#pdv-consultar'));
   await page.locator('.pdv-quitar').nth(1).click(); await esperar(150);
   // Caja larga: manejo adicional, al costo y explicado.
   await caja(0, 8, 130, 20, 20); await esperar(150);
   const larga = await page.textContent('#pdv-lineas');
   check('caja de 130 cm: suma manejo adicional (27,65) y su recargo (2,25), con el motivo', /Manejo adicional/.test(larga) && /27,65/.test(larga) && /2,25/.test(larga) && /manejo especial/.test(larga), larga.replace(/\s+/g, ' ').slice(0, 300));
+
+  // ── Avisos (01/12): rojo = no se puede enviar; amarillo = paga recargo ──────────────
+  check('la caja de 130 cm tiene cartel amarillo en la fila y el envío avisa "tiene recargos"',
+    (await page.locator('.pdv-bulto.recargo .pdv-estado').isVisible()) && /más de 122 cm/.test(await page.textContent('.pdv-bulto .pdv-estado'))
+    && (await page.locator('#pdv-recargos').isVisible()) && /Manejo adicional/.test(await page.textContent('#pdv-recargos-lista')) && (await page.locator('.pdv-chip').count()) >= 1);
+  await caja(0, 55, 40, 30, 25); await esperar(150);
+  const rojo = await page.textContent('#pdv-bloqueo');
+  check('caja de 55 kg: cartel ROJO "No se puede enviar así", con el motivo y sin precio',
+    (await page.locator('#pdv-bloqueo').isVisible()) && /No se puede enviar así/.test(rojo) && /pesa 55 kg y el máximo por caja es 50 kg/.test(rojo) && (await txt('pdv-total')).trim() === '—', rojo.replace(/\s+/g, ' ').slice(0, 200));
+  check('y NO muestra el aviso de tarifa ni recargos (lo del peso va primero)', !(await page.locator('#pdv-consultar').isVisible()) && !(await page.locator('#pdv-recargos').isVisible()) && !(await page.locator('#pdv-porque').isVisible()));
+  check('la fila de esa caja queda marcada en rojo', (await page.locator('.pdv-bulto.no .pdv-estado').isVisible()) && /No se puede enviar/.test(await page.textContent('.pdv-bulto.no .pdv-estado')));
+  await page.selectOption('#pdv-pais', ''); await esperar(150);
+  check('el cartel rojo aparece aunque todavía no se haya elegido el país', await page.locator('#pdv-bloqueo').isVisible());
+  await page.selectOption('#pdv-pais', 'Estados Unidos');
+  await caja(0, 50, 40, 30, 25); await esperar(150);
+  check('50 kg justos no bloquea (el tope es MÁS de 50); avisa recargo por pesar más de 25 kg', !(await page.locator('#pdv-bloqueo').isVisible()) && /más de 25 kg/.test(await page.textContent('.pdv-bulto .pdv-estado')));
+  await caja(0, 10, 280, 20, 20); await esperar(150);
+  check('caja de 280 cm de largo: rojo por medida', (await page.locator('#pdv-bloqueo').isVisible()) && /280 cm de largo y el máximo es 274 cm/.test(await page.textContent('#pdv-bloqueo')));
+  await caja(0, 10, 150, 70, 60); await esperar(150);
+  check('caja de 150×70×60 (largo + contorno 410): rojo por tamaño', (await page.locator('#pdv-bloqueo').isVisible()) && /410 cm y el máximo es 400 cm/.test(await page.textContent('#pdv-bloqueo')), await page.textContent('#pdv-bloqueo'));
+  await caja(0, 5, 30, 20, 20); await page.click('#pdv-agregar'); await caja(1, 60, 30, 20, 20); await esperar(150);
+  check('con dos cajas dice cuál es la que no se puede ("La caja 2")', /La caja 2 pesa 60 kg/.test(await page.textContent('#pdv-bloqueo')) && (await page.locator('.pdv-bulto.no').count()) === 1);
+  await page.locator('.pdv-quitar').nth(1).click(); await esperar(150);
+  check('al quitarla, la caja común cotiza normal y sin carteles', !(await page.locator('#pdv-bloqueo').isVisible()) && !(await page.locator('#pdv-recargos').isVisible()) && (await page.locator('.pdv-estado:visible').count()) === 0 && (await txt('pdv-total')).includes('US$'), await txt('pdv-total'));
 
   // Usuario común: la pantalla lo saca.
   const ctx2 = await browser.newContext(); await ctx2.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=')[1], url: BASE }]);
