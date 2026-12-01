@@ -1,78 +1,114 @@
 /* Puntos de venta (01/12/2026). Colores y letra del manual de marca: azul #2A3661,
-   naranja #EA6749 solo como acento, azul hielo #EAF1F8, gris texto #1F2937, DM Sans. */
-.pdv-armado { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #2a3661; background: #eaf1f8; border-radius: 999px; padding: 0.3rem 0.8rem; }
-.pdv-aviso { background: #eaf1f8; color: #1f2937; border-radius: 8px; padding: 0.6rem 0.9rem; margin-bottom: 1rem; font-size: 0.9rem; }
-.pdv { display: flex; flex-wrap: wrap; gap: 2rem; align-items: flex-start; max-width: 1180px; }
-.pdv-form { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 1.3rem; }
-.pdv-resultado { flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }
-.pdv-form h2 { margin: 0; font-size: 1.7rem; font-weight: 800; color: #2a3661; }
-.pdv-sub { margin: -0.9rem 0 0; color: #1f2937; }
-.pdv-campo { display: flex; flex-direction: column; gap: 0.45rem; }
-.pdv-campo > label, .pdv-label { font-size: 0.95rem; font-weight: 700; color: #2a3661; }
-.pdv select, .pdv input[type="number"] { height: 50px; padding: 0 0.8rem; border: 1.5px solid #bfc1c4; border-radius: 8px; font: 500 1.05rem 'DM Sans', Arial, sans-serif; color: #1f2937; background: #fff; box-sizing: border-box; width: 100%; min-width: 0; }
-.pdv input[type="number"] { text-align: right; }
-.pdv select:focus, .pdv input:focus, .pdv button:focus-visible { outline: 3px solid #eaf1f8; border-color: #2a3661; }
-.pdv .pdv-corto { max-width: 220px; }
-.pdv-opciones { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.pdv-op { flex: 1 1 150px; height: 50px; border: 1.5px solid #bfc1c4; border-radius: 8px; background: #fff; color: #2a3661; font: 700 1rem 'DM Sans', Arial, sans-serif; cursor: pointer; }
-.pdv-op.activo { border: 2px solid #2a3661; background: #eaf1f8; }
-.pdv-bulto { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; gap: 0.6rem; align-items: end; margin-bottom: 0.5rem; }
-.pdv-bulto label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.82rem; color: #1f2937; }
-.pdv-quitar { height: 50px; border: 1.5px solid #bfc1c4; border-radius: 8px; background: #fff; color: #1f2937; cursor: pointer; font-size: 1rem; }
-.pdv.es-documento .pdv-bulto label:nth-child(n+2) { visibility: hidden; }
-.pdv-link { align-self: flex-start; min-height: 44px; padding: 0 0.2rem; border: none; background: none; color: #2a3661; font: 700 0.95rem 'DM Sans', Arial, sans-serif; text-decoration: underline; cursor: pointer; }
-.pdv-check { display: flex; align-items: center; gap: 0.7rem; min-height: 44px; font-size: 1rem; color: #1f2937; cursor: pointer; }
-.pdv-check input { width: 22px; height: 22px; accent-color: #2a3661; }
-.pdv-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
-.pdv-fila label { font-size: 1rem; color: #1f2937; }
-.pdv-fila select { width: auto; flex: 0 1 240px; }
-.pdv-precio { background: #2a3661; color: #fff; border-radius: 14px; padding: 1.6rem 1.8rem; display: flex; flex-direction: column; gap: 0.9rem; }
-.pdv-precio.vacio { opacity: 0.75; }
-.pdv-etiqueta { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #eaf1f8; }
-.pdv-total { font-size: 3.3rem; font-weight: 800; line-height: 1.1; }
-.pdv-raya { height: 1px; background: #bfc1c4; opacity: 0.5; }
-.pdv-gan { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-.pdv-ganancia { font-size: 2rem; font-weight: 800; color: #ea6749; }
-.pdv-consultar { background: #fff; border: 2px solid #ea6749; border-radius: 12px; padding: 1rem 1.2rem; font-size: 1.05rem; font-weight: 700; color: #2a3661; }
-.pdv-porque { background: #eaf1f8; border-radius: 14px; padding: 1.2rem 1.4rem; display: flex; flex-direction: column; gap: 0.7rem; }
-.pdv-porque h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #2a3661; }
-.pdv-linea { display: flex; justify-content: space-between; gap: 1rem; font-size: 1rem; color: #1f2937; margin-top: 0.5rem; }
-.pdv-monto { font-weight: 500; white-space: nowrap; }
-.pdv-motivo { margin: 0.15rem 0 0; font-size: 0.88rem; color: #1f2937; opacity: 0.85; }
-.pdv-suma { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid #bfc1c4; padding-top: 0.7rem; font-size: 1.4rem; font-weight: 800; color: #2a3661; }
-.pdv-suma span:last-child { color: #ea6749; white-space: nowrap; }
-.pdv-nota { margin: 0; font-size: 0.9rem; color: #1f2937; }
-@media (max-width: 900px) { .pdv-resultado { position: static; } }
-@media (max-width: 520px) { .pdv-bulto { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; } .pdv-total { font-size: 2.5rem; } }
-/* main.css pone las etiquetas en mayúsculas; acá se leen como frases, en minúscula. */
-.pdv label, .pdv .pdv-check, .pdv .pdv-fila label { text-transform: none; letter-spacing: 0; }
-/* Ajustes del 01/12 (Felipe): sin "casa particular", zona por código postal, seguro que se
-   tilda solo y ganancia escondida por si el vendedor le muestra la pantalla al cliente. */
+   naranja #EA6749 solo como acento, azul hielo #EAF1F8, gris texto #1F2937, DM Sans.
+   Rojo y amarillo son colores de señal (no se puede enviar / paga recargo), no de marca.
+   Estructura: banda azul de título, columna de pasos numerados en tarjetas, y a la derecha
+   el precio con sus avisos. La ganancia del vendedor va arriba, en la cabecera, lejos del
+   precio que puede ver el cliente. */
+
+.pdv [hidden], .pdv-aviso[hidden], .pdv-cab-der [hidden] { display: none !important; }
+.pdv label, .pdv .pdv-check { text-transform: none; letter-spacing: 0; }
+
+/* ── Cabecera: aviso de armado y ganancia del vendedor ── */
+.pdv-cab-der { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+.pdv-armado { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #2a3661; background: #eaf1f8; border-radius: 999px; padding: 0.3rem 0.8rem; }
+.pdv-ganancia-caja { display: flex; align-items: center; gap: 0.6rem; }
+.pdv-ver-ganancia { min-height: 36px; padding: 0 0.8rem; border: 1px solid #bfc1c4; border-radius: 8px; background: #fff; color: #1f2937; font: 600 0.82rem 'DM Sans', Arial, sans-serif; cursor: pointer; }
+.pdv-ver-ganancia:hover { border-color: #2a3661; color: #2a3661; }
+.pdv-ganancia-panel { font-size: 0.85rem; color: #1f2937; }
+.pdv-ganancia { font-size: 1.05rem; font-weight: 800; color: #2a3661; margin-left: 0.25rem; }
+
+/* ── Banda de título ── */
+.pdv-banda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; background: #2a3661; color: #fff; border-radius: 14px; padding: 1.2rem 1.5rem; margin-bottom: 1.25rem; border-bottom: 4px solid #ea6749; max-width: 1180px; box-sizing: border-box; }
+.pdv-banda h2 { margin: 0; font-size: 1.5rem; font-weight: 800; color: #fff; }
+.pdv-banda p { margin: 0.15rem 0 0; font-size: 0.98rem; color: #eaf1f8; }
+.pdv-aviso { background: rgba(255, 255, 255, 0.12); color: #fff; border-radius: 8px; padding: 0.45rem 0.8rem; font-size: 0.82rem; max-width: 26rem; }
+
+/* ── Dos columnas ── */
+.pdv { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; max-width: 1180px; }
+.pdv-form { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 0.9rem; }
+.pdv-resultado { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 0.9rem; position: sticky; top: 1rem; }
+
+/* ── Pasos ── */
+.pdv-paso { background: #fff; border: 1px solid #dfe4ea; border-radius: 12px; padding: 1.1rem 1.25rem 1.2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.pdv-paso h3 { margin: 0; display: flex; align-items: center; gap: 0.6rem; font-size: 1.12rem; font-weight: 700; color: #2a3661; padding-bottom: 0.7rem; border-bottom: 1px solid #eaf1f8; }
+.pdv-num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #2a3661; color: #fff; font-size: 0.9rem; font-weight: 700; flex: none; }
+.pdv-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; align-items: end; }
+.pdv-campo { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.pdv-campo > label { font-size: 0.9rem; font-weight: 700; color: #2a3661; }
+.pdv-campo-check { justify-content: flex-end; }
 .pdv-opcional { font-weight: 400; color: #1f2937; }
-.pdv .pdv-texto { height: 50px; padding: 0 0.8rem; border: 1.5px solid #bfc1c4; border-radius: 8px; font: 500 1.05rem 'DM Sans', Arial, sans-serif; color: #1f2937; background: #fff; box-sizing: border-box; }
-.pdv-ayuda { margin: 0; font-size: 0.88rem; color: #1f2937; opacity: 0.85; }
-.pdv-ayuda.aviso { opacity: 1; font-weight: 700; color: #2a3661; }
-.pdv-ganancia-caja { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
-.pdv-ver-ganancia { min-height: 44px; padding: 0 0.9rem; border: 1.5px solid #bfc1c4; border-radius: 8px; background: #fff; color: #2a3661; font: 700 0.9rem 'DM Sans', Arial, sans-serif; cursor: pointer; }
-.pdv-ganancia-panel { display: flex; align-items: baseline; gap: 0.7rem; }
-.pdv-ganancia-panel .pdv-etiqueta { color: #2a3661; }
-.pdv-ganancia-panel .pdv-ganancia { font-size: 1.6rem; }
-.pdv [hidden], .pdv-aviso[hidden] { display: none !important; }
-/* Avisos (01/12, Felipe): lo usa gente que no conoce el rubro. Rojo = no se puede enviar;
-   amarillo = se puede, pero paga recargo. Son colores de señal, no de marca. */
-.pdv-estado { grid-column: 1 / -1; margin: 0; padding: 0.55rem 0.8rem; border-radius: 8px; font-size: 0.92rem; font-weight: 700; }
+.pdv select, .pdv input[type="number"], .pdv .pdv-texto { height: 48px; padding: 0 0.8rem; border: 1.5px solid #bfc1c4; border-radius: 8px; font: 500 1.05rem 'DM Sans', Arial, sans-serif; color: #1f2937; background: #fff; box-sizing: border-box; width: 100%; min-width: 0; }
+.pdv input[type="number"] { text-align: right; }
+.pdv select:focus, .pdv input:focus { outline: 3px solid #eaf1f8; border-color: #2a3661; }
+.pdv button:focus-visible, .pdv-ver-ganancia:focus-visible { outline: 3px solid #bfc1c4; outline-offset: 2px; }
+.pdv-ayuda { margin: 0; font-size: 0.86rem; color: #1f2937; opacity: 0.85; }
+.pdv-ayuda.aviso { opacity: 1; font-weight: 700; color: #6b4a00; background: #fff6dc; border: 1.5px solid #e0a800; border-radius: 8px; padding: 0.5rem 0.75rem; }
+
+.pdv-opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+.pdv-op { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; padding: 0.75rem 0.95rem; border: 1.5px solid #bfc1c4; border-radius: 10px; background: #fff; color: #2a3661; font: 700 1.05rem 'DM Sans', Arial, sans-serif; cursor: pointer; text-align: left; }
+.pdv-op small { font-size: 0.8rem; font-weight: 400; color: #1f2937; }
+.pdv-op.activo { border: 2px solid #2a3661; background: #eaf1f8; }
+
+/* ── Cajas ── */
+.pdv-bulto { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; gap: 0.5rem 0.6rem; align-items: end; background: #f6f9fc; border: 1px solid #dfe4ea; border-radius: 10px; padding: 0.75rem 0.85rem 0.85rem; margin-bottom: 0.6rem; }
+.pdv-bulto-cab { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.pdv-bulto-titulo { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #2a3661; }
+.pdv-bulto-fact { font-size: 0.8rem; font-weight: 600; color: #2a3661; background: #eaf1f8; border-radius: 999px; padding: 0.15rem 0.65rem; }
+.pdv-bulto label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: #1f2937; }
+.pdv-quitar { height: 48px; border: 1.5px solid #bfc1c4; border-radius: 8px; background: #fff; color: #1f2937; cursor: pointer; font-size: 1rem; }
+.pdv.es-documento .pdv-bulto label:nth-of-type(n+2) { visibility: hidden; }
+.pdv-link { align-self: flex-start; min-height: 44px; padding: 0 0.9rem; border: 1.5px dashed #2a3661; border-radius: 8px; background: #fff; color: #2a3661; font: 700 0.92rem 'DM Sans', Arial, sans-serif; cursor: pointer; }
+.pdv-check { display: flex; align-items: center; gap: 0.65rem; min-height: 48px; padding: 0 0.85rem; border: 1.5px solid #bfc1c4; border-radius: 8px; background: #fff; font-size: 1rem; font-weight: 600; color: #1f2937; cursor: pointer; box-sizing: border-box; }
+.pdv-check input { width: 22px; height: 22px; accent-color: #2a3661; }
+
+/* ── Avisos por caja ── */
+.pdv-estado { grid-column: 1 / -1; margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; font-size: 0.9rem; font-weight: 700; }
+.pdv-bulto.no { border-color: #c62828; background: #fff7f6; }
 .pdv-bulto.no .pdv-estado { background: #fdecea; color: #a31515; border: 1.5px solid #c62828; }
+.pdv-bulto.no input { border-color: #c62828; }
+.pdv-bulto.recargo { border-color: #e0a800; background: #fffcf2; }
 .pdv-bulto.recargo .pdv-estado { background: #fff6dc; color: #6b4a00; border: 1.5px solid #e0a800; }
-.pdv-bulto.no input { border-color: #c62828; background: #fffafa; }
 .pdv-bulto.recargo input { border-color: #e0a800; }
+
+/* ── Precio ── */
+.pdv-precio { background: #2a3661; color: #fff; border-radius: 14px; padding: 1.4rem 1.6rem 1.2rem; border-top: 5px solid #ea6749; }
+.pdv-precio.vacio { background: #5d6788; border-top-color: #bfc1c4; }
+.pdv-etiqueta { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #eaf1f8; }
+.pdv-total { font-size: 3.3rem; font-weight: 800; line-height: 1.15; }
+.pdv-precio-pie { margin-top: 0.35rem; font-size: 0.88rem; color: #eaf1f8; }
+.pdv-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.pdv-datos div { background: #fff; border: 1px solid #dfe4ea; border-radius: 10px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.pdv-datos span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #1f2937; opacity: 0.8; }
+.pdv-datos b { font-size: 0.98rem; color: #2a3661; overflow-wrap: anywhere; }
+
+/* ── Carteles ── */
 .pdv-bloqueo { background: #c62828; color: #fff; border-radius: 14px; padding: 1.3rem 1.5rem; }
 .pdv-bloqueo h3 { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 800; color: #fff; }
 .pdv-bloqueo ul { margin: 0 0 0.7rem; padding-left: 1.2rem; font-size: 1.05rem; font-weight: 600; }
 .pdv-bloqueo li { margin-bottom: 0.3rem; }
 .pdv-bloqueo p { margin: 0; font-size: 0.95rem; }
+.pdv-consultar { background: #fff; border: 2px solid #ea6749; border-radius: 12px; padding: 1rem 1.2rem; font-size: 1.05rem; font-weight: 700; color: #2a3661; }
 .pdv-recargos { background: #fff6dc; color: #4a3500; border: 2px solid #e0a800; border-radius: 14px; padding: 1.1rem 1.3rem; }
 .pdv-recargos h3 { margin: 0 0 0.25rem; font-size: 1.15rem; font-weight: 800; color: #4a3500; }
 .pdv-recargos p { margin: 0 0 0.5rem; font-size: 0.92rem; }
 .pdv-recargos ul { margin: 0; padding-left: 1.2rem; font-size: 0.98rem; }
 .pdv-recargos li { margin-bottom: 0.3rem; }
 .pdv-chip { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; background: #e0a800; color: #2b1f00; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; }
+
+/* ── Desglose ── */
+.pdv-porque { background: #fff; border: 1px solid #dfe4ea; border-radius: 12px; padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.pdv-porque h3 { margin: 0; font-size: 1.05rem; font-weight: 700; color: #2a3661; padding-bottom: 0.6rem; border-bottom: 1px solid #eaf1f8; }
+.pdv-linea { display: flex; justify-content: space-between; gap: 1rem; font-size: 1rem; color: #1f2937; margin-top: 0.45rem; }
+.pdv-monto { font-weight: 500; white-space: nowrap; }
+.pdv-motivo { margin: 0.15rem 0 0; font-size: 0.86rem; color: #1f2937; opacity: 0.85; }
+.pdv-suma { display: flex; justify-content: space-between; gap: 1rem; background: #eaf1f8; border-radius: 8px; padding: 0.65rem 0.85rem; margin-top: 0.4rem; font-size: 1.3rem; font-weight: 800; color: #2a3661; }
+.pdv-suma span:last-child { color: #ea6749; white-space: nowrap; }
+.pdv-nota { margin: 0; font-size: 0.86rem; color: #1f2937; opacity: 0.85; }
+
+@media (max-width: 900px) { .pdv-resultado { position: static; } }
+@media (max-width: 560px) {
+  .pdv-dos, .pdv-opciones { grid-template-columns: minmax(0, 1fr); }
+  .pdv-bulto { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; }
+  .pdv-datos { grid-template-columns: minmax(0, 1fr); }
+  .pdv-total { font-size: 2.5rem; }
+}

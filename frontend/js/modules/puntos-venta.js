@@ -51,15 +51,25 @@
     const div = document.createElement('div');
     div.className = 'pdv-bulto';
     div.innerHTML = `
+      <div class="pdv-bulto-cab"><b class="pdv-bulto-titulo">Caja</b><span class="pdv-bulto-fact" hidden></span></div>
       <label>Peso (kg)<input type="number" class="b-peso" min="0" step="0.1" inputmode="decimal"></label>
       <label>Largo (cm)<input type="number" class="b-largo" min="0" step="1" inputmode="numeric"></label>
       <label>Ancho (cm)<input type="number" class="b-ancho" min="0" step="1" inputmode="numeric"></label>
       <label>Alto (cm)<input type="number" class="b-alto" min="0" step="1" inputmode="numeric"></label>
       <button type="button" class="pdv-quitar" aria-label="Quitar esta caja" title="Quitar esta caja"${n === 0 ? ' hidden' : ''}>✕</button>
       <p class="pdv-estado" hidden></p>`;
-    div.querySelector('.pdv-quitar').addEventListener('click', () => { div.remove(); calcular(); });
+    div.querySelector('.pdv-quitar').addEventListener('click', () => { div.remove(); numerar(); calcular(); });
     div.querySelectorAll('input').forEach((i) => i.addEventListener('input', calcular));
     return div;
+  }
+
+  // "Caja 1", "Caja 2"… y la cruz de quitar solo cuando hay más de una.
+  function numerar() {
+    const filas = [...document.querySelectorAll('.pdv-bulto')];
+    filas.forEach((f, i) => {
+      f.querySelector('.pdv-bulto-titulo').textContent = contenido === 'documento' ? (filas.length > 1 ? `Sobre ${i + 1}` : 'Sobre') : (filas.length > 1 ? `Caja ${i + 1}` : 'Caja');
+      f.querySelector('.pdv-quitar').hidden = filas.length === 1;
+    });
   }
 
   // Los documentos van en sobre: solo cuenta el peso (las medidas se esconden y no se usan,
@@ -123,7 +133,7 @@
     return bloqueos;
   }
 
-  function mostrar({ total, ganancia, lineas, consultar, bloqueos }) {
+  function mostrar({ total, ganancia, lineas, consultar, bloqueos, datos }) {
     const bq = $('pdv-bloqueo');
     bq.hidden = !bloqueos || !bloqueos.length;
     $('pdv-bloqueo-lista').innerHTML = (bloqueos || []).map((t) => `<li>${esc(t)}</li>`).join('');
@@ -133,6 +143,11 @@
     $('pdv-total').textContent = total == null ? '—' : usd(total);
     $('pdv-ganancia').textContent = ganancia == null ? '—' : usd(ganancia);
     $('pdv-precio').classList.toggle('vacio', total == null);
+    $('pdv-precio-pie').textContent = total == null
+      ? (bloqueos && bloqueos.length ? 'Este envío no se puede cotizar.' : (consultar ? 'Sin precio: consultá a la oficina.' : 'Completá los datos para ver el precio.'))
+      : 'Precio final en dólares, con todo incluido.';
+    $('pdv-datos').hidden = !datos;
+    if (datos) { $('pdv-d-destino').textContent = datos.destino; $('pdv-d-peso').textContent = datos.peso; $('pdv-d-escalon').textContent = datos.escalon; }
     const c = $('pdv-consultar');
     c.hidden = !consultar;
     c.textContent = consultar || '';
@@ -162,6 +177,10 @@
     const bultosProc = bultos.map((b, i) => {
       const pv = b.l * b.a * b.al / 5000;
       return { num: i + 1, pr: b.pr, pv, pf: Math.ceil(Math.max(b.pr, pv) * 2) / 2, l: b.l, a: b.a, al: b.al, dims: [b.l, b.a, b.al].sort((x, y) => y - x) };
+    });
+    document.querySelectorAll('.pdv-bulto').forEach((f, i) => {
+      const chip = f.querySelector('.pdv-bulto-fact'); const b = bultosProc[i];
+      chip.hidden = !b; if (b) chip.textContent = `Se cobra por ${num(b.pf)} kg${b.pv > b.pr ? ' (por tamaño)' : ''}`;
     });
     const pf = Math.round(bultosProc.reduce((s, b) => s + b.pf, 0) * 1000) / 1000;
     const valor = parseFloat($('pdv-valor').value) || 0;
@@ -210,18 +229,21 @@
       lineas.push({ texto: label, monto, motivo: motivoDe(label), recargo: !/^Seguro|^Tarifa de procesamiento/.test(label) });
     }
     const total = Math.round((precio + extras) * 100) / 100;
-    mostrar({ total, ganancia, lineas });
+    const datos = { destino: `${pais} · ${cfg.zonas[zona - 1]}`, peso: `${num(pf)} kg`, escalon: `Hasta ${num(escalon)} kg` };
+    mostrar({ total, ganancia, lineas, datos });
   }
 
   async function init() {
     const paises = [...new Set([...Object.keys(ZONAS_UPS)])].sort((a, b) => a.localeCompare(b, 'es'));
     $('pdv-pais').insertAdjacentHTML('beforeend', paises.map((p) => `<option>${esc(p)}</option>`).join(''));
     $('pdv-bultos').appendChild(filaBulto(0));
-    $('pdv-agregar').addEventListener('click', () => { $('pdv-bultos').appendChild(filaBulto(1)); calcular(); });
+    $('pdv-agregar').addEventListener('click', () => { $('pdv-bultos').appendChild(filaBulto(1)); numerar(); calcular(); });
+    numerar();
     document.querySelectorAll('.pdv-op').forEach((b) => b.addEventListener('click', () => {
       contenido = b.dataset.contenido;
       document.querySelectorAll('.pdv-op').forEach((x) => { const on = x === b; x.classList.toggle('activo', on); x.setAttribute('aria-pressed', String(on)); });
       document.querySelector('.pdv').classList.toggle('es-documento', contenido === 'documento');
+      numerar();
       calcular();
     }));
     ['pdv-pais', 'pdv-valor'].forEach((id) => {
