@@ -29,7 +29,9 @@ async function levantar(port) {
 (async () => {
   const { zonaDelServicio } = require('../src/utils/zona-envio');
   console.log('\n1. La regla\n');
-  check('Polonia: UPS expo 6 · DHL 4 · UPS impo 5', zonaDelServicio('Polonia', 'UPS', 'exportacion') === 6 && zonaDelServicio('Polonia', 'DHL', 'exportacion') === 4 && zonaDelServicio('Polonia', 'UPS', 'importacion') === 5);
+  // 01/12/2026: Polonia de importación es zona 6 (tarifario UPS 2026), no 5 como estaba cargado.
+  check('Polonia: UPS expo 6 · DHL 4 · UPS impo 6', zonaDelServicio('Polonia', 'UPS', 'exportacion') === 6 && zonaDelServicio('Polonia', 'DHL', 'exportacion') === 4 && zonaDelServicio('Polonia', 'UPS', 'importacion') === 6);
+  check('la importación usa su propia tabla (Bélgica: expo 4 · impo 5)', zonaDelServicio('Bélgica', 'UPS', 'exportacion') === 4 && zonaDelServicio('Bélgica', 'UPS', 'importacion') === 5);
   check('Estados Unidos: UPS expo 2 · DHL 3 · UPS impo 1 (acepta minúsculas)', zonaDelServicio('estados unidos', 'UPS', 'exportacion') === 2 && zonaDelServicio('Estados Unidos', 'DHL', 'exportacion') === 3 && zonaDelServicio('Estados Unidos', 'UPS', 'importacion') === 1);
   check('país que no está en las tablas: null (no inventa)', zonaDelServicio('Narnia', 'UPS', 'exportacion') === null && zonaDelServicio('', 'UPS', 'exportacion') === null);
 
@@ -48,8 +50,8 @@ async function levantar(port) {
   check('UPS a Polonia cargado con zona 4 (la de DHL): queda en 6', await zona(a.id) === '6', await zona(a.id));
   const b = await mk({});
   check('sin zona en el alta: la pone el sistema (6)', await zona(b.id) === '6', await zona(b.id));
-  const c = await mk({ tipo_envio: 'importacion' });
-  check('importación UPS desde Polonia: zona 5 (tabla de importación)', await zona(c.id) === '5', await zona(c.id));
+  const c = await mk({ tipo_envio: 'importacion', pais_destino: 'Bélgica', zona: '4' });
+  check('importación UPS desde Bélgica: zona 5 (tabla de importación, no la 4 de expo)', await zona(c.id) === '5', await zona(c.id));
   const d = await mk({ courier: 'DHL', servicio_ups: null, numero_guia: '4455667788' });
   check('DHL a Polonia: zona 4', await zona(d.id) === '4', await zona(d.id));
 
