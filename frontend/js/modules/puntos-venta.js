@@ -14,6 +14,13 @@
 
   let cfg = null;
   let contenido = 'paquete';
+  // Zona de entrega (normal / extendida / remota). No la elige el vendedor: sale del código
+  // postal, con la misma tabla de áreas que usa el cotizador de la oficina. Sin CP, normal.
+  let entrega = 'normal';
+  // El seguro se tilda solo desde US$ 100 de valor, como en el cotizador de la oficina; si
+  // el vendedor lo toca a mano, se respeta lo que eligió.
+  let seguroTocado = false;
+  const SEGURO_DESDE = 100;
 
   // Zona de venta del país (1 a 4). PROVISORIO hasta que se confirme la equivalencia:
   // América del Norte = EE.UU., Canadá y México; América = el resto del continente;
@@ -36,7 +43,7 @@
     [/^Paquete mayor tamaño/, 'La caja supera el tamaño normal de un paquete.'],
     [/^Área remota/, 'La dirección queda en una zona alejada de las ciudades.'],
     [/^Área extendida/, 'La dirección queda fuera del área normal de reparto.'],
-    [/^Seguro/, 'El cliente pidió asegurar el envío por el valor declarado.'],
+    [/^Seguro/, 'Cubre el valor declarado si el envío se pierde o se daña.'],
   ];
   const motivoDe = (label) => { const m = MOTIVOS.find(([re]) => re.test(label)); return m ? m[1] : ''; };
 
@@ -85,6 +92,7 @@
 
   function calcular() {
     if (!cfg) return;
+    if (!seguroTocado) $('pdv-asegurado').checked = (parseFloat($('pdv-valor').value) || 0) >= SEGURO_DESDE;
     const pais = $('pdv-pais').value;
     const bultos = leerBultos();
     const completos = bultos.filter((b) => b.pr > 0 && (contenido === 'documento' || (b.l > 0 && b.a > 0 && b.al > 0)));
@@ -100,7 +108,7 @@
 
     const r = cotizarServicio('UPS_EXP', {
       pais, tipo: 'export', pf, fob: valor, fuelPct: 0, profitPct: 0, bultosProc, contenido,
-      residencial: $('pdv-residencial').checked, entrega: $('pdv-entrega').value, asegurado: $('pdv-asegurado').checked,
+      residencial: false, entrega, asegurado: $('pdv-asegurado').checked,
     });
     if (!r) { mostrar({ consultar: `No hay tarifa cargada para ${pais}. Consultá a la oficina.` }); return; }
     if (r.contornoWarn || (r.avisosTope && r.avisosTope.length)) {
@@ -155,9 +163,45 @@
       document.querySelector('.pdv').classList.toggle('es-documento', contenido === 'documento');
       calcular();
     }));
-    ['pdv-pais', 'pdv-valor', 'pdv-residencial', 'pdv-asegurado', 'pdv-entrega'].forEach((id) => {
+    ['pdv-pais', 'pdv-valor'].forEach((id) => {
       $(id).addEventListener('input', calcular);
       $(id).addEventListener('change', calcular);
+    });
+    $('pdv-asegurado').addEventListener('change', () => { seguroTocado = true; calcular(); });
+
+    // Código postal → zona de entrega. Espera a que termine de tipear.
+    let t = null; let pedido = 0;
+    const ayudaCp = $('pdv-cp-ayuda');
+    const AYUDA_CP = ayudaCp.textContent;
+    async function buscarZona() {
+      const pais = $('pdv-pais').value; const cp = $('pdv-cp').value.trim();
+      const n = ++pedido;
+      if (!pais || !cp) { entrega = 'normal'; ayudaCp.textContent = AYUDA_CP; ayudaCp.classList.remove('aviso'); calcular(); return; }
+      try {
+        const r = await NovaAPI.get(`/ups-areas/buscar?pais=${encodeURIComponent(pais)}&cp=${encodeURIComponent(cp)}`);
+        if (n !== pedido) return;
+        entrega = r.zona === 'remota' || r.zona === 'extendida' ? r.zona : 'normal';
+        ayudaCp.classList.toggle('aviso', entrega !== 'normal');
+        ayudaCp.textContent = entrega === 'remota' ? 'Es una zona alejada: se suma el recargo de área remota.'
+          : entrega === 'extendida' ? 'Queda fuera del área normal de reparto: se suma el recargo de área extendida.'
+            : 'Sin recargo por zona.';
+      } catch (e) {
+        if (n !== pedido) return;
+        entrega = 'normal'; ayudaCp.classList.remove('aviso');
+        ayudaCp.textContent = 'No se pudo consultar ese código postal. Se cotiza sin recargo por zona.';
+      }
+      calcular();
+    }
+    const programar = () => { clearTimeout(t); t = setTimeout(buscarZona, 450); };
+    $('pdv-cp').addEventListener('input', programar);
+    $('pdv-pais').addEventListener('change', buscarZona);
+
+    // La ganancia queda escondida por si el vendedor le muestra la pantalla al cliente.
+    $('pdv-ver-ganancia').addEventListener('click', () => {
+      const panel = $('pdv-ganancia-panel'); const abrir = panel.hidden;
+      panel.hidden = !abrir;
+      $('pdv-ver-ganancia').setAttribute('aria-expanded', String(abrir));
+      $('pdv-ver-ganancia').textContent = abrir ? 'Ocultar mi ganancia' : 'Ver mi ganancia';
     });
     try {
       cfg = await NovaAPI.get('/pdv/config');

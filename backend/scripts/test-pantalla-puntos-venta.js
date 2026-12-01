@@ -58,11 +58,23 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   check('la ganancia del punto es 38,18 (20 % de la tarifa, no de los extracargos)', (await txt('pdv-ganancia')).includes('38,18'), await txt('pdv-ganancia'));
   const porque = await page.textContent('#pdv-porque');
   check('explica que se cobra por volumen y qué escalón paga', /ocupa 6 kg/.test(porque) && /escalón de 10 kg/.test(porque), porque.replace(/\s+/g, ' ').slice(0, 300));
-  await page.check('#pdv-residencial'); await esperar(150);
-  check('entrega en casa particular suma 6,00 y lo explica; la ganancia no cambia', (await txt('pdv-total')).includes('199,39') && /casa particular/.test(await page.textContent('#pdv-lineas')) && (await txt('pdv-ganancia')).includes('38,18'), await txt('pdv-total'));
-  await page.fill('#pdv-valor', '120'); await page.check('#pdv-asegurado'); await esperar(150);
-  check('el seguro se suma al costo (15,00)', (await txt('pdv-total')).includes('214,39'), await txt('pdv-total'));
-  await page.uncheck('#pdv-asegurado'); await page.uncheck('#pdv-residencial'); await esperar(150);
+  // Ajustes del 01/12: sin tilde de "casa particular", ni selector de zona a mano.
+  check('no hay tilde de casa particular ni selector de zona de entrega', (await page.locator('#pdv-residencial').count()) === 0 && (await page.locator('#pdv-entrega').count()) === 0);
+  // La ganancia arranca escondida (por si se le muestra la pantalla al cliente).
+  check('la ganancia arranca escondida y se abre con "Ver mi ganancia"', !(await page.locator('#pdv-ganancia').isVisible()) && /Precio del envío/.test(await page.textContent('#pdv-precio')));
+  await page.click('#pdv-ver-ganancia');
+  check('al abrirla muestra 38,18 y el botón pasa a "Ocultar mi ganancia"', (await page.locator('#pdv-ganancia').isVisible()) && (await txt('pdv-ganancia')).includes('38,18') && /Ocultar/.test(await txt('pdv-ver-ganancia')));
+  await page.click('#pdv-ver-ganancia');
+  check('y se vuelve a esconder', !(await page.locator('#pdv-ganancia').isVisible()));
+  // Seguro: se tilda solo desde US$ 100 y se puede sacar.
+  await page.fill('#pdv-valor', '99'); await esperar(150);
+  check('con US$ 99 de valor el seguro no se tilda', !(await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('193,39'));
+  await page.fill('#pdv-valor', '120'); await esperar(150);
+  check('con US$ 120 se tilda solo y suma 15,00', (await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('208,39'), await txt('pdv-total'));
+  await page.uncheck('#pdv-asegurado'); await esperar(150);
+  check('si el cliente no lo quiere se saca el tilde y baja', (await txt('pdv-total')).includes('193,39'));
+  await page.fill('#pdv-valor', '300'); await esperar(150);
+  check('y no se vuelve a tildar solo después de haberlo sacado a mano', !(await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('193,39'));
 
   // Otra zona y otro escalón: España (zona 3), 0,8 kg → escalón 1 kg: 183,00 × 0,90 = 164,70.
   await page.selectOption('#pdv-pais', 'España'); await caja(0, 0.8, 20, 15, 10); await esperar(150);
@@ -70,6 +82,13 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   // Brasil (zona 1), 2 kg justos: 147,70 × 0,90 = 132,93.
   await page.selectOption('#pdv-pais', 'Brasil'); await caja(0, 2, 20, 15, 10); await esperar(150);
   check('Brasil, 2 kg: 132,93', (await txt('pdv-total')).includes('132,93'), await txt('pdv-total'));
+  // Código postal → zona de entrega, sin que el vendedor elija nada (misma tabla que la oficina).
+  await page.fill('#pdv-cp', '07500-000'); await esperar(1200);
+  const remota = await page.textContent('#pdv-lineas');
+  check('Brasil con CEP de zona alejada: suma el área remota sola y lo avisa', /Área remota/.test(remota) && /zona alejada/.test(await txt('pdv-cp-ayuda')) && !(await txt('pdv-total')).includes('132,93'), `${await txt('pdv-total')} · ${await txt('pdv-cp-ayuda')}`);
+  await page.fill('#pdv-cp', '01310-100'); await esperar(1200);
+  check('con un CEP de ciudad vuelve a 132,93 y dice que no hay recargo', (await txt('pdv-total')).includes('132,93') && /Sin recargo/.test(await txt('pdv-cp-ayuda')), `${await txt('pdv-total')} · ${await txt('pdv-cp-ayuda')}`);
+  await page.fill('#pdv-cp', ''); await esperar(900);
   // Japón (zona 4), documentos 0,3 kg: 174,40 × 0,90 = 156,96.
   await page.selectOption('#pdv-pais', 'Japón'); await page.click('.pdv-op[data-contenido="documento"]'); await page.locator('.pdv-bulto .b-peso').first().fill('0.3'); await esperar(150);
   check('Japón, documentos 0,3 kg: 156,96', (await txt('pdv-total')).includes('156,96'), await txt('pdv-total'));

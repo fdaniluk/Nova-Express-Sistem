@@ -46,3 +46,15 @@
 @media (max-width: 520px) { .pdv-bulto { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; } .pdv-total { font-size: 2.5rem; } }
 /* main.css pone las etiquetas en mayúsculas; acá se leen como frases, en minúscula. */
 .pdv label, .pdv .pdv-check, .pdv .pdv-fila label { text-transform: none; letter-spacing: 0; }
+/* Ajustes del 01/12 (Felipe): sin "casa particular", zona por código postal, seguro que se
+   tilda solo y ganancia escondida por si el vendedor le muestra la pantalla al cliente. */
+.pdv-opcional { font-weight: 400; color: #1f2937; }
+.pdv .pdv-texto { height: 50px; padding: 0 0.8rem; border: 1.5px solid #bfc1c4; border-radius: 8px; font: 500 1.05rem 'DM Sans', Arial, sans-serif; color: #1f2937; background: #fff; box-sizing: border-box; }
+.pdv-ayuda { margin: 0; font-size: 0.88rem; color: #1f2937; opacity: 0.85; }
+.pdv-ayuda.aviso { opacity: 1; font-weight: 700; color: #2a3661; }
+.pdv-ganancia-caja { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
+.pdv-ver-ganancia { min-height: 44px; padding: 0 0.9rem; border: 1.5px solid #bfc1c4; border-radius: 8px; background: #fff; color: #2a3661; font: 700 0.9rem 'DM Sans', Arial, sans-serif; cursor: pointer; }
+.pdv-ganancia-panel { display: flex; align-items: baseline; gap: 0.7rem; }
+.pdv-ganancia-panel .pdv-etiqueta { color: #2a3661; }
+.pdv-ganancia-panel .pdv-ganancia { font-size: 1.6rem; }
+.pdv [hidden], .pdv-aviso[hidden] { display: none !important; }

@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261201a">
+  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261201b">
 </head>
 <body>
 <div class="app-layout">
@@ -152,28 +152,28 @@
           </div>
 
           <div class="pdv-campo">
-            <span class="pdv-label">Marcá lo que corresponda</span>
-            <label class="pdv-check"><input type="checkbox" id="pdv-residencial"> Se entrega en una casa particular</label>
-            <label class="pdv-check"><input type="checkbox" id="pdv-asegurado"> El cliente quiere asegurar el envío</label>
-            <div class="pdv-fila">
-              <label for="pdv-entrega">Zona de entrega</label>
-              <select id="pdv-entrega">
-                <option value="normal">Ciudad (normal)</option>
-                <option value="extendida">Área extendida</option>
-                <option value="remota">Área remota</option>
-              </select>
-            </div>
+            <label for="pdv-cp">Código postal de destino <span class="pdv-opcional">(opcional)</span></label>
+            <input type="text" id="pdv-cp" class="pdv-corto pdv-texto" autocomplete="off" inputmode="text" maxlength="12">
+            <p class="pdv-ayuda" id="pdv-cp-ayuda">Si lo tenés, cargalo: el sistema se fija solo si la dirección queda en una zona alejada.</p>
+          </div>
+
+          <div class="pdv-campo">
+            <label class="pdv-check"><input type="checkbox" id="pdv-asegurado"> Asegurar el envío</label>
+            <p class="pdv-ayuda" id="pdv-seguro-ayuda">Se tilda solo cuando lo que manda vale US$ 100 o más. Si el cliente no lo quiere, sacale el tilde.</p>
           </div>
         </section>
 
         <section class="pdv-resultado" aria-label="Precio" aria-live="polite">
           <div class="pdv-precio" id="pdv-precio">
-            <div class="pdv-etiqueta">Cobrale al cliente</div>
+            <div class="pdv-etiqueta">Precio del envío</div>
             <div class="pdv-total" id="pdv-total">—</div>
-            <div class="pdv-raya"></div>
-            <div class="pdv-gan">
-              <div class="pdv-etiqueta">Tu ganancia</div>
-              <div class="pdv-ganancia" id="pdv-ganancia">—</div>
+          </div>
+
+          <div class="pdv-ganancia-caja">
+            <button type="button" class="pdv-ver-ganancia" id="pdv-ver-ganancia" aria-expanded="false" aria-controls="pdv-ganancia-panel">Ver mi ganancia</button>
+            <div class="pdv-ganancia-panel" id="pdv-ganancia-panel" hidden>
+              <span class="pdv-etiqueta">Tu ganancia</span>
+              <span class="pdv-ganancia" id="pdv-ganancia">—</span>
             </div>
           </div>
 
@@ -196,6 +196,6 @@
 <script src="../js/api.js?v=20261110a"></script>
 <script src="../js/main.js?v=20261104a"></script>
 <script src="/shared/cotizador/cotizador-core.js?v=20261127a"></script>
-<script src="../js/modules/puntos-venta.js?v=20261201a"></script>
+<script src="../js/modules/puntos-venta.js?v=20261201b"></script>
 </body>
 </html>
