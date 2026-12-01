@@ -60,12 +60,15 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   check('explica que se cobra por volumen y qué escalón paga', /ocupa 6 kg/.test(porque) && /escalón de 10 kg/.test(porque), porque.replace(/\s+/g, ' ').slice(0, 300));
   // Ajustes del 01/12: sin tilde de "casa particular", ni selector de zona a mano.
   check('no hay tilde de casa particular ni selector de zona de entrega', (await page.locator('#pdv-residencial').count()) === 0 && (await page.locator('#pdv-entrega').count()) === 0);
-  // La ganancia arranca escondida (por si se le muestra la pantalla al cliente).
-  check('la ganancia arranca escondida y se abre con "Ver mi ganancia"', !(await page.locator('#pdv-ganancia').isVisible()) && /Precio del envío/.test(await page.textContent('#pdv-precio')));
+  // La ganancia se ve de entrada (arriba, lejos del precio) y se puede ocultar.
+  check('la ganancia se ve de entrada, en la cabecera y no en el cuadro del precio', (await page.locator('.page-header #pdv-ganancia').isVisible()) && (await txt('pdv-ganancia')).includes('38,18') && !/38,18/.test(await page.textContent('#pdv-precio')) && /Ocultar/.test(await txt('pdv-ver-ganancia')));
   await page.click('#pdv-ver-ganancia');
-  check('al abrirla muestra 38,18 y el botón pasa a "Ocultar mi ganancia"', (await page.locator('#pdv-ganancia').isVisible()) && (await txt('pdv-ganancia')).includes('38,18') && /Ocultar/.test(await txt('pdv-ver-ganancia')));
+  check('"Ocultar mi ganancia" la esconde y el botón pasa a "Ver mi ganancia"', !(await page.locator('#pdv-ganancia').isVisible()) && /Ver mi ganancia/.test(await txt('pdv-ver-ganancia')));
+  await page.reload({ waitUntil: 'networkidle' }); await esperar(300);
+  check('queda oculta al volver a entrar en esa computadora', !(await page.locator('#pdv-ganancia').isVisible()));
   await page.click('#pdv-ver-ganancia');
-  check('y se vuelve a esconder', !(await page.locator('#pdv-ganancia').isVisible()));
+  check('y se vuelve a mostrar con un clic', await page.locator('#pdv-ganancia').isVisible());
+  await page.selectOption('#pdv-pais', 'Estados Unidos'); await caja(0, 4.2, 40, 30, 25); await esperar(200);
   // Seguro: se tilda solo desde US$ 100 y se puede sacar.
   await page.fill('#pdv-valor', '99'); await esperar(150);
   check('con US$ 99 de valor el seguro no se tilda', !(await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('193,39'));

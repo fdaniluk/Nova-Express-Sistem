@@ -279,12 +279,21 @@
     $('pdv-cp').addEventListener('input', programar);
     $('pdv-pais').addEventListener('change', buscarZona);
 
-    // La ganancia queda escondida por si el vendedor le muestra la pantalla al cliente.
+    // La ganancia se ve de entrada. Si el vendedor le va a mostrar la pantalla al cliente,
+    // la oculta con el botón; queda como la dejó la última vez en esa computadora.
+    const CLAVE = 'pdv_ganancia_oculta';
+    function verGanancia(ver) {
+      $('pdv-ganancia-panel').hidden = !ver;
+      $('pdv-ver-ganancia').setAttribute('aria-expanded', String(ver));
+      $('pdv-ver-ganancia').textContent = ver ? 'Ocultar mi ganancia' : 'Ver mi ganancia';
+    }
+    let oculta = false;
+    try { oculta = localStorage.getItem(CLAVE) === '1'; } catch (e) { oculta = false; }
+    verGanancia(!oculta);
     $('pdv-ver-ganancia').addEventListener('click', () => {
-      const panel = $('pdv-ganancia-panel'); const abrir = panel.hidden;
-      panel.hidden = !abrir;
-      $('pdv-ver-ganancia').setAttribute('aria-expanded', String(abrir));
-      $('pdv-ver-ganancia').textContent = abrir ? 'Ocultar mi ganancia' : 'Ver mi ganancia';
+      const ver = $('pdv-ganancia-panel').hidden;
+      verGanancia(ver);
+      try { localStorage.setItem(CLAVE, ver ? '0' : '1'); } catch (e) { /* sin almacenamiento: no pasa nada */ }
     });
     try {
       cfg = await NovaAPI.get('/pdv/config');

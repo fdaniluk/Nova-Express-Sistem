@@ -117,10 +117,11 @@
       <h1>Puntos de venta</h1>
       <div class="pdv-cab-der">
         <span class="pdv-armado" title="Solo lo ven los administradores hasta que esté listo para los locales.">En armado · solo administradores</span>
-        <!-- La ganancia va acá arriba, lejos del precio: es del vendedor, no del cliente. -->
+        <!-- La ganancia va acá arriba, lejos del precio, y a la vista de entrada. Si el vendedor
+             le va a mostrar la pantalla al cliente, la oculta con el botón (01/12, Felipe). -->
         <div class="pdv-ganancia-caja">
-          <span class="pdv-ganancia-panel" id="pdv-ganancia-panel" hidden>Tu ganancia <b class="pdv-ganancia" id="pdv-ganancia">—</b></span>
-          <button type="button" class="pdv-ver-ganancia" id="pdv-ver-ganancia" aria-expanded="false" aria-controls="pdv-ganancia-panel">Ver mi ganancia</button>
+          <span class="pdv-ganancia-panel" id="pdv-ganancia-panel">Tu ganancia <b class="pdv-ganancia" id="pdv-ganancia">—</b></span>
+          <button type="button" class="pdv-ver-ganancia" id="pdv-ver-ganancia" aria-expanded="true" aria-controls="pdv-ganancia-panel">Ocultar mi ganancia</button>
         </div>
       </div>
     </div>
@@ -228,6 +229,6 @@
 <script src="../js/api.js?v=20261110a"></script>
 <script src="../js/main.js?v=20261104a"></script>
 <script src="/shared/cotizador/cotizador-core.js?v=20261127a"></script>
-<script src="../js/modules/puntos-venta.js?v=20261201d"></script>
+<script src="../js/modules/puntos-venta.js?v=20261201e"></script>
 </body>
 </html>
