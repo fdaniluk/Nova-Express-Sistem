@@ -14,6 +14,8 @@
 
   let cfg = null;
   let contenido = 'paquete';
+  // Última cotización con precio: es lo que se lleva a "Cargar envío". null = no hay.
+  let ultima = null;
   // Zona de entrega (normal / extendida / remota). No la elige el vendedor: sale del código
   // postal, con la misma tabla de áreas que usa el cotizador de la oficina. Sin CP, normal.
   let entrega = 'normal';
@@ -134,6 +136,8 @@
   }
 
   function mostrar({ total, ganancia, lineas, consultar, bloqueos, datos }) {
+    if (total == null) ultima = null;
+    $('pdv-seguir').hidden = total == null;
     const bq = $('pdv-bloqueo');
     bq.hidden = !bloqueos || !bloqueos.length;
     $('pdv-bloqueo-lista').innerHTML = (bloqueos || []).map((t) => `<li>${esc(t)}</li>`).join('');
@@ -231,9 +235,183 @@
     const total = Math.round((precio + extras) * 100) / 100;
     const datos = { destino: `${pais} · ${cfg.zonas[zona - 1]}`, peso: `${num(pf)} kg`, escalon: `Hasta ${num(escalon)} kg` };
     mostrar({ total, ganancia, lineas, datos });
+    ultima = {
+      pais, contenido, valor, cp: $('pdv-cp').value.trim(), asegurado: $('pdv-asegurado').checked, entrega,
+      bultos: bultos.map((x) => ({ peso: x.pr, largo: x.l, ancho: x.a, alto: x.al })),
+      total, ganancia, peso_facturable: pf, escalon, zona: cfg.zonas[zona - 1],
+      lineas: lineas.map((l) => ({ texto: l.texto, monto: l.monto })),
+    };
+  }
+
+  // Deja el cotizador en blanco para el próximo cliente (también el seguro: vuelve a tildarse
+  // solo, aunque en la cotización anterior lo hayan sacado a mano).
+  function limpiarCotizador() {
+    $('pdv-pais').value = ''; $('pdv-cp').value = ''; $('pdv-valor').value = '';
+    $('pdv-asegurado').checked = false; seguroTocado = false; entrega = 'normal';
+    $('pdv-bultos').innerHTML = ''; $('pdv-bultos').appendChild(filaBulto(0));
+    const paq = document.querySelector('.pdv-op[data-contenido="paquete"]');
+    if (contenido !== 'paquete') paq.click(); else { numerar(); }
+    $('pdv-pais').dispatchEvent(new Event('change'));
+    ultima = null;
+    calcular();
+  }
+
+  // ── Pestañas ──────────────────────────────────────────────────────────────────────
+  const VISTAS = {
+    cotizar: ['Cotizador de envíos', 'Completá los cuatro pasos. El precio aparece solo a la derecha.'],
+    cargar: ['Datos para armar el envío', 'Pedile estos datos al cliente. La oficina arma la guía y la proforma.'],
+    pedidos: ['Pedidos enviados a la oficina', 'Lo que ya se cargó, del más nuevo al más viejo.'],
+  };
+  function irA(vista) {
+    Object.keys(VISTAS).forEach((v) => { $(`pdv-vista-${v}`).hidden = v !== vista; });
+    document.querySelectorAll('.pdv-tab').forEach((t) => { const on = t.dataset.vista === vista; t.classList.toggle('activo', on); t.setAttribute('aria-selected', String(on)); });
+    $('pdv-titulo').textContent = VISTAS[vista][0];
+    $('pdv-subtitulo').textContent = VISTAS[vista][1];
+    if (vista === 'cargar') prepararCarga();
+    if (vista === 'pedidos') cargarPedidos();
+    window.scrollTo({ top: 0 });
+  }
+
+  // ── Cargar envío ──────────────────────────────────────────────────────────────────
+  let cotCargada = null; // la cotización sobre la que se están cargando los datos
+
+  function filaItem() {
+    const div = document.createElement('div');
+    div.className = 'pdv-item';
+    div.innerHTML = `
+      <label class="i-desc">Qué es<input type="text" class="pdv-texto it-desc" maxlength="140" autocomplete="off" placeholder="Ej.: remera de algodón para adulto"></label>
+      <label>Cantidad<input type="number" class="it-cant" min="1" step="1" inputmode="numeric"></label>
+      <label>Valor de cada uno (US$)<input type="number" class="it-valor" min="0" step="0.01" inputmode="decimal"></label>
+      <div class="pdv-item-total"><span>Total</span><b class="it-total">US$ 0,00</b></div>
+      <button type="button" class="pdv-quitar" aria-label="Quitar este producto" title="Quitar este producto">✕</button>`;
+    div.querySelector('.pdv-quitar').addEventListener('click', () => { if (document.querySelectorAll('.pdv-item').length > 1) div.remove(); sumarItems(); });
+    div.querySelectorAll('input').forEach((i) => i.addEventListener('input', sumarItems));
+    return div;
+  }
+
+  function leerItems() {
+    return [...document.querySelectorAll('.pdv-item')].map((d) => ({
+      descripcion: d.querySelector('.it-desc').value.trim(),
+      cantidad: parseInt(d.querySelector('.it-cant').value, 10) || 0,
+      valor_unitario: parseFloat(d.querySelector('.it-valor').value) || 0,
+    }));
+  }
+
+  function sumarItems() {
+    let suma = 0;
+    document.querySelectorAll('.pdv-item').forEach((d) => {
+      const t = (parseInt(d.querySelector('.it-cant').value, 10) || 0) * (parseFloat(d.querySelector('.it-valor').value) || 0);
+      suma += t;
+      d.querySelector('.it-total').textContent = usd(t);
+    });
+    suma = Math.round(suma * 100) / 100;
+    $('pdv-items-total').textContent = usd(suma);
+    // El valor de los productos tiene que coincidir con el que se cotizó: de ahí salen el
+    // seguro y lo que se declara en aduana.
+    const aviso = $('pdv-items-aviso');
+    const cot = cotCargada ? cotCargada.valor : 0;
+    const difiere = cotCargada && suma > 0 && Math.abs(suma - cot) > 0.009;
+    aviso.hidden = !difiere;
+    if (difiere) aviso.textContent = `Los productos suman ${usd(suma)} y el envío se cotizó con un valor de ${usd(cot)}. Tienen que coincidir: corregí los productos o volvé a cotizar con el valor correcto.`;
+    return suma;
+  }
+
+  function prepararCarga() {
+    const hay = !!ultima || !!cotCargada;
+    if (ultima) cotCargada = ultima;
+    $('pdv-sin-cot').hidden = hay;
+    $('pdv-form-envio').hidden = !hay;
+    if (!hay) return;
+    const c = cotCargada;
+    const cajas = c.contenido === 'documento' ? `Documentos, ${num(c.bultos.reduce((s2, b) => s2 + b.peso, 0))} kg`
+      : `${c.bultos.length === 1 ? '1 caja' : `${c.bultos.length} cajas`}, se cobra por ${num(c.peso_facturable)} kg`;
+    $('pdv-resumen').innerHTML = `<div><span>Envío cotizado</span><b>${esc(c.pais)} · ${esc(cajas)}${c.valor ? ` · valor ${usd(c.valor)}` : ''}${c.asegurado ? ' · con seguro' : ''}</b></div><div class="pdv-resumen-precio">${usd(c.total)}</div>`;
+    $('d-pais').value = c.pais;
+    if (c.cp && !$('d-cp').value) $('d-cp').value = c.cp;
+    const esDoc = c.contenido === 'documento';
+    $('pdv-paso-items').hidden = esDoc;
+    $('pdv-num-motivo').textContent = esDoc ? '3' : '4';
+    $('pdv-motivo').innerHTML = (cfg.motivos || []).filter((m) => (m === 'Documentos') === esDoc || (!esDoc && m !== 'Documentos'))
+      .map((m) => `<option>${esc(m)}</option>`).join('');
+    if (!document.querySelector('.pdv-item')) $('pdv-items').appendChild(filaItem());
+    sumarItems();
+  }
+
+  const val = (id) => $(id).value.trim();
+  async function enviarPedido(e) {
+    e.preventDefault();
+    const err = $('pdv-envio-error');
+    err.hidden = true;
+    const btn = $('pdv-enviar');
+    const esDoc = cotCargada.contenido === 'documento';
+    if (!esDoc && !$('pdv-items-aviso').hidden) { err.textContent = $('pdv-items-aviso').textContent; err.hidden = false; err.scrollIntoView({ block: 'center' }); return; }
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    try {
+      const p = await NovaAPI.post('/pdv/pedidos', {
+        cotizacion: cotCargada,
+        remitente: { nombre: val('r-nombre'), documento: val('r-documento'), telefono: val('r-telefono'), email: val('r-email'), direccion: val('r-direccion'), localidad: val('r-localidad'), cp: val('r-cp') },
+        destinatario: { nombre: val('d-nombre'), telefono: val('d-telefono'), email: val('d-email'), direccion: val('d-direccion'), ciudad: val('d-ciudad'), estado: val('d-estado'), cp: val('d-cp') },
+        items: esDoc ? [] : leerItems(),
+        motivo: $('pdv-motivo').value,
+        nota: val('pdv-nota-oficina'),
+      });
+      // Listo: se limpia todo para el próximo cliente.
+      $('pdv-form-envio').reset();
+      $('pdv-items').innerHTML = '';
+      cotCargada = null;
+      limpiarCotizador();
+      irA('pedidos');
+      NovaUtils.showAlert(alertBox, `Pedido Nº ${p.id} enviado a la oficina.`, 'success');
+    } catch (ex) {
+      err.textContent = ex.message || 'No se pudo enviar el pedido.';
+      err.hidden = false;
+      err.scrollIntoView({ block: 'center' });
+    }
+    btn.disabled = false; btn.textContent = 'Enviar a la oficina';
+  }
+
+  // ── Pedidos ───────────────────────────────────────────────────────────────────────
+  const ESTADOS = { enviado: 'Enviado a la oficina' };
+  const fecha = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : String(d || ''); };
+  function detalleDe(p) {
+    const r = p.remitente; const d = p.destinatario; const c = p.cotizacion;
+    const linea = (a, b) => (b ? `<div><span>${a}</span>${esc(b)}</div>` : '');
+    return `<div class="pdv-detalle">
+      <div><h4>Quién lo manda</h4>${linea('Nombre', r.nombre)}${linea('DNI o CUIT', r.documento)}${linea('Teléfono', r.telefono)}${linea('Mail', r.email)}${linea('Dirección', `${r.direccion}, ${r.localidad} (${r.cp})`)}</div>
+      <div><h4>Quién lo recibe</h4>${linea('Nombre', d.nombre)}${linea('Teléfono', d.telefono)}${linea('Mail', d.email)}${linea('Dirección', `${d.direccion}, ${d.ciudad}${d.estado ? ', ' + d.estado : ''} (${d.cp}), ${d.pais}`)}</div>
+      <div><h4>El envío</h4>${linea('Tipo', c.contenido === 'documento' ? 'Documentos' : 'Paquete')}${linea('Cajas', (c.bultos || []).map((b) => `${num(b.peso)} kg${b.largo ? ` · ${b.largo}×${b.ancho}×${b.alto} cm` : ''}`).join(' | '))}${linea('Se cobra por', `${num(c.peso_facturable)} kg`)}${linea('Motivo', p.motivo)}${linea('Nota', p.nota)}${linea('Cargó', p.usuario)}</div>
+      <div><h4>Qué hay adentro</h4>${(p.items || []).length ? p.items.map((i) => `<div>${esc(i.cantidad)} × ${esc(i.descripcion)} — ${usd(i.valor_unitario)} c/u</div>`).join('') : '<div>Documentos</div>'}
+        <h4 class="sep">Lo que se cobró</h4>${(c.lineas || []).map((l) => `<div><span>${esc(l.texto)}</span>${usd(l.monto)}</div>`).join('')}<div class="tot"><span>Total</span>${usd(p.total)}</div></div>
+    </div>`;
+  }
+  async function cargarPedidos() {
+    try {
+      const lista = await NovaAPI.get('/pdv/pedidos');
+      $('pdv-pedidos-vacio').hidden = lista.length > 0;
+      $('pdv-pedidos-caja').hidden = lista.length === 0;
+      $('pdv-pedidos-n').hidden = lista.length === 0;
+      $('pdv-pedidos-n').textContent = lista.length;
+      $('pdv-pedidos-lista').innerHTML = lista.map((p) => `
+        <tr data-id="${p.id}">
+          <td>${p.id}</td><td>${esc(fecha(p.creado_en))}</td><td>${esc(p.remitente.nombre)}</td><td>${esc(p.destinatario.nombre)}</td><td>${esc(p.pais)}</td>
+          <td class="num">${usd(p.total)}</td><td><span class="pdv-estado-pill">${esc(ESTADOS[p.estado] || p.estado)}</span></td>
+          <td><button type="button" class="pdv-ver" aria-expanded="false">Ver datos</button></td>
+        </tr>
+        <tr class="pdv-fila-detalle" hidden><td colspan="8">${detalleDe(p)}</td></tr>`).join('');
+      document.querySelectorAll('.pdv-ver').forEach((b) => b.addEventListener('click', () => {
+        const det = b.closest('tr').nextElementSibling; const abrir = det.hidden;
+        det.hidden = !abrir; b.setAttribute('aria-expanded', String(abrir)); b.textContent = abrir ? 'Cerrar' : 'Ver datos';
+      }));
+    } catch (e) { NovaUtils.showAlert(alertBox, e.message || 'No se pudieron cargar los pedidos.'); }
   }
 
   async function init() {
+    document.querySelectorAll('.pdv-tab').forEach((t) => t.addEventListener('click', () => irA(t.dataset.vista)));
+    document.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => irA(b.dataset.ir)));
+    $('pdv-seguir').addEventListener('click', () => irA('cargar'));
+    $('pdv-limpiar').addEventListener('click', limpiarCotizador);
+    $('pdv-item-agregar').addEventListener('click', () => { $('pdv-items').appendChild(filaItem()); sumarItems(); });
+    $('pdv-form-envio').addEventListener('submit', enviarPedido);
     const paises = [...new Set([...Object.keys(ZONAS_UPS)])].sort((a, b) => a.localeCompare(b, 'es'));
     $('pdv-pais').insertAdjacentHTML('beforeend', paises.map((p) => `<option>${esc(p)}</option>`).join(''));
     $('pdv-bultos').appendChild(filaBulto(0));
@@ -297,6 +475,7 @@
     });
     try {
       cfg = await NovaAPI.get('/pdv/config');
+      cargarPedidos();
       $('pdv-provisorio').hidden = !cfg.provisorio;
       calcular();
     } catch (e) {

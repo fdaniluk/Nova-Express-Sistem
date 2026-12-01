@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261201d">
+  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261201f">
 </head>
 <body>
 <div class="app-layout">
@@ -131,13 +131,18 @@
 
       <div class="pdv-banda">
         <div>
-          <h2>Cotizador de envíos</h2>
-          <p>Completá los cuatro pasos. El precio aparece solo a la derecha.</p>
+          <h2 id="pdv-titulo">Cotizador de envíos</h2>
+          <p id="pdv-subtitulo">Completá los cuatro pasos. El precio aparece solo a la derecha.</p>
+        </div>
+        <div class="pdv-tabs" role="tablist" aria-label="Secciones">
+          <button type="button" class="pdv-tab activo" role="tab" data-vista="cotizar" aria-selected="true">Cotizar</button>
+          <button type="button" class="pdv-tab" role="tab" data-vista="cargar" aria-selected="false">Cargar envío</button>
+          <button type="button" class="pdv-tab" role="tab" data-vista="pedidos" aria-selected="false">Pedidos <span class="pdv-tab-n" id="pdv-pedidos-n" hidden></span></button>
         </div>
         <span class="pdv-aviso" id="pdv-provisorio" hidden>Tarifa de trabajo: los importes pueden cambiar hasta que se cierre la tabla definitiva.</span>
       </div>
 
-      <div class="pdv">
+      <div class="pdv" id="pdv-vista-cotizar">
         <section class="pdv-form" aria-label="Datos del envío">
 
           <div class="pdv-paso">
@@ -183,6 +188,8 @@
             </div>
             <p class="pdv-ayuda" id="pdv-seguro-ayuda">El seguro se tilda solo cuando lo que manda vale US$ 100 o más. Si el cliente no lo quiere, sacale el tilde.</p>
           </div>
+
+          <button type="button" class="pdv-link" id="pdv-limpiar">Borrar todo y empezar otra cotización</button>
         </section>
 
         <section class="pdv-resultado" aria-label="Precio" aria-live="polite">
@@ -218,8 +225,95 @@
             <div class="pdv-suma"><span>Total</span><span id="pdv-suma-total"></span></div>
           </div>
 
+          <button type="button" class="pdv-seguir" id="pdv-seguir" hidden>El cliente acepta: cargar los datos del envío</button>
+
           <p class="pdv-nota">Si el paquete pesa más de 25 kg, es muy grande o tenés dudas, no cotices: escribile a la oficina.</p>
         </section>
+      </div>
+
+      <!-- ===== Cargar envío: lo que el local le pide al cliente ===== -->
+      <div class="pdv pdv-una" id="pdv-vista-cargar" hidden>
+        <div class="pdv-sin-cot" id="pdv-sin-cot">
+          <b>Primero cotizá el envío.</b> Los datos se cargan sobre una cotización, para que la oficina sepa qué se cobró.
+          <button type="button" class="pdv-link" data-ir="cotizar">Ir a cotizar</button>
+        </div>
+
+        <form id="pdv-form-envio" class="pdv-form" novalidate hidden>
+          <div class="pdv-resumen" id="pdv-resumen"></div>
+
+          <div class="pdv-dos-col">
+            <div class="pdv-paso">
+              <h3><span class="pdv-num">1</span> Quién lo manda</h3>
+              <div class="pdv-campo"><label for="r-nombre">Nombre y apellido</label><input type="text" id="r-nombre" class="pdv-texto" autocomplete="off" maxlength="120"></div>
+              <div class="pdv-dos">
+                <div class="pdv-campo"><label for="r-documento">DNI o CUIT</label><input type="text" id="r-documento" class="pdv-texto" inputmode="numeric" autocomplete="off" maxlength="20"></div>
+                <div class="pdv-campo"><label for="r-telefono">Teléfono</label><input type="text" id="r-telefono" class="pdv-texto" inputmode="tel" autocomplete="off" maxlength="30"></div>
+              </div>
+              <div class="pdv-campo"><label for="r-email">Mail <span class="pdv-opcional">(opcional)</span></label><input type="email" id="r-email" class="pdv-texto" autocomplete="off" maxlength="120"></div>
+              <div class="pdv-campo"><label for="r-direccion">Dirección</label><input type="text" id="r-direccion" class="pdv-texto" autocomplete="off" maxlength="160"></div>
+              <div class="pdv-dos">
+                <div class="pdv-campo"><label for="r-localidad">Localidad</label><input type="text" id="r-localidad" class="pdv-texto" autocomplete="off" maxlength="80"></div>
+                <div class="pdv-campo"><label for="r-cp">Código postal</label><input type="text" id="r-cp" class="pdv-texto" autocomplete="off" maxlength="12"></div>
+              </div>
+            </div>
+
+            <div class="pdv-paso">
+              <h3><span class="pdv-num">2</span> Quién lo recibe</h3>
+              <div class="pdv-campo"><label for="d-nombre">Nombre y apellido, o empresa</label><input type="text" id="d-nombre" class="pdv-texto" autocomplete="off" maxlength="120"></div>
+              <div class="pdv-dos">
+                <div class="pdv-campo"><label for="d-telefono">Teléfono, con código de país</label><input type="text" id="d-telefono" class="pdv-texto" inputmode="tel" autocomplete="off" maxlength="30"></div>
+                <div class="pdv-campo"><label for="d-email">Mail <span class="pdv-opcional">(opcional)</span></label><input type="email" id="d-email" class="pdv-texto" autocomplete="off" maxlength="120"></div>
+              </div>
+              <div class="pdv-campo"><label for="d-direccion">Dirección completa</label><input type="text" id="d-direccion" class="pdv-texto" autocomplete="off" maxlength="160"></div>
+              <div class="pdv-dos">
+                <div class="pdv-campo"><label for="d-ciudad">Ciudad</label><input type="text" id="d-ciudad" class="pdv-texto" autocomplete="off" maxlength="80"></div>
+                <div class="pdv-campo"><label for="d-estado">Estado o provincia <span class="pdv-opcional">(opcional)</span></label><input type="text" id="d-estado" class="pdv-texto" autocomplete="off" maxlength="80"></div>
+              </div>
+              <div class="pdv-dos">
+                <div class="pdv-campo"><label for="d-cp">Código postal</label><input type="text" id="d-cp" class="pdv-texto" autocomplete="off" maxlength="12"></div>
+                <div class="pdv-campo"><label for="d-pais">País</label><input type="text" id="d-pais" class="pdv-texto" readonly></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pdv-paso" id="pdv-paso-items">
+            <h3><span class="pdv-num">3</span> Qué hay adentro</h3>
+            <p class="pdv-ayuda">Una línea por cada tipo de producto. Lo pide la aduana: tiene que decir qué es, de qué está hecho y cuánto vale cada uno.</p>
+            <div id="pdv-items"></div>
+            <div class="pdv-items-pie">
+              <button type="button" class="pdv-link" id="pdv-item-agregar">+ Agregar producto</button>
+              <div class="pdv-items-total">Valor total <b id="pdv-items-total">US$ 0,00</b></div>
+            </div>
+            <p class="pdv-ayuda aviso" id="pdv-items-aviso" hidden></p>
+          </div>
+
+          <div class="pdv-paso">
+            <h3><span class="pdv-num" id="pdv-num-motivo">4</span> Para qué lo manda</h3>
+            <div class="pdv-dos">
+              <div class="pdv-campo"><label for="pdv-motivo">Motivo del envío</label><select id="pdv-motivo"></select></div>
+              <div class="pdv-campo"><label for="pdv-nota-oficina">Algo que la oficina tenga que saber <span class="pdv-opcional">(opcional)</span></label><input type="text" id="pdv-nota-oficina" class="pdv-texto" autocomplete="off" maxlength="500"></div>
+            </div>
+          </div>
+
+          <div class="pdv-error" id="pdv-envio-error" role="alert" hidden></div>
+          <div class="pdv-enviar">
+            <button type="submit" class="pdv-seguir" id="pdv-enviar">Enviar a la oficina</button>
+            <p class="pdv-ayuda">La oficina arma la guía y la factura proforma con estos datos.</p>
+          </div>
+        </form>
+      </div>
+
+      <!-- ===== Pedidos enviados ===== -->
+      <div class="pdv pdv-una" id="pdv-vista-pedidos" hidden>
+        <div class="pdv-paso">
+          <div class="pdv-vacio" id="pdv-pedidos-vacio">Todavía no hay pedidos cargados.</div>
+          <div class="pdv-tabla-caja" id="pdv-pedidos-caja" hidden>
+            <table class="pdv-tabla">
+              <thead><tr><th>Nº</th><th>Fecha</th><th>Quién lo manda</th><th>Quién lo recibe</th><th>Destino</th><th class="num">Precio</th><th>Estado</th><th></th></tr></thead>
+              <tbody id="pdv-pedidos-lista"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -229,6 +323,6 @@
 <script src="../js/api.js?v=20261110a"></script>
 <script src="../js/main.js?v=20261104a"></script>
 <script src="/shared/cotizador/cotizador-core.js?v=20261127a"></script>
-<script src="../js/modules/puntos-venta.js?v=20261201e"></script>
+<script src="../js/modules/puntos-venta.js?v=20261201f"></script>
 </body>
 </html>

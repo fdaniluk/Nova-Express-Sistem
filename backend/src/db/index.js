@@ -1559,8 +1559,35 @@ async function initSchema() {
   await migrateCostos();
   await migrateHistorico();
   await migrateTarifaAumentos();
+  await migratePdvPedidos();
   await migrateIndices();
   await seedIfEmpty();
+}
+
+// Pedidos de puntos de venta (01/12/2026): lo que carga el local después de cotizar —quién
+// manda, quién recibe y qué hay adentro— para que la oficina arme la guía y la proforma.
+// Los bloques de datos van en JSON porque se guardan y se muestran enteros; la cotización
+// queda como foto de lo que vio el vendedor (precio, ganancia y renglones).
+async function migratePdvPedidos() {
+  await dbApi.exec(`
+    CREATE TABLE IF NOT EXISTS pdv_pedidos (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      estado        TEXT NOT NULL DEFAULT 'enviado',
+      usuario_id    INTEGER REFERENCES usuarios(id),
+      usuario       TEXT,
+      pais          TEXT NOT NULL,
+      total         REAL NOT NULL DEFAULT 0,
+      ganancia      REAL NOT NULL DEFAULT 0,
+      cotizacion    TEXT NOT NULL,
+      remitente     TEXT NOT NULL,
+      destinatario  TEXT NOT NULL,
+      items         TEXT NOT NULL,
+      motivo        TEXT,
+      nota          TEXT,
+      creado_en     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_pdv_pedidos_creado ON pdv_pedidos(creado_en);
+  `);
 }
 
 // Aumentos de tarifa por cliente (20/10/2026): cada vez que se aplica un % a todo lo que

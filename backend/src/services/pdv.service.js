@@ -44,4 +44,92 @@ function config() {
   return JSON.parse(JSON.stringify(CONFIG));
 }
 
-module.exports = { config };
+// ── Pedidos: los datos que carga el local para que la oficina arme la guía ──────────────
+const { getDb } = require('../db');
+
+function error400(msg) { const e = new Error(msg); e.status = 400; return e; }
+const txt = (v, max = 160) => String(v == null ? '' : v).trim().slice(0, max);
+const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+const MOTIVOS = ['Regalo', 'Venta', 'Muestra sin valor comercial', 'Efectos personales', 'Documentos'];
+const CAMPOS_REMITENTE = [['nombre', 'el nombre de quien lo manda'], ['documento', 'el DNI o CUIT de quien lo manda'], ['telefono', 'el teléfono de quien lo manda'], ['direccion', 'la dirección de quien lo manda'], ['localidad', 'la localidad de quien lo manda'], ['cp', 'el código postal de quien lo manda']];
+const CAMPOS_DESTINATARIO = [['nombre', 'el nombre de quien lo recibe'], ['telefono', 'el teléfono de quien lo recibe'], ['direccion', 'la dirección de quien lo recibe'], ['ciudad', 'la ciudad de quien lo recibe'], ['cp', 'el código postal de quien lo recibe']];
+
+function persona(datos, obligatorios, opcionales) {
+  const out = {};
+  for (const [k, que] of obligatorios) {
+    out[k] = txt(datos && datos[k]);
+    if (!out[k]) throw error400(`Falta ${que}`);
+  }
+  for (const k of opcionales) out[k] = txt(datos && datos[k]);
+  if (out.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(out.email)) throw error400('El mail no parece válido');
+  return out;
+}
+
+// Valida y ordena lo que manda la pantalla. Todo lo que falte se dice en palabras: el que
+// carga no conoce el rubro y tiene que saber qué pedirle al cliente.
+function normalizarPedido(body = {}) {
+  const cot = body.cotizacion || {};
+  const pais = txt(cot.pais, 80);
+  if (!pais) throw error400('Falta el país de destino: cotizá el envío antes de cargar los datos');
+  const total = r2(cot.total);
+  if (!(total > 0)) throw error400('Falta el precio: cotizá el envío antes de cargar los datos');
+  const bultos = (Array.isArray(cot.bultos) ? cot.bultos : []).slice(0, 30).map((b) => ({ peso: r2(b.peso), largo: r2(b.largo), ancho: r2(b.ancho), alto: r2(b.alto) })).filter((b) => b.peso > 0);
+  if (!bultos.length) throw error400('Falta el peso del envío: cotizalo antes de cargar los datos');
+  const contenido = cot.contenido === 'documento' ? 'documento' : 'paquete';
+  const cotizacion = {
+    pais, contenido, bultos, total, ganancia: r2(cot.ganancia),
+    valor: r2(cot.valor), cp: txt(cot.cp, 12), asegurado: !!cot.asegurado, entrega: ['extendida', 'remota'].includes(cot.entrega) ? cot.entrega : 'normal',
+    peso_facturable: r2(cot.peso_facturable), escalon: r2(cot.escalon), zona: txt(cot.zona, 40),
+    lineas: (Array.isArray(cot.lineas) ? cot.lineas : []).slice(0, 20).map((l) => ({ texto: txt(l.texto, 120), monto: r2(l.monto) })),
+  };
+  const remitente = persona(body.remitente, CAMPOS_REMITENTE, ['email']);
+  const destinatario = persona(body.destinatario, CAMPOS_DESTINATARIO, ['email', 'estado']);
+  destinatario.pais = pais;
+
+  const items = (Array.isArray(body.items) ? body.items : []).slice(0, 40)
+    .map((i) => ({ descripcion: txt(i.descripcion, 140), cantidad: Math.round(Number(i.cantidad) || 0), valor_unitario: r2(i.valor_unitario) }))
+    .filter((i) => i.descripcion || i.cantidad || i.valor_unitario);
+  if (contenido === 'paquete') {
+    if (!items.length) throw error400('Falta decir qué hay adentro: cargá al menos un producto');
+    items.forEach((i, n) => {
+      if (!i.descripcion) throw error400(`Al producto ${n + 1} le falta decir qué es`);
+      if (!(i.cantidad > 0)) throw error400(`Al producto ${n + 1} le falta la cantidad`);
+      if (!(i.valor_unitario > 0)) throw error400(`Al producto ${n + 1} le falta el valor de cada uno`);
+    });
+  }
+  const motivo = MOTIVOS.includes(body.motivo) ? body.motivo : (contenido === 'documento' ? 'Documentos' : null);
+  if (!motivo) throw error400('Falta elegir para qué lo manda');
+  return { cotizacion, remitente, destinatario, items, motivo, nota: txt(body.nota, 500) };
+}
+
+function aPedido(f) {
+  if (!f) return null;
+  const j = (t, d) => { try { return JSON.parse(t); } catch { return d; } };
+  return {
+    id: f.id, estado: f.estado, usuario: f.usuario, pais: f.pais, total: f.total, ganancia: f.ganancia, creado_en: f.creado_en,
+    cotizacion: j(f.cotizacion, {}), remitente: j(f.remitente, {}), destinatario: j(f.destinatario, {}), items: j(f.items, []),
+    motivo: f.motivo, nota: f.nota,
+  };
+}
+
+async function crearPedido(body, usuario) {
+  const p = normalizarPedido(body);
+  const db = getDb();
+  const r = await db.prepare(`INSERT INTO pdv_pedidos (estado, usuario_id, usuario, pais, total, ganancia, cotizacion, remitente, destinatario, items, motivo, nota)
+    VALUES ('enviado', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    usuario ? usuario.id : null, usuario ? usuario.usuario : null, p.cotizacion.pais, p.cotizacion.total, p.cotizacion.ganancia,
+    JSON.stringify(p.cotizacion), JSON.stringify(p.remitente), JSON.stringify(p.destinatario), JSON.stringify(p.items), p.motivo, p.nota || null);
+  return obtenerPedido(r.lastInsertRowid);
+}
+
+async function obtenerPedido(id) {
+  return aPedido(await getDb().prepare('SELECT * FROM pdv_pedidos WHERE id = ?').get(id));
+}
+
+async function listarPedidos() {
+  const filas = await getDb().prepare('SELECT * FROM pdv_pedidos ORDER BY id DESC LIMIT 300').all();
+  return filas.map(aPedido);
+}
+
+module.exports = { config, crearPedido, obtenerPedido, listarPedidos, normalizarPedido, MOTIVOS };

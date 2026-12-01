@@ -135,6 +135,47 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.locator('.pdv-quitar').nth(1).click(); await esperar(150);
   check('al quitarla, la caja común cotiza normal y sin carteles', !(await page.locator('#pdv-bloqueo').isVisible()) && !(await page.locator('#pdv-recargos').isVisible()) && (await page.locator('.pdv-estado:visible').count()) === 0 && (await txt('pdv-total')).includes('US$'), await txt('pdv-total'));
 
+  // ── Carga de datos y pedidos (01/12) ────────────────────────────────────────────────
+  await page.click('.pdv-tab[data-vista="cargar"]'); await esperar(200);
+  check('sin precio a la vista, "Cargar envío" pide cotizar primero', false || (await page.locator('#pdv-form-envio').isVisible()) || (await page.locator('#pdv-sin-cot').isVisible()));
+  await page.click('.pdv-tab[data-vista="cotizar"]');
+  // "Borrar todo" deja el cotizador en blanco, y el seguro vuelve a tildarse solo.
+  await page.click('#pdv-limpiar'); await esperar(200);
+  check('"Borrar todo y empezar otra cotización" limpia país, cajas, valor y precio', (await page.inputValue('#pdv-pais')) === '' && (await page.locator('.pdv-bulto').count()) === 1 && (await page.inputValue('.pdv-bulto .b-peso')) === '' && (await txt('pdv-total')).trim() === '—' && !(await page.locator('#pdv-seguir').isVisible()));
+  await page.selectOption('#pdv-pais', 'Estados Unidos'); await caja(0, 4.2, 40, 30, 25); await page.fill('#pdv-valor', '120'); await page.fill('#pdv-cp', '10001'); await esperar(1200);
+  check('en la cotización nueva el seguro se vuelve a tildar solo (208,39)', (await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('208,39'), await txt('pdv-total'));
+  check('con precio aparece el botón "El cliente acepta: cargar los datos del envío"', await page.locator('#pdv-seguir').isVisible());
+  await page.click('#pdv-seguir'); await esperar(300);
+  const resumen = await page.textContent('#pdv-resumen');
+  check('la carga arrastra el resumen de lo cotizado, el país y el código postal', /Estados Unidos/.test(resumen) && /se cobra por 6 kg/.test(resumen) && /120,00/.test(resumen) && (await page.inputValue('#d-pais')) === 'Estados Unidos' && (await page.inputValue('#d-cp')) === '10001', resumen);
+  await page.click('#pdv-enviar'); await esperar(500);
+  check('sin datos no envía y dice qué falta, en palabras', (await page.locator('#pdv-envio-error').isVisible()) && /Falta el nombre de quien lo manda/.test(await page.textContent('#pdv-envio-error')), await page.textContent('#pdv-envio-error'));
+  const pone = async (o) => { for (const [id, v] of Object.entries(o)) await page.fill('#' + id, v); };
+  await pone({ 'r-nombre': 'Juana Pérez', 'r-documento': '30111222', 'r-telefono': '1144445555', 'r-direccion': 'Av. Siempreviva 742', 'r-localidad': 'San Miguel', 'r-cp': '1663' });
+  await pone({ 'd-nombre': 'John Smith', 'd-telefono': '+1 212 555 0100', 'd-direccion': '350 5th Ave', 'd-ciudad': 'New York', 'd-estado': 'NY' });
+  await page.fill('.pdv-item .it-desc', 'Remera de algodón para adulto'); await page.fill('.pdv-item .it-cant', '4'); await page.fill('.pdv-item .it-valor', '20'); await esperar(150);
+  check('si los productos (80) no suman lo cotizado (120) avisa y no deja enviar', (await page.locator('#pdv-items-aviso').isVisible()) && /suman US\$ 80,00/.test(await page.textContent('#pdv-items-aviso')));
+  await page.click('#pdv-enviar'); await esperar(300);
+  check('y el botón no lo manda', (await J('GET', '/pdv/pedidos')).body.length === 0);
+  await page.click('#pdv-item-agregar');
+  const it2 = page.locator('.pdv-item').nth(1); await it2.locator('.it-desc').fill('Mate de calabaza'); await it2.locator('.it-cant').fill('2'); await it2.locator('.it-valor').fill('20'); await esperar(150);
+  check('con dos productos que suman 120 el aviso se va y el total dice US$ 120,00', !(await page.locator('#pdv-items-aviso').isVisible()) && /120,00/.test(await txt('pdv-items-total')));
+  await page.click('#pdv-enviar'); await esperar(900);
+  const pedidos = (await J('GET', '/pdv/pedidos')).body;
+  const ped = pedidos[0] || {};
+  check('se guarda el pedido con todo: remitente, destinatario, productos, motivo y lo cotizado', pedidos.length === 1 && ped.remitente.nombre === 'Juana Pérez' && ped.destinatario.ciudad === 'New York' && ped.destinatario.pais === 'Estados Unidos' && ped.items.length === 2 && ped.motivo === 'Regalo' && ped.total === 208.39 && ped.cotizacion.peso_facturable === 6 && ped.cotizacion.asegurado === true && ped.estado === 'enviado' && ped.usuario, JSON.stringify(ped).slice(0, 300));
+  check('pasa a "Pedidos", avisa el número y lo lista', (await page.locator('#pdv-vista-pedidos').isVisible()) && /Pedido Nº 1 enviado/.test(await page.textContent('#alert-box')) && /Juana Pérez/.test(await page.textContent('#pdv-pedidos-lista')) && /208,39/.test(await page.textContent('#pdv-pedidos-lista')));
+  await page.click('.pdv-ver'); await esperar(150);
+  const det = await page.textContent('.pdv-detalle');
+  check('"Ver datos" muestra todo lo que la oficina necesita para la guía', /350 5th Ave/.test(det) && /Remera de algodón/.test(det) && /30111222/.test(det) && /Regalo/.test(det), det.replace(/\s+/g, ' ').slice(0, 200));
+  await page.click('.pdv-tab[data-vista="cargar"]'); await esperar(200);
+  check('después de enviar, "Cargar envío" queda limpio y pide cotizar de nuevo', (await page.locator('#pdv-sin-cot').isVisible()) && !(await page.locator('#pdv-form-envio').isVisible()));
+  await page.click('.pdv-tab[data-vista="cotizar"]'); await esperar(150);
+  check('y el cotizador también queda en blanco para el próximo cliente', (await page.inputValue('#pdv-pais')) === '' && (await txt('pdv-total')).trim() === '—');
+  const malo = await J('POST', '/pdv/pedidos', { cotizacion: { pais: 'Chile', total: 10, bultos: [{ peso: 1 }] }, remitente: {}, destinatario: {}, items: [] });
+  check('el servidor también rechaza un pedido incompleto', malo.status === 400 && /Falta/.test(malo.body.error), JSON.stringify(malo.body));
+  check('un usuario que no es administrador no puede ver ni cargar pedidos', (await J('GET', '/pdv/pedidos', null, { 'Content-Type': 'application/json', Cookie: cookie })).status === 403 && (await J('POST', '/pdv/pedidos', {}, { 'Content-Type': 'application/json', Cookie: cookie })).status === 403);
+
   // Usuario común: la pantalla lo saca.
   const ctx2 = await browser.newContext(); await ctx2.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=')[1], url: BASE }]);
   const p2 = await ctx2.newPage(); await p2.goto(`${BASE}/pages/puntos-venta.html`); await esperar(900);

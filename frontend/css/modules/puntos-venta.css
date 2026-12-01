@@ -5,7 +5,7 @@
    el precio con sus avisos. La ganancia del vendedor va arriba, en la cabecera, lejos del
    precio que puede ver el cliente. */
 
-.pdv [hidden], .pdv-aviso[hidden], .pdv-cab-der [hidden] { display: none !important; }
+.pdv [hidden], .pdv[hidden], .pdv-aviso[hidden], .pdv-cab-der [hidden], .pdv-tab [hidden] { display: none !important; }
 .pdv label, .pdv .pdv-check { text-transform: none; letter-spacing: 0; }
 
 /* ── Cabecera: aviso de armado y ganancia del vendedor ── */
@@ -112,3 +112,45 @@
   .pdv-datos { grid-template-columns: minmax(0, 1fr); }
   .pdv-total { font-size: 2.5rem; }
 }
+
+/* ── Pestañas, carga de datos y pedidos (01/12/2026) ── */
+.pdv-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; background: rgba(255, 255, 255, 0.1); border-radius: 10px; padding: 0.3rem; }
+.pdv-tab { min-height: 40px; padding: 0 1rem; border: none; border-radius: 8px; background: transparent; color: #fff; font: 700 0.95rem 'DM Sans', Arial, sans-serif; cursor: pointer; }
+.pdv-tab.activo { background: #fff; color: #2a3661; }
+.pdv-tab-n { display: inline-block; min-width: 1.3rem; padding: 0 0.35rem; border-radius: 999px; background: #ea6749; color: #fff; font-size: 0.75rem; line-height: 1.3rem; text-align: center; }
+.pdv-seguir { min-height: 56px; padding: 0 1.4rem; border: none; border-radius: 10px; background: #ea6749; color: #fff; font: 800 1.1rem 'DM Sans', Arial, sans-serif; cursor: pointer; }
+.pdv-seguir:disabled { opacity: 0.6; cursor: default; }
+.pdv-una { display: block; }
+.pdv-una .pdv-form { max-width: none; }
+.pdv-sin-cot { background: #fff; border: 1px solid #dfe4ea; border-radius: 12px; padding: 1.2rem 1.4rem; font-size: 1rem; color: #1f2937; display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
+.pdv-resumen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.5rem; background: #eaf1f8; border-radius: 12px; padding: 0.9rem 1.25rem; }
+.pdv-resumen span { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #1f2937; opacity: 0.8; }
+.pdv-resumen b { font-size: 1rem; color: #2a3661; }
+.pdv-resumen-precio { font-size: 1.5rem; font-weight: 800; color: #2a3661; white-space: nowrap; }
+.pdv-dos-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; align-items: start; }
+.pdv-item { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 44px; gap: 0.5rem 0.6rem; align-items: end; background: #f6f9fc; border: 1px solid #dfe4ea; border-radius: 10px; padding: 0.7rem 0.85rem 0.8rem; margin-bottom: 0.6rem; }
+.pdv-item label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: #1f2937; min-width: 0; }
+.pdv-item-total { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: #1f2937; text-align: right; }
+.pdv-item-total b { height: 48px; display: flex; align-items: center; justify-content: flex-end; font-size: 1.02rem; font-weight: 500; color: #1f2937; }
+.pdv-items-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
+.pdv-items-total { font-size: 1rem; color: #1f2937; }
+.pdv-items-total b { font-size: 1.25rem; font-weight: 800; color: #ea6749; margin-left: 0.4rem; }
+.pdv-error { background: #fdecea; color: #a31515; border: 1.5px solid #c62828; border-radius: 10px; padding: 0.8rem 1rem; font-weight: 700; }
+.pdv-enviar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
+.pdv-vacio { color: #1f2937; padding: 0.4rem 0; }
+.pdv-tabla-caja { overflow-x: auto; }
+.pdv-tabla { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 0.95rem; }
+.pdv-tabla th { text-align: left; padding: 0.65rem 0.7rem; background: #2a3661; color: #fff; font-weight: 700; font-size: 0.82rem; }
+.pdv-tabla th:first-child { border-radius: 8px 0 0 0; } .pdv-tabla th:last-child { border-radius: 0 8px 0 0; }
+.pdv-tabla td { padding: 0.7rem; border-bottom: 1px solid #eaf1f8; color: #1f2937; vertical-align: middle; }
+.pdv-tabla .num { text-align: right; font-weight: 500; white-space: nowrap; }
+.pdv-estado-pill { display: inline-block; padding: 0.2rem 0.7rem; border-radius: 999px; border: 1.5px solid #2a3661; color: #2a3661; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.pdv-ver { min-height: 36px; padding: 0 0.8rem; border: 1.5px solid #bfc1c4; border-radius: 8px; background: #fff; color: #2a3661; font: 700 0.85rem 'DM Sans', Arial, sans-serif; cursor: pointer; white-space: nowrap; }
+.pdv-fila-detalle td { background: #f6f9fc; padding: 1rem; }
+.pdv-detalle { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem 1.5rem; font-size: 0.92rem; }
+.pdv-detalle h4 { margin: 0 0 0.4rem; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #2a3661; }
+.pdv-detalle h4.sep { margin-top: 0.9rem; }
+.pdv-detalle div > div { display: flex; justify-content: space-between; gap: 0.8rem; padding: 0.15rem 0; overflow-wrap: anywhere; }
+.pdv-detalle div > div span { color: #1f2937; opacity: 0.75; flex: none; }
+.pdv-detalle .tot { font-weight: 800; color: #2a3661; border-top: 1px solid #bfc1c4; margin-top: 0.3rem; padding-top: 0.35rem; }
+@media (max-width: 860px) { .pdv-dos-col { grid-template-columns: minmax(0, 1fr); } .pdv-item { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; } .pdv-item .i-desc { grid-column: 1 / -1; } }
