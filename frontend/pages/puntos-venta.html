@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Puntos de venta – Nova Express</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logos/isotipo.svg">
+  <!-- Cambio de módulo sin salto (03/11/2026): el opt-in a las view transitions va acá,
+       inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link rel="stylesheet" href="../css/main.css?v=20261104a">
+  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261201a">
+</head>
+<body>
+<div class="app-layout">
+
+<aside class="sidebar">
+    <a class="sidebar-brand" href="../index.html">
+      <span class="sidebar-logo"><img src="/assets/logos/isotipo.svg" alt="Nova Express"></span>
+      <div>
+        <div class="sidebar-title">Nova Express</div>
+        <div class="sidebar-subtitle">Courier DHL / UPS</div>
+      </div>
+    </a>
+    <nav class="sidebar-nav">
+      <a href="../index.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
+        <span>Dashboard</span>
+      </a>
+      <a href="clientes.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <span>Clientes</span>
+      </a>
+      <a href="envios.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+        <span>Envíos</span>
+      </a>
+      <a href="guias.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="10" y1="8" x2="10" y2="16"/><line x1="13" y1="8" x2="13" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg></span>
+        <span>Guías</span>
+      </a>
+      <a href="salidas.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/><line x1="17" y1="18" x2="22" y2="18"/><polyline points="19 15 22 18 19 21"/></svg></span>
+        <span>Salidas</span>
+      </a>
+      <a href="liquidaciones.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+        <span>Liquidaciones</span>
+      </a>
+      <a href="cobranzas.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg></span>
+        <span>Cobranzas</span>
+      </a>
+      <a href="comisiones.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="18"/></svg></span>
+        <span>Comisiones</span>
+      </a>
+      <a href="puntos-venta.html" class="nav-item active">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/><line x1="3" y1="9" x2="21" y2="9"/></svg></span>
+        <span>Puntos de venta</span>
+      </a>
+      <a href="cobros-pickup.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+        <span>Cobros en pickup</span>
+      </a>
+      <a href="costos.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg></span>
+        <span>Costos</span>
+      </a>
+      <a href="cotizador.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+        <span>Cotizador</span>
+      </a>
+      <a href="asistente.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <span>Asistente</span>
+      </a>
+      <a href="consultas.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 10h8M8 14h5"/><path d="M21 12a9 9 0 0 1-13.4 7.8L3 21l1.2-4.6A9 9 0 1 1 21 12z"/></svg></span>
+        <span>Consultas</span>
+      </a>
+      <a href="pickups.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        <span>Pickups</span>
+      </a>
+      <a href="operaciones.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1" ry="1"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <span>Operaciones</span>
+      </a>
+      <a href="facturas.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></span>
+        <span>Facturas</span>
+      </a>
+      <a href="usuarios.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></span>
+        <span>Usuarios</span>
+      </a>
+      <a href="configuracion.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+        <span>Configuración</span>
+      </a>
+      <a href="salud.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
+        <span>Salud</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item nav-logout" id="btn-logout">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+        <span>Cerrar sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="page-content">
+    <div class="page-header">
+      <h1>Puntos de venta</h1>
+      <span class="pdv-armado" title="Solo lo ven los administradores hasta que esté listo para los locales.">En armado · solo administradores</span>
+    </div>
+
+    <div class="page-body">
+      <div id="alert-box"></div>
+      <div class="pdv-aviso" id="pdv-provisorio" hidden>Tarifa de trabajo: los importes pueden cambiar hasta que se cierre la tabla definitiva.</div>
+
+      <div class="pdv">
+        <section class="pdv-form" aria-label="Datos del envío">
+          <h2>¿Cuánto sale el envío?</h2>
+          <p class="pdv-sub">Completá los datos del paquete. El precio se actualiza solo.</p>
+
+          <div class="pdv-campo">
+            <label for="pdv-pais">¿A qué país va?</label>
+            <select id="pdv-pais"><option value="">Elegí el país…</option></select>
+          </div>
+
+          <div class="pdv-campo">
+            <span class="pdv-label">¿Qué manda?</span>
+            <div class="pdv-opciones" role="group" aria-label="Qué manda">
+              <button type="button" class="pdv-op" data-contenido="documento" aria-pressed="false">Documentos</button>
+              <button type="button" class="pdv-op activo" data-contenido="paquete" aria-pressed="true">Paquete</button>
+            </div>
+          </div>
+
+          <div class="pdv-campo">
+            <span class="pdv-label">Peso y medidas de cada caja</span>
+            <div id="pdv-bultos"></div>
+            <button type="button" class="pdv-link" id="pdv-agregar">+ Agregar otra caja</button>
+          </div>
+
+          <div class="pdv-campo">
+            <label for="pdv-valor">Valor de lo que manda (US$)</label>
+            <input type="number" id="pdv-valor" min="0" step="0.01" inputmode="decimal" class="pdv-corto">
+          </div>
+
+          <div class="pdv-campo">
+            <span class="pdv-label">Marcá lo que corresponda</span>
+            <label class="pdv-check"><input type="checkbox" id="pdv-residencial"> Se entrega en una casa particular</label>
+            <label class="pdv-check"><input type="checkbox" id="pdv-asegurado"> El cliente quiere asegurar el envío</label>
+            <div class="pdv-fila">
+              <label for="pdv-entrega">Zona de entrega</label>
+              <select id="pdv-entrega">
+                <option value="normal">Ciudad (normal)</option>
+                <option value="extendida">Área extendida</option>
+                <option value="remota">Área remota</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="pdv-resultado" aria-label="Precio" aria-live="polite">
+          <div class="pdv-precio" id="pdv-precio">
+            <div class="pdv-etiqueta">Cobrale al cliente</div>
+            <div class="pdv-total" id="pdv-total">—</div>
+            <div class="pdv-raya"></div>
+            <div class="pdv-gan">
+              <div class="pdv-etiqueta">Tu ganancia</div>
+              <div class="pdv-ganancia" id="pdv-ganancia">—</div>
+            </div>
+          </div>
+
+          <div class="pdv-consultar" id="pdv-consultar" hidden></div>
+
+          <div class="pdv-porque" id="pdv-porque" hidden>
+            <h3>Por qué sale esto</h3>
+            <div id="pdv-lineas"></div>
+            <div class="pdv-suma"><span>Total</span><span id="pdv-suma-total"></span></div>
+          </div>
+
+          <p class="pdv-nota">Si el paquete pesa más de 25 kg, es muy grande o tenés dudas, no cotices: escribile a la oficina.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/auth-guard.js?v=20261201a"></script>
+<script src="../js/api.js?v=20261110a"></script>
+<script src="../js/main.js?v=20261104a"></script>
+<script src="/shared/cotizador/cotizador-core.js?v=20261127a"></script>
+<script src="../js/modules/puntos-venta.js?v=20261201a"></script>
+</body>
+</html>

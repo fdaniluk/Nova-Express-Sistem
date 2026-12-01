@@ -33,11 +33,13 @@
     if (user.rol !== 'admin') {
       document.querySelectorAll(
         'a[href="usuarios.html"], a[href="pages/usuarios.html"], a[href="/pages/usuarios.html"], ' +
-        'a[href="comisiones.html"], a[href="pages/comisiones.html"], a[href="/pages/comisiones.html"]'
+        'a[href="comisiones.html"], a[href="pages/comisiones.html"], a[href="/pages/comisiones.html"], ' +
+        // Puntos de venta: en armado, solo administradores (01/12/2026).
+        'a[href="puntos-venta.html"], a[href="pages/puntos-venta.html"], a[href="/pages/puntos-venta.html"]'
       ).forEach(function (el) {
         el.style.display = 'none';
       });
-      if (path.endsWith('usuarios.html') || path.endsWith('comisiones.html')) return irA('/pages/envios.html');
+      if (path.endsWith('usuarios.html') || path.endsWith('comisiones.html') || path.endsWith('puntos-venta.html')) return irA('/pages/envios.html');
     }
 
     // Configuración: visible para admin O usuarios con editar_config = 1.
