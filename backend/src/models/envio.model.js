@@ -199,12 +199,15 @@ async function calcularDesgloseAlCosto(data, pesoFacturable) {
   // Recalcular de Salidas, que entran todos por acá).
   data = normalizarProteccionDoc(data);
   const courier = data.courier;
+  const tipo = (data.tipo_envio || '').toLowerCase().includes('import') ? 'import' : 'export';
+  // Fallback si no vino la variante: Expedited, salvo las importaciones desde un país donde
+  // UPS no lo ofrece (01/12/2026), que solo pueden viajar por Saver.
+  const { upsExpeditedDisponible } = require('../../../shared/cotizador/cotizador-core');
   const servicio = courier === 'DHL'
     ? 'DHL'
     : (data.servicio_ups === 'UPS_SAV' || data.servicio_ups === 'UPS_EXP')
       ? data.servicio_ups
-      : 'UPS_EXP'; // fallback si no vino la variante
-  const tipo = (data.tipo_envio || '').toLowerCase().includes('import') ? 'import' : 'export';
+      : (upsExpeditedDisponible(data.pais_destino, tipo) ? 'UPS_EXP' : 'UPS_SAV');
 
   // Fuel% por envío. Desde el 07/08/2026 quien carga elige la FUENTE en un desplegable
   // ('nova' | 'dhl' | 'ups' | 'cliente' | 'manual'), y el predeterminado es Nova. La

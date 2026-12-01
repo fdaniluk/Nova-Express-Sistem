@@ -269,6 +269,24 @@ async function main() {
   check('la página no se desborda a los costados', tel.scrollHorizontal <= 0, String(tel.scrollHorizontal));
   await page.setViewportSize({ width: 1500, height: 950 });
 
+  // ── 6b ── Importación desde un país sin Expedited (01/12/2026)
+  console.log('\n6b. Importación desde un país donde UPS no ofrece Expedited\n');
+  await page.selectOption('#cliente', '').catch(() => {});
+  await page.selectOption('#tipo', 'import');
+  await page.selectOption('#pais', { label: 'Uruguay' }).catch(() => page.selectOption('#pais', 'Uruguay'));
+  await page.click('.btn-calc'); await esperar(1500);
+  const impo = await page.evaluate(() => ({
+    tarjetas: [...document.querySelectorAll('.res-fila .result-card')].map((t) => t.innerText.replace(/\s+/g, ' ').slice(0, 60)),
+    aviso: document.getElementById('error-msg').innerText,
+  }));
+  check('no sale tarjeta de Expedited', !impo.tarjetas.some((t) => /Expedited|W\.E/i.test(t)), impo.tarjetas.join(' | '));
+  check('sí sale la de Saver', impo.tarjetas.some((t) => /Saver|W\.S/i.test(t)), impo.tarjetas.join(' | '));
+  check('y avisa por qué', /UPS no ofrece Expedited de importación desde este país/.test(impo.aviso), impo.aviso);
+  await page.selectOption('#pais', { label: 'Estados Unidos' }).catch(() => page.selectOption('#pais', 'Estados Unidos'));
+  await page.click('.btn-calc'); await esperar(1500);
+  const impoUsa = await page.evaluate(() => ({ t: [...document.querySelectorAll('.res-fila .result-card')].map((t) => t.innerText).join(' | '), aviso: document.getElementById('error-msg').offsetParent ? document.getElementById('error-msg').innerText : '' }));
+  check('desde Estados Unidos Expedited sigue saliendo, sin el aviso', /Expedited|W\.E/i.test(impoUsa.t) && !/no ofrece Expedited/.test(impoUsa.aviso), impoUsa.aviso + ' · ' + impoUsa.t.slice(0, 200));
+
   // ── 7 ────────────────────────────────────────────────────────────────────────
   console.log('\n7. Sin errores de JavaScript\n');
   const rel = errores.filter((x) => !/favicon|Failed to load resource/i.test(x));

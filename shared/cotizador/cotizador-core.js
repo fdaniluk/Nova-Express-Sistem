@@ -63,6 +63,18 @@ function resolverZona(pais, courier, tipo) {
   return (tipo === 'import' ? ZONAS_UPS_I : ZONAS_UPS)[pais] || null;
 }
 
+// ── UPS Expedited de IMPORTACIÓN: orígenes donde UPS no lo ofrece ────────────
+// Tarifario UPS 2026 y 2027, hoja "Zonas Int'l", lado importación: para estos 80 países la
+// columna Expedited viene vacía y solo tiene zona Express Saver. Antes el sistema cotizaba
+// Expedited igual (con la zona de Saver) y daba un costo ~6 % más bajo que el del servicio
+// que realmente viaja. Desde el 01/12/2026 Expedited de importación no se cotiza para ellos.
+// Incluye las dos grafías cortas del sistema (Antigua, San Vicente).
+const UPS_I_SIN_EXPEDITED=new Set(['Afganistán','Albania','Angola','Anguila','Antigua y Barbuda','Argelia','Armenia','Aruba','Azerbaiyán','Bahamas','Bangladesh','Barbados','Belarús','Benín','Bermuda','Bolivia','Bonaire','Bosnia-Herzegovina','Botswana','Brunei','Burkina Faso','Burundi','Bután','Chad','Chipre','Comoros','Congo','Costa de Marfil','Curasao','Dominica','Eritrea','Etiopía','Fiji','Gabón','Gambia','Georgia','Ghana','Granada','Guinea','Guinea-Bissau','Guyana','Jamaica','Jordania','Kirguistán','Laos','Liberia','Madagascar','Malaui','Mali','Malta','Martinica','Mauricio','Mauritania','Moldova','Mongolia','Montenegro','Mozambique','Namibia','Nepal','Níger','Paraguay','Ruanda','San Vicente y Las Granadinas','Senegal','Serbia','Seychelles','Sierra Leona','Sri Lanka','St. Maarten','Suriname','Tanzania','Togo','Trinidad y Tobago','Túnez','Ucrania','Uganda','Uruguay','Uzbekistán','Zambia','Zimbabue','Antigua','San Vicente']);
+const MSG_UPS_I_SIN_EXPEDITED='UPS no ofrece Expedited de importación desde este país: se cotiza solo por Saver.';
+function upsExpeditedDisponible(pais, tipo) {
+  return !(tipo === 'import' && UPS_I_SIN_EXPEDITED.has(pais));
+}
+
 // ── Sets para surge fee UPS ───────────────────────────────────────────────────
 // Fuente: UPS "Cargo Extraordinario por Incremento de Volumen", vigente 24-may-2026.
 // ISMEA está definido TAXATIVAMENTE en la nota al pie del comunicado: son estos 14 países
@@ -718,6 +730,7 @@ function cotizarServicio(servicio, params) {
   }
 
   // ── UPS (Expedited o Saver) ───────────────────────────────────────────────────
+  if(servicio==='UPS_EXP'&&!upsExpeditedDisponible(pais,tipo))return null;
   const zona=resolverZona(pais,servicio,tipo)||(zonaOverride?Number(zonaOverride):null);
   if(!zona)return null;
   // Los extras dimensionales se resuelven ANTES de buscar la tarifa, porque el Paquete de
@@ -804,7 +817,7 @@ function cotizarServicio(servicio, params) {
 // ── Export Node.js ────────────────────────────────────────────────────────────
 if(typeof module!=='undefined'&&module.exports){
   module.exports={
-    ZONAS_DHL,ZONAS_UPS,ZONAS_UPS_I,
+    ZONAS_DHL,ZONAS_UPS,ZONAS_UPS_I,UPS_I_SIN_EXPEDITED,MSG_UPS_I_SIN_EXPEDITED,upsExpeditedDisponible,
     INDIA,ISMEA,CHINA_HK_MACAO,
     DHL_E_PKG,DHL_E_DOC,DHL_I_PKG,DHL_I_DOC,DHL_I_BIG_PK,DHL_I_BIG,
     DHL_E_50_PK,MSG_TARIFA_50,FLETE_AFORADO_KG,
