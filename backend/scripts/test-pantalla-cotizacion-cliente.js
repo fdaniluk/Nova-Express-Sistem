@@ -491,7 +491,8 @@ async function main() {
 
   const buscar = (re) => trazos.find((t) => re.test(t.txt));
   const cartel = buscar(/Tarifa \+50Kg/);
-  const courier = buscar(/^Nova Express$/);
+  // Desde el rediseño (02/12/2026) el renglón del courier dice "DHL → China": la marca va en el logo.
+  const courier = buscar(/^(DHL|UPS)/);
   const metaZona = buscar(/^Zona /);
   const fob = trazos.find((t) => /FOB/.test(t.txt));
 
