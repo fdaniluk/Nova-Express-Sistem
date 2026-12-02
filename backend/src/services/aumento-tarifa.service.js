@@ -130,7 +130,7 @@ async function aplicar(clienteId, body, usuario) {
 async function historial(clienteId) {
   const rows = await getDb().prepare(
     `SELECT id, pct, cambios, usuario, creado_en, revertido_en, revertido_por FROM tarifa_aumentos
-     WHERE cliente_id = ? ORDER BY id DESC LIMIT 20`
+     WHERE cliente_id = ? ORDER BY id DESC LIMIT 100`
   ).all(clienteId);
   return rows;
 }

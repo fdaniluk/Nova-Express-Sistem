@@ -1735,9 +1735,28 @@
       const ultimo = h[0];
       if (!ultimo) { cont.innerHTML = ''; return; }
       const f = (d) => NovaUtils.formatDate ? NovaUtils.formatDate(String(d).slice(0, 10)) : String(d).slice(0, 10);
-      if (vivo && vivo.id === ultimo.id) {
-        cont.innerHTML = `Último aumento: <b>${vivo.pct > 0 ? '+' : ''}${esc(vivo.pct)} %</b> sobre ${vivo.cambios} valor(es), el ${f(vivo.creado_en)}${vivo.usuario ? ' por ' + esc(vivo.usuario) : ''}.<button class="btn btn-sm btn-outline" id="btn-deshacer-aumento" title="Vuelve cada valor a lo que era antes de ese aumento">Deshacer</button>`;
-        document.getElementById('btn-deshacer-aumento').addEventListener('click', async () => {
+      const sg = (x) => `${x.pct > 0 ? '+' : ''}${esc(x.pct)} %`;
+      // Arriba, el último aumento que sigue aplicado (el único que se puede deshacer).
+      let html = '<div class="aum-linea">';
+      if (vivo) {
+        html += `Último aumento: <b>${sg(vivo)}</b> sobre ${vivo.cambios} valor(es), el ${f(vivo.creado_en)}${vivo.usuario ? ' por ' + esc(vivo.usuario) : ''}.<button class="btn btn-sm btn-outline" id="btn-deshacer-aumento" title="Vuelve cada valor a lo que era antes de ese aumento">Deshacer</button>`;
+      } else {
+        html += `Último aumento (${sg(ultimo)}, ${f(ultimo.creado_en)}) fue deshecho el ${f(ultimo.revertido_en)}.`;
+      }
+      html += '</div>';
+      // Abajo, el historial completo (02/12/2026): cada aumento queda a la vista aunque se
+      // apliquen otros después. Va plegado para que no moleste cuando haya varios.
+      if (h.length > 1) {
+        const vivos = h.filter((x) => !x.revertido_en).length;
+        html += `<details class="aum-historial"><summary>Historial de aumentos (${h.length}${vivos !== h.length ? `, ${vivos} aplicado${vivos === 1 ? '' : 's'}` : ''})</summary>
+          <table><thead><tr><th>Fecha</th><th>Aumento</th><th>Valores</th><th>Usuario</th><th>Estado</th></tr></thead><tbody>${
+            h.map((x) => `<tr class="${x.revertido_en ? 'aum-deshecho' : ''}"><td>${f(x.creado_en)}</td><td><b>${sg(x)}</b></td><td>${x.cambios}</td><td>${esc(x.usuario || '—')}</td><td>${x.revertido_en ? `Deshecho el ${f(x.revertido_en)}${x.revertido_por ? ' por ' + esc(x.revertido_por) : ''}` : 'Aplicado'}</td></tr>`).join('')
+          }</tbody></table></details>`;
+      }
+      cont.innerHTML = html;
+      const btnDes = document.getElementById('btn-deshacer-aumento');
+      if (btnDes) {
+        btnDes.addEventListener('click', async () => {
           if (!window.confirm(`¿Deshacer el aumento de ${vivo.pct > 0 ? '+' : ''}${vivo.pct} % del ${f(vivo.creado_en)}? Cada valor vuelve a lo que era antes.`)) return;
           try {
             await NovaAPI.clientes.aumento.revertir(clienteId, vivo.id);
@@ -1747,8 +1766,6 @@
             await cargarUltimoAumento();
           } catch (e) { NovaUtils.showAlert(alertBox, e.message, 'error'); }
         });
-      } else {
-        cont.innerHTML = `Último aumento (${ultimo.pct > 0 ? '+' : ''}${esc(ultimo.pct)} %, ${f(ultimo.creado_en)}) fue deshecho el ${f(ultimo.revertido_en)}.`;
       }
     } catch (_) { cont.innerHTML = ''; }
   }

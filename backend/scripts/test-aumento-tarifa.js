@@ -164,6 +164,12 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   const m5 = (await J('GET', `/clientes/${cli.id}/profit-matrix?servicio=UPS_EXP&tipo=import`)).body;
   check('en la base: general 65, y la tabla destildada sigue en 30 (su valor original)', c5.tarifa_pct === 65 && m5.overrides[0].profit_pct === 30, JSON.stringify([c5.tarifa_pct, m5.overrides]));
   check('la tarjeta muestra "Último aumento: +10 %" con botón Deshacer', /Último aumento: \+10 %/.test(await page.textContent('#tarifas-ultimo-aumento')) && !!(await page.$('#btn-deshacer-aumento')), await page.textContent('#tarifas-ultimo-aumento'));
+  // 02/12/2026: los aumentos anteriores no desaparecen, quedan en un historial plegado.
+  const hist = await page.evaluate(() => { const d = document.querySelector('#tarifas-ultimo-aumento details.aum-historial'); return d ? { abierto: d.open, titulo: d.querySelector('summary').textContent, filas: [...d.querySelectorAll('tbody tr')].map((r) => r.textContent.replace(/\s+/g, ' ')) } : null; });
+  const hApi = (await J('GET', `/clientes/${cli.id}/tarifa-aumento`)).body;
+  check('debajo queda el historial con todos los aumentos del cliente', !!hist && hist.filas.length === hApi.length && hApi.length > 1, JSON.stringify(hist));
+  check('   plegado, y con el título que dice cuántos son', !!hist && hist.abierto === false && hist.titulo.includes(`(${hApi.length}`), hist && hist.titulo);
+  check('   el más nuevo arriba (+10 %, Aplicado) y los deshechos marcados', !!hist && /\+10 %.*Aplicado/.test(hist.filas[0]) && hist.filas.slice(1).some((x) => /Deshecho el/.test(x)), hist && hist.filas.join(' | '));
   check('el resumen de arriba dice 65 %', /65 % sobre el flete/.test(await page.textContent('#tarifas-resumen')), await page.textContent('#tarifas-resumen'));
   await page.click('#btn-deshacer-aumento');
   await esperar(1500);

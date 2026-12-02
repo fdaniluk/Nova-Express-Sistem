@@ -538,7 +538,15 @@ td.tarifa-cell.salto { background: #fee2e2 !important; color: #b91c1c !important
 .aumento-preview h4 { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; color: #2A3661; }
 .aumento-pie .btn { white-space: nowrap; }
 .aumento-pie { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 1.1rem; border-top: 1px solid #e5e8ee; }
-.tarifas-ultimo-aumento { font-size: 0.8rem; color: #555; margin: 0 0 .4rem; display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.tarifas-ultimo-aumento { font-size: 0.8rem; color: #555; margin: 0 0 .4rem; }
+.tarifas-ultimo-aumento .aum-linea { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.aum-historial { margin-top: .35rem; }
+.aum-historial summary { cursor: pointer; color: #2A3661; font-weight: 600; width: fit-content; }
+.aum-historial table { margin-top: .35rem; border-collapse: collapse; font-size: .78rem; }
+.aum-historial th, .aum-historial td { text-align: left; padding: .25rem .9rem .25rem 0; border-bottom: 1px solid #EAF1F8; white-space: nowrap; }
+.aum-historial th { color: #2A3661; font-weight: 700; }
+.aum-historial tr.aum-deshecho td { color: #999; }
+.aum-historial tr.aum-deshecho td b { text-decoration: line-through; font-weight: 600; }
 .tarifas-ultimo-aumento:empty { display: none; }
 .tarifas-ultimo-aumento button { margin:0; padding:.15rem .5rem; font-size:.72rem; }
 
