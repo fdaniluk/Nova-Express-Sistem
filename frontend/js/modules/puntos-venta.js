@@ -137,7 +137,7 @@
     return bloqueos;
   }
 
-  function mostrar({ total, ganancia, lineas, consultar, bloqueos, datos }) {
+  function mostrar({ total, ganancia, lineas, consultar, bloqueos, datos, falta }) {
     if (total == null) ultima = null;
     $('pdv-seguir').hidden = total == null;
     const bq = $('pdv-bloqueo');
@@ -150,7 +150,7 @@
     $('pdv-ganancia').textContent = ganancia == null ? '—' : usd(ganancia);
     $('pdv-precio').classList.toggle('vacio', total == null);
     $('pdv-precio-pie').textContent = total == null
-      ? (bloqueos && bloqueos.length ? 'Este envío no se puede cotizar.' : (consultar ? 'Sin precio: consultá a la oficina.' : 'Completá los datos para ver el precio.'))
+      ? (bloqueos && bloqueos.length ? 'Este envío no se puede cotizar.' : (consultar ? 'Sin precio: consultá a la oficina.' : (falta || 'Completá los datos para ver el precio.')))
       : 'Precio final en dólares, con todo incluido.';
     $('pdv-datos').hidden = !datos;
     if (datos) { $('pdv-d-destino').textContent = datos.destino; $('pdv-d-peso').textContent = datos.peso; $('pdv-d-escalon').textContent = datos.escalon; }
@@ -181,6 +181,14 @@
     if (bloqueos.length) { mostrar({ bloqueos }); return; }
     const completos = bultos.filter((b) => b.pr > 0 && (contenido === 'documento' || (b.l > 0 && b.a > 0 && b.al > 0)));
     if (!pais || !completos.length || completos.length !== bultos.length) { mostrar({}); return; }
+    // El valor de lo que manda es OBLIGATORIO en un paquete (va a la aduana y de ahí sale el
+    // seguro). Hasta que no esté cargado no se muestra precio: si aparecía antes, el vendedor
+    // podía dar por buena una cotización incompleta (03/12/2026). Los documentos no llevan valor.
+    $('pdv-valor').classList.toggle('pdv-falta', contenido !== 'documento' && !(parseFloat($('pdv-valor').value) > 0));
+    if (contenido !== 'documento' && !(parseFloat($('pdv-valor').value) > 0)) {
+      mostrar({ falta: 'Falta el valor de lo que manda (paso 4): es obligatorio para ver el precio.' });
+      return;
+    }
 
     // Mismo armado de bultos que el cotizador de la oficina: facturable por bulto, a 0,5 kg.
     const bultosProc = bultos.map((b, i) => {

@@ -58,6 +58,11 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.selectOption('#pdv-pais', 'Estados Unidos');
   await caja(0, 4.2, 40, 30, 25);
   await esperar(200);
+  // 03/12/2026: el valor de lo que manda es obligatorio; sin él no aparece el precio.
+  const sinValor = { total: (await txt('pdv-total')).trim(), pie: await txt('pdv-precio-pie'), seguir: await page.isVisible('#pdv-seguir'), marcado: await page.$eval('#pdv-valor', (i) => i.classList.contains('pdv-falta')) };
+  check('con país y caja completos pero SIN el valor: no muestra precio, dice qué falta y marca el campo', sinValor.total === '—' && /Falta el valor de lo que manda/.test(sinValor.pie) && !sinValor.seguir && sinValor.marcado, JSON.stringify(sinValor));
+  await page.fill('#pdv-valor', '50'); await esperar(200);
+  check('al cargar el valor aparece el precio y el campo deja de estar marcado', !(await page.$eval('#pdv-valor', (i) => i.classList.contains('pdv-falta'))) && (await page.isVisible('#pdv-seguir')));
   check('EE.UU., 4,2 kg en caja 40×30×25: cobra 197,59 (190,89 + 4,20 de recargo por demanda + 2,50 de procesamiento)', (await txt('pdv-total')).includes('197,59'), await txt('pdv-total'));
   // Desglose como en las cotizaciones de la oficina (03/12/2026): flete y combustible juntos,
   // y abajo cada concepto en su renglón. El recargo por demanda lleva el fuel adentro

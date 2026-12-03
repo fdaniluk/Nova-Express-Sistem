@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261203a">
+  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261203d">
 </head>
 <body>
 <div class="app-layout">
@@ -179,7 +179,7 @@
             <h3><span class="pdv-num">4</span> Valor y seguro</h3>
             <div class="pdv-dos">
               <div class="pdv-campo">
-                <label for="pdv-valor">Valor de lo que manda (US$)</label>
+                <label for="pdv-valor">Valor de lo que manda (US$) <span class="pdv-oblig">obligatorio</span></label>
                 <input type="number" id="pdv-valor" min="0" step="0.01" inputmode="decimal">
               </div>
               <div class="pdv-campo pdv-campo-check">
@@ -324,6 +324,6 @@
 <script src="../js/api.js?v=20261110a"></script>
 <script src="../js/main.js?v=20261104a"></script>
 <script src="/shared/cotizador/cotizador-core.js?v=20261201b"></script>
-<script src="../js/modules/puntos-venta.js?v=20261203c"></script>
+<script src="../js/modules/puntos-venta.js?v=20261203d"></script>
 </body>
 </html>
