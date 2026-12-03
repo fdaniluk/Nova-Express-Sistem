@@ -190,10 +190,13 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('#pdv-item-agregar');
   const it2 = page.locator('.pdv-item').nth(1); await it2.locator('.it-desc').fill('Mate de calabaza'); await it2.locator('.it-cant').fill('2'); await it2.locator('.it-valor').fill('20'); await esperar(150);
   check('con dos productos que suman 120 el aviso se va y el total dice US$ 120,00', !(await page.locator('#pdv-items-aviso').isVisible()) && /120,00/.test(await txt('pdv-items-total')));
+  // 03/12/2026: ya no se pide el motivo del envío; quedan solo las anotaciones.
+  check('el formulario ya no pide el motivo del envío y deja las anotaciones', (await page.locator('#pdv-motivo').count()) === 0 && (await page.isVisible('#pdv-nota-oficina')) && /Anotaciones/.test(await page.textContent('#pdv-form-envio')));
+  await page.fill('#pdv-nota-oficina', 'Retira el martes');
   await page.click('#pdv-enviar'); await esperar(900);
   const pedidos = (await J('GET', '/pdv/pedidos')).body;
   const ped = pedidos[0] || {};
-  check('se guarda el pedido con todo: remitente, destinatario, productos, motivo y lo cotizado', pedidos.length === 1 && ped.remitente.nombre === 'Juana Pérez' && ped.destinatario.ciudad === 'New York' && ped.destinatario.pais === 'Estados Unidos' && ped.items.length === 2 && ped.motivo === 'Regalo' && ped.total === 212.59 && ped.cotizacion.peso_facturable === 6 && ped.cotizacion.asegurado === true && ped.estado === 'enviado' && ped.usuario, JSON.stringify(ped).slice(0, 300));
+  check('se guarda el pedido con todo: remitente, destinatario, productos y lo cotizado', pedidos.length === 1 && ped.remitente.nombre === 'Juana Pérez' && ped.destinatario.ciudad === 'New York' && ped.destinatario.pais === 'Estados Unidos' && ped.items.length === 2 && !ped.motivo && ped.total === 212.59 && ped.cotizacion.peso_facturable === 6 && ped.cotizacion.asegurado === true && ped.estado === 'enviado' && ped.usuario, JSON.stringify(ped).slice(0, 300));
   check('pasa a "Pedidos", avisa el número y lo lista', (await page.locator('#pdv-vista-pedidos').isVisible()) && /Pedido Nº 1 enviado/.test(await page.textContent('#alert-box')) && /Juana Pérez/.test(await page.textContent('#pdv-pedidos-lista')) && /212,59/.test(await page.textContent('#pdv-pedidos-lista')));
   // Resumen de ganancias con corte diario (03/12/2026).
   const res = (await page.textContent('#pdv-totales')).replace(/\s+/g, ' ');
@@ -206,7 +209,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('#pdv-ver-ganancia'); await esperar(150);
   await page.click('.pdv-ver'); await esperar(150);
   const det = await page.textContent('.pdv-detalle');
-  check('"Ver datos" muestra todo lo que la oficina necesita para la guía', /350 5th Ave/.test(det) && /Remera de algodón/.test(det) && /30111222/.test(det) && /Regalo/.test(det), det.replace(/\s+/g, ' ').slice(0, 200));
+  check('"Ver datos" muestra todo lo que la oficina necesita para la guía', /350 5th Ave/.test(det) && /Remera de algodón/.test(det) && /30111222/.test(det) && !/Motivo/.test(det) && /Retira el martes/.test(det), det.replace(/\s+/g, ' ').slice(0, 200));
   await page.click('.pdv-tab[data-vista="cargar"]'); await esperar(200);
   check('después de enviar, "Cargar envío" queda limpio y pide cotizar de nuevo', (await page.locator('#pdv-sin-cot').isVisible()) && !(await page.locator('#pdv-form-envio').isVisible()));
   await page.click('.pdv-tab[data-vista="cotizar"]'); await esperar(150);

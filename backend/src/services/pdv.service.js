@@ -116,8 +116,9 @@ function normalizarPedido(body = {}) {
       if (!(i.valor_unitario > 0)) throw error400(`Al producto ${n + 1} le falta el valor de cada uno`);
     });
   }
+  // El motivo del envío ya no se le pide al vendedor (03/12/2026): lo define la oficina al
+  // armar la proforma. Si viene, se guarda; si no, queda vacío.
   const motivo = MOTIVOS.includes(body.motivo) ? body.motivo : (contenido === 'documento' ? 'Documentos' : null);
-  if (!motivo) throw error400('Falta elegir para qué lo manda');
   return { cotizacion, remitente, destinatario, items, motivo, nota: txt(body.nota, 500) };
 }
 

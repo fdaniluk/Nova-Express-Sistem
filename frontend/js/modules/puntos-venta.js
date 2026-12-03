@@ -373,8 +373,6 @@
     const esDoc = c.contenido === 'documento';
     $('pdv-paso-items').hidden = esDoc;
     $('pdv-num-motivo').textContent = esDoc ? '3' : '4';
-    $('pdv-motivo').innerHTML = (cfg.motivos || []).filter((m) => (m === 'Documentos') === esDoc || (!esDoc && m !== 'Documentos'))
-      .map((m) => `<option>${esc(m)}</option>`).join('');
     if (!document.querySelector('.pdv-item')) $('pdv-items').appendChild(filaItem());
     sumarItems();
   }
@@ -394,7 +392,6 @@
         remitente: { nombre: val('r-nombre'), documento: val('r-documento'), telefono: val('r-telefono'), email: val('r-email'), direccion: val('r-direccion'), localidad: val('r-localidad'), cp: val('r-cp') },
         destinatario: { nombre: val('d-nombre'), telefono: val('d-telefono'), email: val('d-email'), direccion: val('d-direccion'), ciudad: val('d-ciudad'), estado: val('d-estado'), cp: val('d-cp') },
         items: esDoc ? [] : leerItems(),
-        motivo: $('pdv-motivo').value,
         nota: val('pdv-nota-oficina'),
       });
       // Listo: se limpia todo para el próximo cliente.
