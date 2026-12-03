@@ -114,9 +114,19 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   check('dos cajas (6 + 3 kg facturables = 9): sigue en el escalón de 10 kg (190,89 + 6,30 de demanda + 2,50 = 199,69)', (await txt('pdv-total')).includes('199,69') && /facturan 9 kg/.test(await page.textContent('#pdv-porque')), await txt('pdv-total'));
   await caja(1, 9, 40, 30, 25); await esperar(150);
   check('si pasa a 15 kg facturables paga el escalón de 15: 277,70 × 0,90 + 10,50 de demanda + 2,50 = 262,93', (await txt('pdv-total')).includes('262,93'), await txt('pdv-total'));
-  // Más de 25 kg: no cotiza, manda a consultar.
+  // Más de 25 kg (relleno de prueba del 03/12/2026): sigue por escalones hasta 32 kg.
+  // 6 + 22 = 28 kg → escalón de 30, zona 2: 439,40 × 0,90 = 395,46 + demanda 14 × 1,40 = 19,60 + 2,50.
   await caja(1, 22, 40, 30, 25); await esperar(150);
-  check('más de 25 kg: no inventa precio y manda a consultar a la oficina', (await txt('pdv-total')).trim() === '—' && /consultá a la oficina/i.test(await page.textContent('#pdv-consultar')) && !(await page.locator('#pdv-bloqueo').isVisible()), await page.textContent('#pdv-consultar'));
+  check('28 kg facturables: paga el escalón de 30 kg (395,46 + 19,60 + 2,50 = 417,56)', (await txt('pdv-total')).includes('417,56') && /hasta 30 kg/.test(await page.textContent('#pdv-lineas')), await txt('pdv-total'));
+  await caja(1, 26, 40, 30, 25); await esperar(150);
+  check('32 kg justos: último escalón (461,00 × 0,90 = 414,90 + 22,40 + 2,50 + manejo de la caja de más de 25 kg)', /hasta 32 kg\s*US\$ 414,90/.test((await page.textContent('#pdv-lineas')).replace(/\s+/g, ' ')), (await page.textContent('#pdv-lineas')).replace(/\s+/g, ' ').slice(0, 120));
+  // De 32 kg para arriba se plancha por kilo: 6 + 34 = 40 kg × 14,41 = 576,40 × 0,90 = 518,76.
+  await caja(1, 34, 40, 30, 25); await esperar(150);
+  const pk40 = (await page.textContent('#pdv-lineas')).replace(/\s+/g, ' ');
+  check('40 kg: se cobra por kilo (40 × 14,41 × 0,90 = 518,76) y lo explica', /40 kg \(por kilo\)\s*US\$ 518,76/.test(pk40) && /Más de 32 kg se cobra por kilo: 40 kg/.test(pk40) && /Por kilo · 40 kg/.test(await txt('pdv-d-escalon')), pk40.slice(0, 200));
+  check('y la ganancia sigue siendo el 20 % de ese renglón (103,75)', (await txt('pdv-ganancia')).includes('103,75'), await txt('pdv-ganancia'));
+  await caja(1, 26.2, 40, 30, 25); await esperar(150);
+  check('32,5 kg: 33 kg por kilo (475,53) le gana al mínimo de 32 kg (461,00): 427,98', /33 kg \(por kilo\)\s*US\$ 427,98/.test((await page.textContent('#pdv-lineas')).replace(/\s+/g, ' ')), (await page.textContent('#pdv-lineas')).replace(/\s+/g, ' ').slice(0, 120));
   await page.locator('.pdv-quitar').nth(1).click(); await esperar(150);
   // Caja larga: manejo adicional, al costo y explicado.
   await caja(0, 8, 130, 20, 20); await esperar(150);

@@ -204,11 +204,20 @@
     let tabla = cfg.tarifa[contenido];
     let avisoDoc = '';
     if (contenido === 'documento' && pf > 0.5) { tabla = cfg.tarifa.paquete; avisoDoc = 'Los documentos van hasta 0,5 kg. Como pesa más, se cobra como paquete.'; }
-    const escalon = cfg.escalones.find((e) => e >= pf && tabla[e]);
-    if (!escalon) { mostrar({ consultar: `Este envío factura ${num(pf)} kg. Los puntos de venta cotizan hasta ${num(cfg.escalones[cfg.escalones.length - 1])} kg: para envíos más pesados, consultá a la oficina.` }); return; }
-
     const zona = zonaDeVenta(pais);
-    const base = tabla[escalon][zona - 1];
+    let escalon = cfg.escalones.find((e) => e >= pf && tabla[e]);
+    let base = escalon ? tabla[escalon][zona - 1] : null;
+    // Más pesado que el último escalón: por kilo, como en los tarifarios de Nova (kilos
+    // facturables redondeados para arriba × valor por kilo de la zona, con el último escalón
+    // como mínimo). Hoy esos valores son un RELLENO DE PRUEBA (ver pdv.service.js).
+    let porKilo = null;
+    const pk = cfg.por_kilo;
+    if (!escalon && pk && pf > pk.desde_kg && tabla[pk.desde_kg]) {
+      porKilo = { kilos: Math.ceil(pf), valor: pk.valores[zona - 1] };
+      base = Math.max(tabla[pk.desde_kg][zona - 1], Math.round(porKilo.kilos * porKilo.valor * 100) / 100);
+      escalon = porKilo.kilos;
+    }
+    if (!escalon) { mostrar({ consultar: `Este envío factura ${num(pf)} kg. Los puntos de venta cotizan hasta ${num(cfg.escalones[cfg.escalones.length - 1])} kg: para envíos más pesados, consultá a la oficina.` }); return; }
     // El fuel vive en segundo plano (03/12/2026): es el de Nova, de Configuración. A una tabla
     // solo por flete se le suma; a la de trabajo, que ya lo trae, no. Y va sobre el recargo
     // por demanda, igual que en el cotizador de la oficina.
@@ -230,10 +239,11 @@
       ? `La caja pesa ${num(pesoReal)} kg pero por su tamaño ocupa ${num(bultosProc[0].pv)} kg (${bultos[0].l} × ${bultos[0].a} × ${bultos[0].al}). Se cobra el mayor de los dos.`
       : `Las cajas pesan ${num(pesoReal)} kg en total, pero por su tamaño facturan ${num(pf)} kg. En cada caja se cobra el mayor entre el peso y el volumen.`);
     else if (pf !== pesoReal) partes.push(`Pesa ${num(pesoReal)} kg y se factura ${num(pf)} kg (cada caja se redondea al medio kilo siguiente).`);
-    if (pf < escalon) partes.push(`Factura ${num(pf)} kg y paga el escalón de ${num(escalon)} kg.`);
+    if (porKilo) partes.push(`Más de ${num(pk.desde_kg)} kg se cobra por kilo: ${porKilo.kilos} kg.`);
+    else if (pf < escalon) partes.push(`Factura ${num(pf)} kg y paga el escalón de ${num(escalon)} kg.`);
 
     const lineas = [{
-      texto: `Flete y combustible · ${contenido === 'documento' && !avisoDoc ? 'documentos' : 'envío'} a ${pais}, hasta ${num(escalon)} kg`,
+      texto: `Flete y combustible · ${contenido === 'documento' && !avisoDoc ? 'documentos' : 'envío'} a ${pais}, ${porKilo ? `${porKilo.kilos} kg (por kilo)` : `hasta ${num(escalon)} kg`}`,
       monto: precio,
       motivo: partes.join(' '),
     }];
@@ -253,7 +263,7 @@
       lineas.push({ texto: label, monto, motivo: motivoDe(label), recargo: !/^Seguro|^Tarifa de procesamiento/.test(label) });
     }
     const total = Math.round((precio + extras) * 100) / 100;
-    const datos = { destino: `${pais} · ${cfg.zonas[zona - 1]}`, peso: `${num(pf)} kg`, escalon: `Hasta ${num(escalon)} kg` };
+    const datos = { destino: `${pais} · ${cfg.zonas[zona - 1]}`, peso: `${num(pf)} kg`, escalon: porKilo ? `Por kilo · ${porKilo.kilos} kg` : `Hasta ${num(escalon)} kg` };
     mostrar({ total, ganancia, lineas, datos });
     ultima = {
       pais, contenido, valor, cp: $('pdv-cp').value.trim(), asegurado: $('pdv-asegurado').checked, entrega,

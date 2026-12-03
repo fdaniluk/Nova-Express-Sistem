@@ -25,7 +25,7 @@ const CONFIG = {
   comision_pct: 20,
   // Zonas de venta. La equivalencia país → zona es provisoria (ver puntos-venta.js).
   zonas: ['América', 'América del Norte', 'Europa', 'Resto del mundo'],
-  escalones: [0.5, 1, 2, 5, 10, 15, 20, 25],
+  escalones: [0.5, 1, 2, 5, 10, 15, 20, 25, 30, 32],
   // Lo que un punto de venta NO puede despachar (cartel rojo en el cotizador). El peso por
   // caja es el tope que pidió Felipe para los locales (01/12/2026): 50 kg. Las medidas son
   // las del motor (cotizador-core TOPES_PIEZA): lado más largo y largo + contorno.
@@ -44,8 +44,18 @@ const CONFIG = {
       15: [265.10, 277.70, 424.50, 541.10],
       20: [305.40, 319.90, 458.10, 595.90],
       25: [368.00, 385.50, 501.40, 657.40],
+      // ⚠ RELLENO DE PRUEBA (03/12/2026, pedido de Felipe): la tabla llegaba a 25 kg y no dejaba
+      // cotizar nada más pesado. Hasta que Marcelo cierre la tarifa, se sigue la progresión de
+      // la tabla (lo que sube por kilo entre 15 y 25 kg, en cada zona) hasta 32 kg.
+      // NO son valores acordados con nadie: se reemplazan con la tarifa definitiva.
+      30: [419.50, 439.40, 539.90, 715.60],
+      32: [440.00, 461.00, 555.20, 738.80],
     },
   },
+  // ⚠ RELLENO DE PRUEBA, igual que los escalones de 30 y 32: de 32 kg para arriba se "plancha"
+  // como en los tarifarios de Nova, a un valor por kilo fijo por zona (el de 32 kg ÷ 32), sobre
+  // los kilos facturables redondeados para arriba y con el precio de 32 kg como mínimo.
+  por_kilo: { desde_kg: 32, valores: [13.75, 14.41, 17.35, 23.09], relleno: true },
 };
 
 function config() {
