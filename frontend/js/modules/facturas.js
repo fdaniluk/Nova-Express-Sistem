@@ -42,6 +42,8 @@
     // esté a la vista sin tener que abrirla.
     loadSinEnvio();
     bindCargar();
+    bindPeriodo();
+    restaurarResultado();
   }
 
   // ── Pestañas ─────────────────────────────────────────────────────────────────
@@ -53,11 +55,15 @@
 
         const tab = btn.dataset.tab;
         document.getElementById('tab-cargar').classList.toggle('hidden', tab !== 'cargar');
-        document.getElementById('tab-revisar').classList.toggle('hidden', tab !== 'revisar');
+        // "Revisar guías" y "Pendientes anteriores" comparten la misma tabla: cambia qué
+        // guías muestra (03/12/2026). Se recarga SIEMPRE al entrar: lo que se aprobó desde
+        // Salidas mientras tanto tiene que haber salido de la lista.
+        const esRevision = tab === 'revisar' || tab === 'anteriores';
+        document.getElementById('tab-revisar').classList.toggle('hidden', !esRevision);
+        if (esRevision) { revisarModo = tab === 'anteriores' ? 'anteriores' : 'actual'; revisarEstado = ''; loadRevisar(); }
         document.getElementById('tab-sinenvio').classList.toggle('hidden', tab !== 'sinenvio');
         document.getElementById('tab-iibb').classList.toggle('hidden', tab !== 'iibb');
 
-        if (tab === 'revisar' && !revisarLoaded) loadRevisar();
         if (tab === 'sinenvio' && !sinEnvioLoaded) loadSinEnvio();
         if (tab === 'iibb' && !iibbLoaded) loadIibb();
       });
@@ -227,6 +233,7 @@
     try {
       const res = await NovaAPI.facturas.cargar(pdfFile, sobreescribir);
       mostrarResumen(res);
+      guardarResultado(res);
 
       // Invalidar caché de la pestaña Revisar para que recargue cuando se abra
       revisarLoaded = false;
@@ -390,6 +397,29 @@
 
   // Cargos no previstos (05/10): una fila por guía, con la lista de lo que la factura trae
   // de más respecto de lo que el envío tenía calculado.
+  // "Ver en Salidas" abre en OTRA pestaña (03/12/2026): antes se iba de esta pantalla y, al
+  // volver, el resultado de la carga ya no estaba y había que cargar la factura de nuevo.
+  function verEnSalidas(numeroGuia) {
+    return `<a class="btn btn-sm btn-outline fac-ver-salidas" target="_blank" rel="noopener" href="salidas.html?buscar=${encodeURIComponent(numeroGuia)}" title="Abre Salidas en otra pestaña, con esta guía buscada">Ver en Salidas</a>`;
+  }
+
+  // El resultado de la última carga queda guardado en la pestaña del navegador: si se sale
+  // de la pantalla y se vuelve (o se recarga), se muestra de nuevo sin tocar la factura.
+  const CLAVE_RESULTADO = 'nova_fac_ultimo_resultado';
+  function guardarResultado(res) {
+    try { sessionStorage.setItem(CLAVE_RESULTADO, JSON.stringify({ cuando: Date.now(), res })); } catch (_) { /* sin lugar: no pasa nada */ }
+  }
+  function restaurarResultado() {
+    try {
+      const g = JSON.parse(sessionStorage.getItem(CLAVE_RESULTADO) || 'null');
+      if (!g || !g.res || Date.now() - g.cuando > 12 * 3600 * 1000) return;
+      mostrarResumen(g.res);
+      const sub = document.getElementById('fac-resultado-sub');
+      const h = new Date(g.cuando);
+      if (sub) sub.textContent += ` · resultado de la carga de las ${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`;
+    } catch (_) { /* dato roto: se ignora */ }
+  }
+
   function renderAnomalias(lista) {
     if (!Array.isArray(lista) || !lista.length) { hide('fac-anom'); return; }
     const clase = { no_previsto: 'fac-anom-np', mas_caro: 'fac-anom-mc', peso: 'fac-anom-peso' };
@@ -400,7 +430,7 @@
         <td class="mono">${esc(g.factura || '')}</td>
         <td>${esc(g.pais || '')}</td>
         <td>${(g.anomalias || []).map((a) => `<span class="fac-chip-anom ${clase[a.clase] || ''}">${esc(a.texto)}</span>`).join(' ')}</td>
-        <td><a class="btn btn-sm btn-outline" href="salidas.html?buscar=${encodeURIComponent(g.numero_guia)}">Ver en Salidas</a></td>
+        <td>${verEnSalidas(g.numero_guia)}</td>
       </tr>`).join('');
     show('fac-anom');
   }
@@ -677,32 +707,55 @@
   // Arranca en "Todas" para que se vea de un golpe lo marcado y lo que falta mirar.
   let revisarEstado = '';
   let revisarTexto = '';
+  // Qué pestaña se está mirando: 'actual' (el período que se está cargando) o 'anteriores'
+  // (lo que quedó sin aprobar al cerrar un período). La API trae las dos juntas.
+  let revisarModo = 'actual';
+  const delModo = () => revisarData.filter((g) => !!g.atrasada === (revisarModo === 'anteriores'));
+  function visiblesRevisar() {
+    const t = revisarTexto.trim().toLowerCase();
+    return delModo().filter((g) => (!revisarEstado || (g.estado_revision || '') === revisarEstado)
+      && (!t || String(g.cliente || '').toLowerCase().includes(t) || String(g.numero_guia || '').toLowerCase().includes(t)));
+  }
 
   function renderRevisar() {
     const tbody = document.getElementById('fac-table-body');
     const counter = document.getElementById('fac-revisar-counter');
-    const badge = document.getElementById('revisar-badge');
-    if (badge) {
-      badge.textContent = revisarData.length;
-      badge.classList.toggle('hidden', revisarData.length === 0);
-    }
+    const todas = revisarData;
+    const base = delModo();
+    const pintarBadge = (id, n) => { const b = document.getElementById(id); if (b) { b.textContent = n; b.classList.toggle('hidden', n === 0); } };
+    pintarBadge('revisar-badge', todas.filter((g) => !g.atrasada).length);
+    pintarBadge('anteriores-badge', todas.filter((g) => g.atrasada).length);
+    const anteriores = revisarModo === 'anteriores';
+    document.getElementById('fac-revisar-titulo').textContent = anteriores ? 'Pendientes anteriores' : 'Revisar guías';
+    document.getElementById('fac-revisar-sub').textContent = anteriores
+      ? 'lo que quedó sin aprobar de períodos ya cerrados'
+      : 'las facturas del período que se está cargando: lo que tiene algo para mirar';
+    document.getElementById('fac-periodo-actual').classList.toggle('hidden', anteriores || base.length === 0);
+    document.getElementById('fac-periodo-anteriores').classList.toggle('hidden', !anteriores || base.length === 0);
+    const hasta = document.getElementById('fac-periodo-hasta');
+    if (hasta && !hasta.value && base.length) hasta.value = base.map((g) => String(g.fecha_facturado || '').slice(0, 10)).sort().pop();
     const seg = document.getElementById('fac-revisar-estado');
     if (seg) {
-      const n = (e) => revisarData.filter((g) => (g.estado_revision || '') === e).length;
+      const n = (e) => base.filter((g) => (g.estado_revision || '') === e).length;
       seg.querySelectorAll('button').forEach((b) => {
         const e = b.dataset.estado;
         b.classList.toggle('on', e === revisarEstado);
-        b.textContent = e === 'pendiente' ? `Sin revisar · ${n('pendiente')}` : e === 'a_revisar' ? `A revisar · ${n('a_revisar')}` : e === 'reclamar' ? `En reclamo · ${n('reclamar')}` : `Todas · ${revisarData.length}`;
+        b.textContent = e === 'pendiente' ? `Sin revisar · ${n('pendiente')}` : e === 'a_revisar' ? `A revisar · ${n('a_revisar')}` : e === 'reclamar' ? `En reclamo · ${n('reclamar')}` : `Todas · ${base.length}`;
       });
     }
-    const t = revisarTexto.trim().toLowerCase();
-    const lista = revisarData.filter((g) => (!revisarEstado || (g.estado_revision || '') === revisarEstado)
-      && (!t || String(g.cliente || '').toLowerCase().includes(t) || String(g.numero_guia || '').toLowerCase().includes(t)));
+    const lista = visiblesRevisar();
+    const liq = base.filter((g) => g.liquidado).length;
+    const bLiq = document.getElementById('btn-aprobar-liquidadas');
+    if (bLiq) { bLiq.textContent = `Aprobar las liquidadas (${liq})`; bLiq.disabled = liq === 0; }
+    const bVis = document.getElementById('btn-aprobar-visibles');
+    if (bVis) { bVis.textContent = `Aprobar las que se ven (${lista.length})`; bVis.disabled = lista.length === 0; }
+    const bArc = document.getElementById('btn-archivar-visibles');
+    if (bArc) { bArc.textContent = `Sacar de la lista sin aprobar (${lista.length})`; bArc.disabled = lista.length === 0; }
 
-    counter.textContent = lista.length === revisarData.length ? `${revisarData.length} guías` : `${lista.length} de ${revisarData.length} guías`;
+    counter.textContent = lista.length === base.length ? `${base.length} guías` : `${lista.length} de ${base.length} guías`;
 
-    if (revisarData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="11" class="empty">No hay guías con costo facturado aún.</td></tr>';
+    if (base.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="11" class="empty">${anteriores ? 'No quedó nada pendiente de períodos anteriores.' : (todas.length ? 'No hay nada para revisar en este período.' : 'No hay guías con costo facturado aún.')}</td></tr>`;
       return;
     }
     if (lista.length === 0) {
@@ -748,7 +801,7 @@
       <td class="num">${gainCell(g.ganancia_usd)}</td>
       <td class="num">${pctCell(g.ganancia_pct)}</td>
       <td class="fac-motivo">${anom}</td>
-      <td class="fac-estado">${estadoBadge(estado)}${accionesBtns(g.id, estado)}</td>
+      <td class="fac-estado">${estadoBadge(estado)}${accionesBtns(g.id, estado)}<div class="fac-action-btns">${verEnSalidas(g.numero_guia)}</div></td>
     `;
 
     tr.querySelectorAll('.btn-accion').forEach((btn) => {
@@ -765,27 +818,56 @@
     try {
       await NovaAPI.facturas.actualizarEstado(id, nuevoEstado);
 
-      // Actualizar datos en memoria
+      // Una guía APROBADA ya no tiene nada para mirar: sale de la lista en el acto
+      // (03/12/2026: antes quedaba la fila, sin botones, hasta recargar la pantalla).
       guia.estado_revision = nuevoEstado;
-      const idx = revisarData.findIndex((g) => g.id === id);
-      if (idx !== -1) revisarData[idx].estado_revision = nuevoEstado;
-
-      // Actualizar fila en el DOM sin re-render completo
-      tr.className = '';
-      if (nuevoEstado === 'a_revisar') tr.classList.add('row-a-revisar');
-      else if (nuevoEstado === 'reclamar') tr.classList.add('row-reclamar');
-      else if (nuevoEstado === 'pendiente') tr.classList.add('row-pendiente');
-
-      const cells = tr.querySelectorAll('td');
-      cells[10].innerHTML = estadoBadge(nuevoEstado) + accionesBtns(id, nuevoEstado);
-
-      tr.querySelectorAll('.btn-accion').forEach((btn) => {
-        btn.addEventListener('click', () => onCambiarEstado(id, btn.dataset.estado, tr, guia));
-      });
+      if (nuevoEstado === 'revisado_ok') revisarData = revisarData.filter((g) => g.id !== id);
+      else { const idx = revisarData.findIndex((g) => g.id === id); if (idx !== -1) revisarData[idx].estado_revision = nuevoEstado; }
+      renderRevisar();
     } catch (err) {
       NovaUtils.showAlert(alertBox, 'Error al cambiar estado: ' + err.message, 'error');
       btns.forEach((b) => { b.disabled = false; b.classList.remove('btn-loading'); });
     }
+  }
+
+  // ── Período de revisión: cerrar y aprobar varias juntas (03/12/2026) ──────────────────
+  function bindPeriodo() {
+    document.getElementById('btn-cerrar-periodo')?.addEventListener('click', async () => {
+      const hasta = document.getElementById('fac-periodo-hasta').value;
+      if (!hasta) { NovaUtils.showAlert(alertBox, 'Elegí hasta qué fecha de factura se cierra el período.', 'error'); return; }
+      const pasan = delModo().filter((g) => String(g.fecha_facturado || '').slice(0, 10) <= hasta).length;
+      const quedan = delModo().length - pasan;
+      if (!pasan) { NovaUtils.showAlert(alertBox, `No hay guías sin aprobar de facturas hasta el ${NovaUtils.formatDate(hasta)}.`, 'info'); return; }
+      if (!window.confirm(`¿Cerrar el período hasta el ${NovaUtils.formatDate(hasta)}?\n\n· ${pasan} guía(s) sin aprobar pasan a "Pendientes anteriores".\n· ${quedan} quedan en "Revisar guías" (son de facturas posteriores).\n\nNo se aprueba ni se borra nada: solo cambian de pestaña.`)) return;
+      try {
+        const r = await NovaAPI.facturas.cerrarPeriodo(hasta);
+        NovaUtils.showAlert(alertBox, `Período cerrado hasta el ${NovaUtils.formatDate(hasta)}: ${r.pasadas} guía(s) pasaron a "Pendientes anteriores".`, 'success');
+        document.getElementById('fac-periodo-hasta').value = '';
+        await loadRevisar();
+      } catch (e) { NovaUtils.showAlert(alertBox, 'No se pudo cerrar el período: ' + e.message, 'error'); }
+    });
+    const aprobar = async (lista, que) => {
+      if (!lista.length) return;
+      if (!window.confirm(`¿Aprobar ${lista.length} guía(s) ${que}?\n\nSalen de la lista y quedan como aprobadas: desde ahí la ganancia de cada una se calcula con el costo de la factura. Se puede deshacer una por una desde Salidas.`)) return;
+      try {
+        const r = await NovaAPI.facturas.aprobarVarias(lista.map((g) => g.id));
+        NovaUtils.showAlert(alertBox, `${r.aprobadas} guía(s) aprobadas.`, 'success');
+        await loadRevisar();
+      } catch (e) { NovaUtils.showAlert(alertBox, 'No se pudieron aprobar: ' + e.message, 'error'); }
+    };
+    // Sacar de la lista sin aprobar: para lo viejo que ya se vio. No toca estados ni números.
+    document.getElementById('btn-archivar-visibles')?.addEventListener('click', async () => {
+      const lista = visiblesRevisar();
+      if (!lista.length) return;
+      if (!window.confirm(`¿Sacar ${lista.length} guía(s) de la lista sin aprobarlas?\n\nDejan de aparecer acá y sus números quedan como están (la ganancia se sigue calculando con el costo estimado, no con el de la factura). En Salidas siguen con la marca que tenían, y ahí se pueden aprobar cuando quieran.`)) return;
+      try {
+        const r = await NovaAPI.facturas.archivarVarias(lista.map((g) => g.id));
+        NovaUtils.showAlert(alertBox, `${r.sacadas} guía(s) salieron de la lista. No se aprobó ni se cambió ningún número.`, 'success');
+        await loadRevisar();
+      } catch (e) { NovaUtils.showAlert(alertBox, 'No se pudieron sacar: ' + e.message, 'error'); }
+    });
+    document.getElementById('btn-aprobar-liquidadas')?.addEventListener('click', () => aprobar(delModo().filter((g) => g.liquidado), 'ya liquidadas al cliente'));
+    document.getElementById('btn-aprobar-visibles')?.addEventListener('click', () => aprobar(visiblesRevisar(), 'de las que se ven en la lista'));
   }
 
   // ── Helpers de render ────────────────────────────────────────────────────────

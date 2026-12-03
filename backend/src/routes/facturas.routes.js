@@ -390,6 +390,10 @@ router.post('/cargar', subirPdf, async (req, res, next) => {
             estado_revision = envio.estado_revision;
             resumen.revision_conservada = (resumen.revision_conservada || 0) + 1;
           }
+          // Período de revisión (03/12/2026): una guía que vuelve a 'pendiente' con un costo
+          // nuevo es trabajo del período ACTUAL; si conserva su decisión, conserva también en
+          // qué pestaña estaba. Cargar una factura nunca manda nada a "Pendientes anteriores".
+          const conservaRevision = estado_revision === envio.estado_revision && estado_revision !== 'pendiente';
 
           await db.prepare(`
             UPDATE envios
@@ -398,9 +402,10 @@ router.post('/cargar', subirPdf, async (req, res, next) => {
                 courier_facturado = ?,
                 fecha_facturado   = ?,
                 estado_revision   = ?,
+                revision_atrasada = CASE WHEN ? = 1 THEN revision_atrasada ELSE 0 END,
                 updated_at        = datetime('now', 'localtime')
             WHERE id = ?
-          `).run(costo_facturado, guia.peso ?? null, courier, fecha_factura || hoy, estado_revision, envio.id); // fecha de la FACTURA, como la rama de impuestos (29/09)
+          `).run(costo_facturado, guia.peso ?? null, courier, fecha_factura || hoy, estado_revision, conservaRevision ? 1 : 0, envio.id); // fecha de la FACTURA, como la rama de impuestos (29/09)
 
           resumen.guardadas++;
           // a_revisar en el resumen = "con aviso" (margen bajo o anomalía): lo que conviene
@@ -542,7 +547,7 @@ router.get('/guias', async (req, res, next) => {
       SELECT
         e.id, e.numero_guia, e.pais_destino, e.fecha,
         e.total_cobrado, e.costo_facturado, e.courier_facturado,
-        e.fecha_facturado, e.estado_revision, e.servicio_ups,
+        e.fecha_facturado, e.estado_revision, e.servicio_ups, e.revision_atrasada, e.liquidado,
         e.extras_json, e.seguro, e.derechos, e.fuel, e.peso_facturable, e.peso_facturado, e.entrega, e.remota, e.residencial, e.ddp,
         (SELECT fg.cargos_json FROM factura_guias fg WHERE fg.envio_id = e.id ORDER BY fg.id DESC LIMIT 1) AS cargos_json,
         (SELECT fg.fuel_facturado FROM factura_guias fg WHERE fg.envio_id = e.id ORDER BY fg.id DESC LIMIT 1) AS fuel_facturado,
@@ -551,6 +556,7 @@ router.get('/guias', async (req, res, next) => {
       JOIN clientes c ON c.id = e.cliente_id
       WHERE e.costo_facturado IS NOT NULL
         AND e.estado_revision IN ('a_revisar', 'reclamar', 'pendiente')
+        AND COALESCE(e.revision_atrasada, 0) < 2   -- 2 = sacada de la lista sin aprobar
         AND (? = 1 OR e.fecha >= ?)
       ORDER BY
         CASE e.estado_revision
@@ -593,6 +599,9 @@ router.get('/guias', async (req, res, next) => {
         ganancia_usd,
         ganancia_pct,
         estado_revision: r.estado_revision,
+        // Quedó sin aprobar al cerrar un período: va en "Pendientes anteriores".
+        atrasada: Number(r.revision_atrasada) === 1,
+        liquidado: !!r.liquidado,
         servicio_ups: r.servicio_ups ?? null,
         // Anomalías (05/10): recargos no previstos / más caros / otro peso, contra la factura
         // más reciente cruzada a este envío.
@@ -722,6 +731,75 @@ router.post('/sin-envio/cruzar', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// ── Período de revisión (03/12/2026, pedido de Felipe) ──────────────────────────────────
+// "Revisar guías" juntaba lo de todas las facturas, mes tras mes, y lo que la oficina ya
+// había visto en meses anteriores no salía nunca de la lista. Ahora hay dos pestañas:
+//   · Revisar guías: lo del período que se está cargando. Todas las facturas que entran se
+//     SUMAN acá; cargar una factura no saca ni mueve nada de otra.
+//   · Pendientes anteriores: lo que quedó sin aprobar cuando la oficina cerró un período.
+// La única forma de pasar algo a "anteriores" es este cierre, que hace una persona.
+// POST /api/facturas/periodo/cerrar  { hasta: 'YYYY-MM-DD' }
+router.post('/periodo/cerrar', async (req, res, next) => {
+  try {
+    const hasta = String((req.body && req.body.hasta) || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return res.status(400).json({ error: 'Falta la fecha: hasta qué fecha de factura se cierra el período' });
+    const r = await getDb().prepare(`
+      UPDATE envios SET revision_atrasada = 1
+      WHERE costo_facturado IS NOT NULL
+        AND estado_revision IN ('a_revisar', 'reclamar', 'pendiente')
+        AND COALESCE(revision_atrasada, 0) = 0
+        AND fecha_facturado <= ?`).run(hasta);
+    res.json({ ok: true, hasta, pasadas: r.changes });
+  } catch (err) { next(err); }
+});
+
+// Aprobar varias guías juntas (las que la oficina ya revisó en su momento y quedaron sin la
+// ✓). POST /api/facturas/guias/aprobar  { ids: [..] }
+router.post('/guias/aprobar', async (req, res, next) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body && req.body.ids) ? req.body.ids : []).map((x) => parseInt(x, 10)).filter(Number.isFinite))];
+    if (!ids.length) return res.status(400).json({ error: 'No hay guías para aprobar' });
+    if (ids.length > 1000) return res.status(400).json({ error: 'Demasiadas guías de una vez' });
+    const db = getDb();
+    let aprobadas = 0;
+    await db.transaction(async () => {
+      for (const id of ids) {
+        const r = await db.prepare(`
+          UPDATE envios SET estado_revision = 'revisado_ok', updated_at = datetime('now', 'localtime')
+          WHERE id = ? AND costo_facturado IS NOT NULL AND estado_revision IN ('a_revisar', 'reclamar', 'pendiente')`).run(id);
+        aprobadas += r.changes;
+      }
+    });
+    res.json({ ok: true, aprobadas });
+  } catch (err) { next(err); }
+});
+
+// Sacar de la lista SIN aprobar (03/12/2026, Felipe: "darles OK para sacarlas de encima y
+// que los números queden como están"). Para lo viejo que la oficina ya vio pero nadie tildó:
+// la guía deja de aparecer en Facturas y NO cambia de estado, así que su ganancia se sigue
+// calculando con el costo estimado, igual que hasta ahora (aprobar la pasaría al costo de la
+// factura). Si después la aprueban desde Salidas, o entra otra factura con otro costo, vuelve
+// al circuito normal. POST /api/facturas/guias/archivar  { ids: [..] }
+router.post('/guias/archivar', async (req, res, next) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body && req.body.ids) ? req.body.ids : []).map((x) => parseInt(x, 10)).filter(Number.isFinite))];
+    if (!ids.length) return res.status(400).json({ error: 'No hay guías para sacar de la lista' });
+    if (ids.length > 1000) return res.status(400).json({ error: 'Demasiadas guías de una vez' });
+    const db = getDb();
+    let sacadas = 0;
+    await db.transaction(async () => {
+      for (const id of ids) {
+        const r = await db.prepare(`
+          UPDATE envios SET revision_atrasada = 2
+          WHERE id = ? AND costo_facturado IS NOT NULL AND revision_atrasada = 1
+            AND estado_revision IN ('a_revisar', 'reclamar', 'pendiente')`).run(id);
+        sacadas += r.changes;
+      }
+    });
+    res.json({ ok: true, sacadas });
+  } catch (err) { next(err); }
 });
 
 // PATCH /api/facturas/guias/:id/estado

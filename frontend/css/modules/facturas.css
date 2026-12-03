@@ -216,3 +216,12 @@
 .fac-iibb-mes { border: 1px solid var(--color-border); border-radius: 10px; padding: .5rem .8rem; background: #fff; display: flex; gap: .6rem; align-items: baseline; font-size: 13px; }
 .fac-iibb-mes b { color: var(--color-primary); font-size: 1rem; }
 .fac-iibb-mes .em { font-size: .78rem; }
+
+/* Período de revisión (03/12/2026) */
+.fac-periodo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.2rem; background: #EAF1F8; border-radius: 10px; padding: .7rem 1rem; margin-bottom: .8rem; font-size: .85rem; color: #1F2937; }
+.fac-periodo > div:first-child { flex: 1 1 380px; min-width: 0; }
+.fac-periodo b { color: #2A3661; }
+.fac-periodo-acc { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.fac-periodo-acc label { font-weight: 600; color: #2A3661; }
+.fac-periodo-acc input[type=date] { height: 32px; padding: 0 .5rem; border: 1px solid #BFC1C4; border-radius: 6px; font: inherit; }
+.fac-periodo.hidden { display: none; }

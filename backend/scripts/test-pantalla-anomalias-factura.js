@@ -63,6 +63,17 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   // Estética 08/10: contador en la pestaña, filtros por estado y por texto, chip del courier.
   const badgeRev = await page.$eval('#revisar-badge', (b) => ({ t: b.textContent, v: !b.classList.contains('hidden') }));
   check('la pestaña Revisar lleva el contador (1)', badgeRev.v && badgeRev.t === '1', JSON.stringify(badgeRev));
+  // 03/12/2026: "Ver en Salidas" también en esta lista, y siempre en otra pestaña.
+  const linkRev = await page.$eval('#fac-table-body a.fac-ver-salidas', (l) => ({ href: l.getAttribute('href'), target: l.target, txt: l.textContent }));
+  check('la fila tiene "Ver en Salidas", que abre en otra pestaña con la guía buscada', linkRev.txt === 'Ver en Salidas' && linkRev.target === '_blank' && /salidas\.html\?buscar=1Z000ANOMPANT0001/.test(linkRev.href), JSON.stringify(linkRev));
+  // El resultado de la última carga se conserva al salir y volver a la pantalla.
+  await page.evaluate(() => sessionStorage.setItem('nova_fac_ultimo_resultado', JSON.stringify({ cuando: Date.now(), res: { numero_factura: 'F-PANT-1', courier: 'UPS', fecha_factura: '2026-09-30', total_guias: 1, guardadas: 1, a_revisar: 1, omitidas: 0, no_encontradas: 0, con_anomalias: 1, anomalias_lista: [{ numero_guia: '1Z000ANOMPANT0001', pais: 'US', anomalias: [{ clase: 'no_previsto', texto: 'Entrega residencial: USD 6.00 no previsto' }] }] } })));
+  await page.goto(`${BASE}/pages/salidas.html`); await esperar(600);
+  await page.goto(`${BASE}/pages/facturas.html`); await esperar(1500);
+  const vuelto = await page.evaluate(() => ({ visible: !document.getElementById('fac-resumen').classList.contains('hidden'), sub: document.getElementById('fac-resultado-sub').textContent, link: (document.querySelector('#fac-anom-body a.fac-ver-salidas') || {}).target, anom: document.getElementById('fac-anom-body').textContent }));
+  check('al volver de Salidas el resultado de la carga sigue ahí, sin volver a cargar la factura', vuelto.visible && /F-PANT-1/.test(vuelto.sub) && /resultado de la carga de las \d\d:\d\d/.test(vuelto.sub) && /1Z000ANOMPANT0001/.test(vuelto.anom), JSON.stringify(vuelto).slice(0, 300));
+  check('y su "Ver en Salidas" también abre en otra pestaña', vuelto.link === '_blank');
+  await page.click('.tab[data-tab="revisar"]'); await esperar(1200);
   check('la fila muestra el chip del courier y los botones Aprobar / Reclamar', /UPS/.test(rev) && /Aprobar/.test(rev) && /Reclamar/.test(rev));
   await page.click('#fac-revisar-estado button[data-estado="reclamar"]');
   await esperar(300);

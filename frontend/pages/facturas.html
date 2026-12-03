@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/facturas.css?v=20261103a">
+  <link rel="stylesheet" href="../css/modules/facturas.css?v=20261203a">
 </head>
 <body>
 <div class="app-layout">
@@ -124,6 +124,7 @@
       <div class="tabs">
         <button class="tab active" data-tab="cargar">Cargar factura</button>
         <button class="tab" data-tab="revisar">Revisar guías <span id="revisar-badge" class="tab-badge hidden">0</span></button>
+        <button class="tab" data-tab="anteriores" title="Lo que quedó sin aprobar al cerrar un período">Pendientes anteriores <span id="anteriores-badge" class="tab-badge hidden">0</span></button>
         <button class="tab" data-tab="sinenvio">Sin envío <span id="sinenvio-badge" class="tab-badge hidden">0</span></button>
         <button class="tab" data-tab="iibb">Ingresos Brutos</button>
       </div>
@@ -289,11 +290,31 @@
       <!-- ── PESTAÑA: REVISAR ────────────────────────────── -->
       <div id="tab-revisar" class="hidden">
         <div class="fac-seccion-titulo fac-seccion-cab">
-          <h2>Revisar guías</h2>
-          <span class="em">solo las que tienen algo para mirar: a revisar o en reclamo</span>
+          <h2 id="fac-revisar-titulo">Revisar guías</h2>
+          <span class="em" id="fac-revisar-sub">las facturas del período que se está cargando: lo que tiene algo para mirar</span>
           <div class="fac-seccion-acciones">
             <span class="fac-revisar-counter" id="fac-revisar-counter"></span>
             <button class="btn btn-sm btn-outline" id="btn-revisar-reload">↺ Actualizar</button>
+          </div>
+        </div>
+        <!-- Período de revisión (03/12/2026): en "Revisar guías" se cierra el período; en
+             "Pendientes anteriores" se aprueban juntas las que ya se revisaron en su momento. -->
+        <div class="fac-periodo" id="fac-periodo-actual">
+          <div>
+            <b>Cerrar período.</b> Las guías sin aprobar de las facturas hasta la fecha que elijas pasan a "Pendientes anteriores" y esta lista queda con lo nuevo. Las aprobadas ya no están acá.
+          </div>
+          <div class="fac-periodo-acc">
+            <label for="fac-periodo-hasta">Facturas hasta el</label>
+            <input type="date" id="fac-periodo-hasta">
+            <button type="button" class="btn btn-sm btn-outline" id="btn-cerrar-periodo">Cerrar período</button>
+          </div>
+        </div>
+        <div class="fac-periodo hidden" id="fac-periodo-anteriores">
+          <div>Guías de períodos ya cerrados que quedaron sin la ✓. <b>Aprobar</b> las saca de la lista y pasa su ganancia al costo de la factura. <b>Sacar de la lista sin aprobar</b> las saca igual, pero deja los números como están.</div>
+          <div class="fac-periodo-acc">
+            <button type="button" class="btn btn-sm btn-outline" id="btn-archivar-visibles">Sacar de la lista sin aprobar</button>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-aprobar-liquidadas">Aprobar las liquidadas</button>
+            <button type="button" class="btn btn-sm btn-outline btn-ok" id="btn-aprobar-visibles">Aprobar las que se ven</button>
           </div>
         </div>
         <div class="fac-toolbar">
@@ -340,8 +361,8 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261110a"></script>
+<script src="../js/api.js?v=20261203a"></script>
 <script src="../js/main.js?v=20261104a"></script>
-<script src="../js/modules/facturas.js?v=20261106a"></script>
+<script src="../js/modules/facturas.js?v=20261203c"></script>
 </body>
 </html>

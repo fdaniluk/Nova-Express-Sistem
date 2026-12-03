@@ -344,6 +344,9 @@ async function migrateEnvios() {
     ['courier_facturado','TEXT'],
     ['fecha_facturado',  'TEXT'],
     ['estado_revision',  'TEXT'],
+    // 03/12/2026: la guía quedó sin aprobar al CERRAR un período de revisión de facturas.
+    // Solo lo prende "Cerrar período" (Facturas); cargar una factura nueva nunca lo prende.
+    ['revision_atrasada', 'INTEGER DEFAULT 0'],
     ['servicio_ups',     'TEXT'],
     // EL PRECIO ACORDADO (caso Asaplast). Ver la tabla `cotizaciones` y el comentario
     // en schema.sql. Todas NULL en lo que ya está cargado: ningún envío existente

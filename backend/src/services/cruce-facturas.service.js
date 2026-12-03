@@ -57,7 +57,7 @@ async function cruzarEnvio(db, envio) {
         await db.prepare(`
           UPDATE envios
              SET costo_facturado = ?, peso_facturado = ?, courier_facturado = ?, fecha_facturado = ?,
-                 estado_revision = 'pendiente', updated_at = datetime('now', 'localtime')
+                 estado_revision = 'pendiente', revision_atrasada = 0, updated_at = datetime('now', 'localtime')
            WHERE id = ?`).run(fg.costo_total, fg.peso_facturado ?? null, fg.courier, fg.fecha_factura || hoy, envio.id);
         hecho.flete = fg.costo_total;
       }

@@ -382,6 +382,9 @@ api.facturas = {
     return request('/facturas/cargar', { method: 'POST', body: fd });
   },
   guias: (todo = false) => api.get(`/facturas/guias${todo ? '?todo=1' : ''}`),
+  cerrarPeriodo: (hasta) => api.post('/facturas/periodo/cerrar', { hasta }),
+  aprobarVarias: (ids) => api.post('/facturas/guias/aprobar', { ids }),
+  archivarVarias: (ids) => api.post('/facturas/guias/archivar', { ids }),
   // Guías que el courier facturó y que no tienen envío en el sistema.
   sinEnvio: (todo = false) => api.get(`/facturas/sin-envio${todo ? '?todo=1' : ''}`),
   cruzarSinEnvio: () => request('/facturas/sin-envio/cruzar', { method: 'POST' }),
