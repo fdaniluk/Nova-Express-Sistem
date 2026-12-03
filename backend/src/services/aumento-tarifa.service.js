@@ -129,45 +129,147 @@ async function aplicar(clienteId, body, usuario) {
 /** Historial de aumentos del cliente, el más nuevo primero. */
 async function historial(clienteId) {
   const rows = await getDb().prepare(
-    `SELECT id, pct, cambios, usuario, creado_en, revertido_en, revertido_por FROM tarifa_aumentos
+    `SELECT id, pct, cambios, usuario, creado_en, revertido_en, revertido_por, revertido_nota FROM tarifa_aumentos
      WHERE cliente_id = ? ORDER BY id DESC LIMIT 100`
   ).all(clienteId);
   return rows;
 }
 
 /**
- * Deshace un aumento: restaura los valores de antes. Solo el ÚLTIMO aumento no revertido del
- * cliente, y solo si cada valor sigue siendo el que dejó el aumento (si alguien lo tocó a
- * mano después, se avisa y no se toca nada).
+ * DESHACER UN AUMENTO.
+ *
+ * Hasta el 03/12/2026 se deshacía celda por celda buscándola por su id y exigiendo que TODAS
+ * siguieran como las dejó el aumento; con una sola distinta no se deshacía nada. En la
+ * práctica eso lo volvía inservible: al reorganizar tramos o volver a cargar una matriz las
+ * celdas se borran y se crean de nuevo (otro id), y el aviso salía arriba de todo de la
+ * pantalla, donde nadie lo veía. Caso real: PIO ALVAREZ, +4 % del 20/10 con 225 valores; al
+ * querer sacarlo el 03/12 la matriz ya tenía 144 celdas y "el botón no surtía efecto".
+ *
+ * Ahora primero se arma un PLAN mirando la matriz de HOY, celda por celda:
+ *   · restaurar: la celda sigue valiendo lo que dejó el aumento → vuelve al valor de antes.
+ *     Se la reconoce por servicio/tipo/zona/peso, no por id; si el tramo se partió o se unió
+ *     y todos los tramos viejos que pisa tenían el mismo antes→después, también.
+ *   · ya: la celda ya vale lo de antes (alguien la volvió a mano).
+ *   · cambiadas: vale otra cosa (se tocó después del aumento) → NO se toca, y se avisa cuál.
+ *   · nuevas: no existía cuando se aplicó el aumento → no es parte de él, no se toca.
+ *   · desaparecidas: estaban en el aumento y ya no existen → nada que hacer.
+ * El modo de siempre (sin `parcial`) solo deshace si el plan es completo. Con `parcial` se
+ * deshace lo que se puede y se deja escrito qué quedó sin tocar.
  */
-async function revertir(clienteId, aumentoId, usuario) {
+const igual = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
+const mismoNulo = (a, b) => (a == null && b == null) || (a != null && b != null && Number(a) === Number(b));
+const hasta = (v) => (v == null ? Infinity : Number(v));
+const nombreCelda = (f) => `${f.servicio} ${f.tipo} z${f.zona ?? '-'} ${f.peso_min ?? '-'} kg`;
+
+function planTabla(registradas, actuales, campo) {
+  const out = { restaurar: [], ya: [], cambiadas: [], nuevas: [], desaparecidas: [] };
+  const usadas = new Set();
+  for (const c of actuales) {
+    const misma = registradas.filter((r) => r.servicio === c.servicio && r.tipo === c.tipo && mismoNulo(r.zona, c.zona));
+    let r = null;
+    let dudosa = false;
+    if (c.peso_min == null) {
+      // Celda sin peso (toda la tabla o toda la zona): la misma, sin vueltas.
+      r = misma.find((x) => x.peso_min == null) || null;
+      if (r) usadas.add(r);
+    } else {
+      // Celda con peso: se mira qué tramos del aumento pisa hoy. Si es el mismo tramo, es
+      // uno solo; si los tramos se unieron o se partieron, sirve solo si todos decían lo mismo.
+      const pisa = misma.filter((x) => x.peso_min != null && Number(c.peso_min) < hasta(x.peso_max) && Number(x.peso_min) < hasta(c.peso_max));
+      pisa.forEach((x) => usadas.add(x));
+      if (pisa.length && pisa.every((x) => igual(x.antes, pisa[0].antes) && igual(x.despues, pisa[0].despues))) r = pisa[0];
+      else if (pisa.length) dudosa = true;
+    }
+    const actual = c[campo];
+    const fila = { id: c.id, servicio: c.servicio, tipo: c.tipo, zona: c.zona, peso_min: c.peso_min, peso_max: c.peso_max, actual };
+    if (dudosa) out.cambiadas.push({ ...fila, motivo: 'el tramo se reorganizó y los valores de antes no coinciden' });
+    else if (!r) out.nuevas.push(fila);
+    else if (igual(actual, r.despues)) out.restaurar.push({ ...fila, vuelve_a: r.antes });
+    else if (igual(actual, r.antes)) out.ya.push(fila);
+    else out.cambiadas.push({ ...fila, esperaba: r.despues, motivo: 'se cambió después del aumento' });
+  }
+  out.desaparecidas = registradas.filter((r) => !usadas.has(r)).map((r) => ({ servicio: r.servicio, tipo: r.tipo, zona: r.zona, peso_min: r.peso_min, peso_max: r.peso_max }));
+  return out;
+}
+
+async function leerAumento(clienteId, aumentoId) {
   const db = getDb();
   const a = await db.prepare('SELECT * FROM tarifa_aumentos WHERE id = ? AND cliente_id = ?').get(aumentoId, clienteId);
   if (!a) return null;
   if (a.revertido_en) throw error400('Ese aumento ya fue deshecho');
   const ultimo = await db.prepare('SELECT id FROM tarifa_aumentos WHERE cliente_id = ? AND revertido_en IS NULL ORDER BY id DESC LIMIT 1').get(clienteId);
   if (!ultimo || ultimo.id !== a.id) throw error400('Solo se puede deshacer el último aumento del cliente');
+  return a;
+}
+
+/** Qué pasaría al deshacer el aumento, con la matriz como está hoy. No escribe nada. */
+async function planDeshacer(clienteId, aumentoId) {
+  const db = getDb();
+  const a = await leerAumento(clienteId, aumentoId);
+  if (!a) return null;
   const d = JSON.parse(a.detalle);
+  const pct = planTabla(d.filas_pct || [], await db.prepare('SELECT id, servicio, tipo, zona, peso_min, peso_max, profit_pct FROM profit_overrides WHERE cliente_id = ?').all(clienteId), 'profit_pct');
+  const kg = planTabla(d.filas_kg || [], await db.prepare('SELECT id, servicio, tipo, zona, peso_min, peso_max, precio_kg FROM tarifa_kg_overrides WHERE cliente_id = ?').all(clienteId), 'precio_kg');
+  let general = null;
+  if (d.general && d.general.cambia) {
+    const c = await db.prepare('SELECT tarifa_pct FROM clientes WHERE id = ?').get(clienteId);
+    const actual = Number(c && c.tarifa_pct) || 0;
+    general = { actual, vuelve_a: d.general.antes, estado: igual(actual, d.general.despues) ? 'restaurar' : (igual(actual, d.general.antes) ? 'ya' : 'cambiada') };
+  }
+  const n = (k) => pct[k].length + kg[k].length;
+  const cambiadas = [...pct.cambiadas, ...kg.cambiadas].map((f) => ({ celda: nombreCelda(f), actual: f.actual, esperaba: f.esperaba, motivo: f.motivo }));
+  if (general && general.estado === 'cambiada') cambiadas.unshift({ celda: '% general', actual: general.actual, esperaba: d.general.despues, motivo: 'se cambió después del aumento' });
+  const resumen = {
+    restaurar: n('restaurar') + (general && general.estado === 'restaurar' ? 1 : 0),
+    ya: n('ya') + (general && general.estado === 'ya' ? 1 : 0),
+    cambiadas: cambiadas.length,
+    nuevas: n('nuevas'),
+    desaparecidas: n('desaparecidas'),
+  };
+  return {
+    aumento: { id: a.id, pct: a.pct, cambios: a.cambios, creado_en: a.creado_en },
+    resumen,
+    completo: resumen.cambiadas === 0 && resumen.desaparecidas === 0,
+    cambiadas,
+    _pct: pct, _kg: kg, _general: general,
+  };
+}
+
+async function revertir(clienteId, aumentoId, usuario, opciones = {}) {
+  const db = getDb();
+  const plan = await planDeshacer(clienteId, aumentoId);
+  if (!plan) return null;
+  const { resumen } = plan;
+  if (!plan.completo && !opciones.parcial) {
+    const que = plan.cambiadas.slice(0, 3).map((c) => c.celda).join('; ');
+    throw error400(`No se deshizo nada: la matriz cambió después del aumento (${resumen.cambiadas} valor(es) tocados a mano${que ? ': ' + que + (plan.cambiadas.length > 3 ? '…' : '') : ''}${resumen.desaparecidas ? `; ${resumen.desaparecidas} celda(s) del aumento ya no existen` : ''}). Se puede deshacer lo que sigue como lo dejó el aumento.`);
+  }
+  if (!resumen.restaurar) throw error400('No hay nada para volver atrás: ningún valor quedó como lo dejó el aumento. Si hace falta, corregí la matriz a mano.');
   return db.transaction(async () => {
-    const fallas = [];
-    if (d.general && d.general.cambia) {
-      const r = await db.prepare('UPDATE clientes SET tarifa_pct = ? WHERE id = ? AND tarifa_pct = ?').run(d.general.antes, clienteId, d.general.despues);
-      if (!r.changes) fallas.push(`el % general ya no es ${d.general.despues}`);
+    if (plan._general && plan._general.estado === 'restaurar') {
+      await db.prepare('UPDATE clientes SET tarifa_pct = ? WHERE id = ?').run(plan._general.vuelve_a, clienteId);
     }
-    for (const f of d.filas_pct || []) {
-      const r = await db.prepare('UPDATE profit_overrides SET profit_pct = ? WHERE id = ? AND cliente_id = ? AND profit_pct = ?').run(f.antes, f.id, clienteId, f.despues);
-      if (!r.changes) fallas.push(`celda ${f.servicio} ${f.tipo} z${f.zona ?? '-'} ${f.peso_min ?? '-'} kg`);
+    for (const f of plan._pct.restaurar) {
+      const r = await db.prepare('UPDATE profit_overrides SET profit_pct = ? WHERE id = ? AND cliente_id = ?').run(f.vuelve_a, f.id, clienteId);
+      if (!r.changes) throw new Error(`La celda ${nombreCelda(f)} cambió mientras se deshacía; no se grabó nada`);
     }
-    for (const f of d.filas_kg || []) {
-      const r = await db.prepare('UPDATE tarifa_kg_overrides SET precio_kg = ? WHERE id = ? AND cliente_id = ? AND precio_kg = ?').run(f.antes, f.id, clienteId, f.despues);
-      if (!r.changes) fallas.push(`precio por kilo ${f.servicio} ${f.tipo} z${f.zona ?? '-'} ${f.peso_min ?? '-'} kg`);
+    for (const f of plan._kg.restaurar) {
+      const r = await db.prepare('UPDATE tarifa_kg_overrides SET precio_kg = ? WHERE id = ? AND cliente_id = ?').run(f.vuelve_a, f.id, clienteId);
+      if (!r.changes) throw new Error(`El precio por kilo ${nombreCelda(f)} cambió mientras se deshacía; no se grabó nada`);
     }
-    if (fallas.length) {
-      throw error400(`No se deshizo nada: ${fallas.length} valor(es) cambiaron después del aumento (${fallas.slice(0, 3).join('; ')}${fallas.length > 3 ? '…' : ''}). Corregilos a mano desde la matriz.`);
-    }
-    await db.prepare(`UPDATE tarifa_aumentos SET revertido_en = datetime('now','localtime'), revertido_por = ? WHERE id = ?`).run(usuario ? usuario.usuario : null, a.id);
-    return { id: a.id, pct: a.pct, cambios: a.cambios, revertido: true };
+    const nota = plan.completo ? null
+      : `Parcial: volvieron ${resumen.restaurar} valor(es); ${resumen.cambiadas} no se tocaron porque se cambiaron después${resumen.desaparecidas ? `; ${resumen.desaparecidas} ya no existían` : ''}.`;
+    await db.prepare(`UPDATE tarifa_aumentos SET revertido_en = datetime('now','localtime'), revertido_por = ?, revertido_nota = ? WHERE id = ?`).run(usuario ? usuario.usuario : null, nota, aumentoId);
+    return { id: plan.aumento.id, pct: plan.aumento.pct, cambios: plan.aumento.cambios, revertido: true, parcial: !plan.completo, resumen, cambiadas: plan.cambiadas };
   });
 }
 
-module.exports = { previsualizar, aplicar, historial, revertir, nuevoPct, nuevoKg };
+/** El plan sin las listas internas, para la pantalla. */
+async function vistaDeshacer(clienteId, aumentoId) {
+  const plan = await planDeshacer(clienteId, aumentoId);
+  if (!plan) return null;
+  const { _pct, _kg, _general, ...publico } = plan;
+  return publico;
+}
+
+module.exports = { previsualizar, aplicar, historial, revertir, vistaDeshacer, planTabla, nuevoPct, nuevoKg };

@@ -130,6 +130,53 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   h = (await J('GET', `/clientes/${cli.id}/tarifa-aumento`)).body;
   check('historial: los 2 figuran como deshechos', h.length === 2 && h.every((x) => x.revertido_en), JSON.stringify(h.map((x) => [x.pct, !!x.revertido_en])));
 
+  // ── 3b ── Caso PIO ALVAREZ (03/12/2026): la matriz cambió después del aumento y "Deshacer"
+  // no hacía nada. Ahora primero dice qué va a pasar y deshace lo que sigue igual.
+  console.log('\n3b. Deshacer cuando la matriz cambió después del aumento\n');
+  const pio = (await J('POST', '/clientes', { nombre: 'MATRIZ CAMBIADA SA', tarifa_pct: 0, tipo_cobro: 'CC' })).body;
+  const PM = (b) => J('PUT', `/clientes/${pio.id}/profit-matrix`, b);
+  await PM({ servicio: 'DHL', tipo: 'export', profit_pct: 60 });
+  await PM({ servicio: 'DHL', tipo: 'export', zona: 3, profit_pct: 70 });
+  await PM({ servicio: 'DHL', tipo: 'export', zona: 4, profit_pct: 80 });
+  await PM({ servicio: 'UPS_EXP', tipo: 'import', zona: 2, profit_pct: 40 });
+  await J('PUT', `/clientes/${pio.id}/tarifa-kg`, { servicio: 'UPS_SAVER', tipo: 'export', peso_min: 0, peso_max: 5, precio_kg: 12 });
+  r = await J('POST', `/clientes/${pio.id}/tarifa-aumento`, { pct: 4 });
+  const a3 = r.body.aumento_id;
+  check('fixture: +4 % sobre 5 valores (60→66,4 · 70→76,8 · 80→87,2 · 40→45,6 · 12→12,48)', r.status === 200 && r.body.total_cambios === 5, JSON.stringify(r.body).slice(0, 160));
+  r = await J('GET', `/clientes/${pio.id}/tarifa-aumento/${a3}/deshacer`);
+  check('sin cambios posteriores el plan es completo: vuelven los 5', r.status === 200 && r.body.completo === true && r.body.resumen.restaurar === 5 && r.body.resumen.cambiadas === 0, JSON.stringify(r.body.resumen));
+  // Después del aumento: una celda se toca a mano, otra se borra y se agrega una nueva.
+  await PM({ servicio: 'DHL', tipo: 'export', zona: 3, profit_pct: 99 });
+  const borrada = await J('DELETE', `/clientes/${pio.id}/profit-matrix`, { servicio: 'DHL', tipo: 'export', zona: 4 });
+  await PM({ servicio: 'DHL', tipo: 'import', zona: 1, profit_pct: 55 });
+  r = await J('GET', `/clientes/${pio.id}/tarifa-aumento/${a3}/deshacer`);
+  check('el plan lo cuenta: 3 vuelven, 1 cambiada a mano, 1 que ya no existe, 1 nueva', borrada.status < 300 && r.body.completo === false && r.body.resumen.restaurar === 3 && r.body.resumen.cambiadas === 1 && r.body.resumen.desaparecidas === 1 && r.body.resumen.nuevas === 1, `${borrada.status} ${JSON.stringify(r.body.resumen)}`);
+  check('   y dice cuál es la cambiada, cuánto vale hoy y cuánto había dejado el aumento', r.body.cambiadas.length === 1 && /DHL export z3/.test(r.body.cambiadas[0].celda) && r.body.cambiadas[0].actual === 99 && r.body.cambiadas[0].esperaba === 76.8, JSON.stringify(r.body.cambiadas));
+  check('   el plan no escribe nada', (await J('GET', `/clientes/${pio.id}/profit-matrix?servicio=DHL&tipo=export`)).body.general_tabla.profit_pct === 66.4);
+  r = await J('POST', `/clientes/${pio.id}/tarifa-aumento/${a3}/revertir`, {});
+  check('deshacer "todo o nada" sigue dando 400 y no toca nada', r.status === 400 && /DHL export z3/.test(r.body.error) && (await J('GET', `/clientes/${pio.id}/profit-matrix?servicio=DHL&tipo=export`)).body.general_tabla.profit_pct === 66.4, JSON.stringify(r.body));
+  r = await J('POST', `/clientes/${pio.id}/tarifa-aumento/${a3}/revertir`, { parcial: true });
+  check('deshacer lo que se puede → 200, parcial, 3 valores', r.status === 200 && r.body.revertido && r.body.parcial === true && r.body.resumen.restaurar === 3, JSON.stringify(r.body).slice(0, 200));
+  const mp = (await J('GET', `/clientes/${pio.id}/profit-matrix?servicio=DHL&tipo=export`)).body;
+  const mi = (await J('GET', `/clientes/${pio.id}/profit-matrix?servicio=UPS_EXP&tipo=import`)).body;
+  const mn = (await J('GET', `/clientes/${pio.id}/profit-matrix?servicio=DHL&tipo=import`)).body;
+  const mkp = (await J('GET', `/clientes/${pio.id}/tarifa-kg?servicio=UPS_SAVER&tipo=export`)).body;
+  const fkp = (mkp.overrides || mkp.filas || []).find((o) => o.precio_kg != null) || (mkp.general_tabla && mkp.general_tabla.precio_kg != null ? mkp.general_tabla : null);
+  check('volvieron 66,4→60, 45,6→40 y 12,48→12', mp.general_tabla.profit_pct === 60 && mi.overrides.find((o) => o.zona === 2).profit_pct === 40 && fkp && fkp.precio_kg === 12, JSON.stringify([mp.general_tabla, mi.overrides, fkp]));
+  check('la celda tocada a mano quedó en 99 y la nueva en 55', mp.overrides.find((o) => o.zona === 3).profit_pct === 99 && mn.overrides.find((o) => o.zona === 1).profit_pct === 55, JSON.stringify([mp.overrides, mn.overrides]));
+  h = (await J('GET', `/clientes/${pio.id}/tarifa-aumento`)).body;
+  check('el historial lo marca deshecho, con la nota de qué quedó sin tocar', !!h[0].revertido_en && /Parcial: volvieron 3 valor/.test(h[0].revertido_nota || '') && /1 no se tocaron/.test(h[0].revertido_nota), JSON.stringify(h[0]));
+  // Tramos reorganizados: la celda se reconoce por servicio/tipo/zona/peso, no por id.
+  const { planTabla } = require('../src/services/aumento-tarifa.service');
+  const reg = [{ servicio: 'UPS_EXP', tipo: 'export', zona: null, peso_min: 20, peso_max: 25, antes: 40, despues: 45.6 }, { servicio: 'UPS_EXP', tipo: 'export', zona: null, peso_min: 25, peso_max: 30, antes: 40, despues: 45.6 }, { servicio: 'UPS_EXP', tipo: 'export', zona: null, peso_min: 30, peso_max: 40, antes: 50, despues: 56 }];
+  const C = (id, peso_min, peso_max, profit_pct) => ({ id, servicio: 'UPS_EXP', tipo: 'export', zona: null, peso_min, peso_max, profit_pct });
+  let pt = planTabla(reg, [C(9001, 20, 30, 45.6), C(9002, 30, 40, 56)], 'profit_pct');
+  check('dos tramos unidos en uno (20-25 y 25-30 → 20-30) con el mismo valor: vuelve a 40, aunque el id sea otro', pt.restaurar.length === 2 && pt.restaurar[0].vuelve_a === 40 && pt.restaurar[1].vuelve_a === 50 && pt.desaparecidas.length === 0, JSON.stringify(pt));
+  pt = planTabla(reg, [C(9003, 25, 40, 45.6)], 'profit_pct');
+  check('un tramo nuevo que pisa dos viejos con valores distintos (25-30 y 30-40): no adivina, lo deja y avisa', pt.restaurar.length === 0 && pt.cambiadas.length === 1 && /reorganizó/.test(pt.cambiadas[0].motivo), JSON.stringify(pt.cambiadas));
+  pt = planTabla(reg, [C(9004, 20, 25, 40)], 'profit_pct');
+  check('una celda que ya vale lo de antes no se toca y se cuenta aparte; las que faltan, como desaparecidas', pt.ya.length === 1 && pt.restaurar.length === 0 && pt.desaparecidas.length === 2, JSON.stringify([pt.ya.length, pt.desaparecidas.length]));
+
   console.log('\n4. Pantalla\n');
   const exe = ['/opt/pw-browsers/chromium/chrome-linux/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find((p) => fs.existsSync(p));
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});

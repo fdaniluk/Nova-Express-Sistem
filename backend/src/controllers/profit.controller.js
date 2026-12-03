@@ -270,9 +270,20 @@ async function aumentoHistorial(req, res, next) {
     res.json(await aumentoService.historial(req.params.id));
   } catch (e) { next(e); }
 }
+// Qué pasaría al deshacer, con la matriz como está hoy (no escribe nada).
+async function aumentoPlanDeshacer(req, res, next) {
+  try {
+    const out = await aumentoService.vistaDeshacer(req.params.id, req.params.aid);
+    if (!out) return res.status(404).json({ error: 'Aumento no encontrado' });
+    res.json(out);
+  } catch (e) {
+    if (e.status === 400) return res.status(400).json({ error: e.message });
+    next(e);
+  }
+}
 async function aumentoRevertir(req, res, next) {
   try {
-    const out = await aumentoService.revertir(req.params.id, req.params.aid, req.usuario);
+    const out = await aumentoService.revertir(req.params.id, req.params.aid, req.usuario, { parcial: !!(req.body && req.body.parcial) });
     if (!out) return res.status(404).json({ error: 'Aumento no encontrado' });
     res.json(out);
   } catch (e) {
@@ -282,7 +293,7 @@ async function aumentoRevertir(req, res, next) {
 }
 
 module.exports = {
-  aumentoPreview, aumentoAplicar, aumentoHistorial, aumentoRevertir,
+  aumentoPreview, aumentoAplicar, aumentoHistorial, aumentoRevertir, aumentoPlanDeshacer,
   putPasoTramos,
   putMatrizMasiva,
   getMatrix,

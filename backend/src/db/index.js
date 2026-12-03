@@ -1609,6 +1609,9 @@ async function migrateTarifaAumentos() {
     );
     CREATE INDEX IF NOT EXISTS idx_tarifa_aumentos_cliente ON tarifa_aumentos(cliente_id, id);
   `);
+  // 03/12/2026: deshacer puede ser parcial; la nota dice qué quedó sin tocar.
+  const cols = (await dbApi.prepare('PRAGMA table_info(tarifa_aumentos)').all()).map((c) => c.name);
+  if (!cols.includes('revertido_nota')) await dbApi.exec('ALTER TABLE tarifa_aumentos ADD COLUMN revertido_nota TEXT');
 }
 
 // Envíos HISTÓRICOS (16/10/2026): lo que está en las planillas SALIDAS de antes del sistema

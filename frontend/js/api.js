@@ -247,7 +247,8 @@ api.clientes.aumento = {
   preview: (id, body) => api.post(`/clientes/${id}/tarifa-aumento/preview`, body),
   aplicar: (id, body) => api.post(`/clientes/${id}/tarifa-aumento`, body),
   historial: (id) => api.get(`/clientes/${id}/tarifa-aumento`),
-  revertir: (id, aid) => api.post(`/clientes/${id}/tarifa-aumento/${aid}/revertir`, {}),
+  planDeshacer: (id, aid) => api.get(`/clientes/${id}/tarifa-aumento/${aid}/deshacer`),
+  revertir: (id, aid, parcial) => api.post(`/clientes/${id}/tarifa-aumento/${aid}/revertir`, parcial ? { parcial: true } : {}),
 };
 
 // Tarifa en USD por kilo, para los clientes con modo_tarifa = 'por_kg'.

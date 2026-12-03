@@ -1726,6 +1726,8 @@
   // vista previa lista cada valor antes → después. El último aumento se puede deshacer.
   const NOMBRE_SERV = { DHL: 'DHL', UPS_EXP: 'UPS Expedited', UPS_SAVER: 'UPS Saver' };
   const NOMBRE_TIPO = { export: 'Exportación', import: 'Importación' };
+  // Lo último que pasó al deshacer (resultado o error): se muestra al lado del botón.
+  let avisoAumento = null;
   async function cargarUltimoAumento() {
     const cont = document.getElementById('tarifas-ultimo-aumento');
     if (!cont) return;
@@ -1750,21 +1752,52 @@
         const vivos = h.filter((x) => !x.revertido_en).length;
         html += `<details class="aum-historial"><summary>Historial de aumentos (${h.length}${vivos !== h.length ? `, ${vivos} aplicado${vivos === 1 ? '' : 's'}` : ''})</summary>
           <table><thead><tr><th>Fecha</th><th>Aumento</th><th>Valores</th><th>Usuario</th><th>Estado</th></tr></thead><tbody>${
-            h.map((x) => `<tr class="${x.revertido_en ? 'aum-deshecho' : ''}"><td>${f(x.creado_en)}</td><td><b>${sg(x)}</b></td><td>${x.cambios}</td><td>${esc(x.usuario || '—')}</td><td>${x.revertido_en ? `Deshecho el ${f(x.revertido_en)}${x.revertido_por ? ' por ' + esc(x.revertido_por) : ''}` : 'Aplicado'}</td></tr>`).join('')
+            h.map((x) => `<tr class="${x.revertido_en ? 'aum-deshecho' : ''}"><td>${f(x.creado_en)}</td><td><b>${sg(x)}</b></td><td>${x.cambios}</td><td>${esc(x.usuario || '—')}</td><td>${x.revertido_en ? `Deshecho el ${f(x.revertido_en)}${x.revertido_por ? ' por ' + esc(x.revertido_por) : ''}${x.revertido_nota ? ` <span class="aum-nota" title="${esc(x.revertido_nota)}">(en parte)</span>` : ''}` : 'Aplicado'}</td></tr>`).join('')
           }</tbody></table></details>`;
       }
+      if (avisoAumento) html += `<p class="aum-aviso ${avisoAumento.tipo === 'error' ? 'es-error' : 'es-ok'}" role="status">${esc(avisoAumento.texto)}</p>`;
       cont.innerHTML = html;
       const btnDes = document.getElementById('btn-deshacer-aumento');
       if (btnDes) {
+        // 03/12/2026: antes de deshacer se mira la matriz de HOY y se dice qué va a pasar.
+        // Si se tocó después del aumento, se deshace lo que sigue igual y se avisa el resto.
+        // El resultado (o el error) queda escrito acá, al lado del botón: antes salía arriba
+        // de todo de la pantalla y la oficina no lo veía ("el botón no surte efecto").
         btnDes.addEventListener('click', async () => {
-          if (!window.confirm(`¿Deshacer el aumento de ${vivo.pct > 0 ? '+' : ''}${vivo.pct} % del ${f(vivo.creado_en)}? Cada valor vuelve a lo que era antes.`)) return;
+          const titulo = `el aumento de ${vivo.pct > 0 ? '+' : ''}${vivo.pct} % del ${f(vivo.creado_en)}`;
+          btnDes.disabled = true;
           try {
-            await NovaAPI.clientes.aumento.revertir(clienteId, vivo.id);
-            NovaUtils.showAlert(alertBox, 'Aumento deshecho: las tarifas volvieron a lo de antes.', 'success');
+            const plan = await NovaAPI.clientes.aumento.planDeshacer(clienteId, vivo.id);
+            const r = plan.resumen;
+            if (!r.restaurar) {
+              avisoAumento = { tipo: 'error', texto: `No hay nada para volver atrás: ningún valor quedó como lo dejó ${titulo} (${r.cambiadas} se cambiaron después${r.desaparecidas ? ` y ${r.desaparecidas} celdas ya no existen` : ''}). Si hace falta, corregí la matriz a mano.` };
+              await cargarUltimoAumento(); return;
+            }
+            let pregunta = `¿Deshacer ${titulo}? Cada valor vuelve a lo que era antes.`;
+            if (!plan.completo) {
+              const ej = (plan.cambiadas || []).slice(0, 4).map((c) => `  · ${c.celda}: hoy ${c.actual}${c.esperaba != null ? ` (el aumento lo había dejado en ${c.esperaba})` : ''}`).join('\n');
+              pregunta = `La matriz cambió después de ${titulo}.\n\n`
+                + `· ${r.restaurar} valor(es) siguen como los dejó el aumento: VUELVEN al valor de antes.\n`
+                + (r.cambiadas ? `· ${r.cambiadas} se cambiaron a mano después: NO se tocan.\n${ej}${plan.cambiadas.length > 4 ? '\n  · …' : ''}\n` : '')
+                + (r.ya ? `· ${r.ya} ya están en el valor de antes.\n` : '')
+                + (r.desaparecidas ? `· ${r.desaparecidas} celda(s) del aumento ya no existen en la matriz.\n` : '')
+                + (r.nuevas ? `· ${r.nuevas} celda(s) son nuevas (no eran parte del aumento): no se tocan.\n` : '')
+                + '\n¿Deshacer lo que se puede?';
+            }
+            if (!window.confirm(pregunta)) { btnDes.disabled = false; return; }
+            const out = await NovaAPI.clientes.aumento.revertir(clienteId, vivo.id, !plan.completo);
+            avisoAumento = { tipo: 'ok', texto: out.parcial
+              ? `Aumento deshecho en parte: ${out.resumen.restaurar} valor(es) volvieron a lo de antes${out.resumen.cambiadas ? `; ${out.resumen.cambiadas} no se tocaron porque se habían cambiado después` : ''}.`
+              : 'Aumento deshecho: las tarifas volvieron a lo de antes.' };
+            NovaUtils.showAlert(alertBox, avisoAumento.texto, 'success');
             tarifasCargado = true;
             await cargarMatriz();
             await cargarUltimoAumento();
-          } catch (e) { NovaUtils.showAlert(alertBox, e.message, 'error'); }
+          } catch (e) {
+            avisoAumento = { tipo: 'error', texto: e.message || 'No se pudo deshacer el aumento.' };
+            NovaUtils.showAlert(alertBox, avisoAumento.texto, 'error');
+            await cargarUltimoAumento();
+          }
         });
       }
     } catch (_) { cont.innerHTML = ''; }

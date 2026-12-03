@@ -560,3 +560,8 @@ body.rellenando, body.rellenando td.tarifa-cell { cursor: crosshair; user-select
 body.rellenando td.tarifa-cell:not(.fill-origen) .cell-fill { display: none; }
 #tarifas-grid.guardando-relleno { opacity: 0.6; pointer-events: none; }
 #relleno-cartel { position: fixed; z-index: 50; background: #2a3661; color: #fff; font-size: 0.8rem; font-weight: 600; padding: 0.3rem 0.55rem; border-radius: 6px; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+
+.aum-aviso { margin: .45rem 0 0; padding: .5rem .75rem; border-radius: 8px; font-size: .85rem; line-height: 1.4; }
+.aum-aviso.es-error { background: #fdecea; border: 1px solid #c62828; color: #8a1c1c; }
+.aum-aviso.es-ok { background: #eaf1f8; border: 1px solid #2A3661; color: #2A3661; }
+.aum-nota { color: #5B6472; cursor: help; }

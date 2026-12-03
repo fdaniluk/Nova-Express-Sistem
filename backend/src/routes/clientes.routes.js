@@ -21,6 +21,7 @@ router.delete('/:id/profit-matrix', profitCtrl.deleteOverride);
 router.get('/:id/profit-resolve', profitCtrl.resolve);
 // Aumento de tarifa en bloque (20/10/2026): general + matrices + precio por kilo, con deshacer.
 router.post('/:id/tarifa-aumento/preview', profitCtrl.aumentoPreview);
+router.get('/:id/tarifa-aumento/:aid/deshacer', profitCtrl.aumentoPlanDeshacer);
 router.post('/:id/tarifa-aumento/:aid/revertir', profitCtrl.aumentoRevertir);
 router.post('/:id/tarifa-aumento', profitCtrl.aumentoAplicar);
 router.get('/:id/tarifa-aumento', profitCtrl.aumentoHistorial);
