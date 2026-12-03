@@ -160,9 +160,12 @@
     const p = $('pdv-porque');
     p.hidden = !lineas || !lineas.length;
     if (lineas && lineas.length) {
-      $('pdv-lineas').innerHTML = lineas.map((l) => `
+      // Desglose liviano (03/12/2026): concepto e importe. La explicación va solo en el
+      // primer renglón (por qué ese peso y ese escalón); la de los recargos ya está en el
+      // cartel amarillo de arriba y repetirla acá cargaba mucho la pantalla.
+      $('pdv-lineas').innerHTML = lineas.map((l, i) => `
         <div class="pdv-linea${l.recargo ? ' es-recargo' : ''}"><span>${l.recargo ? '<span class="pdv-chip">Recargo</span> ' : ''}${esc(l.texto)}</span><span class="pdv-monto">${usd(l.monto)}</span></div>
-        ${l.motivo ? `<p class="pdv-motivo">${esc(l.motivo)}</p>` : ''}`).join('');
+        ${l.motivo && i === 0 ? `<p class="pdv-motivo">${esc(l.motivo)}</p>` : ''}`).join('');
       $('pdv-suma-total').textContent = usd(total);
     }
   }
@@ -254,7 +257,8 @@
     if (surge > 0) {
       const montoSurge = Math.round(surge * (1 + fuel) * 100) / 100;
       extras += montoSurge;
-      lineas.push({ texto: 'Recargo por demanda', monto: montoSurge, motivo: 'Recargo de temporada alta del courier para este destino.' });
+      // "Surge fee" a secas, para que no llame la atención de más (pedido de Felipe, 03/12).
+      lineas.push({ texto: 'Surge fee', monto: montoSurge });
     }
     for (const [label, monto] of (r.extras || [])) {
       if (!(monto > 0)) continue;

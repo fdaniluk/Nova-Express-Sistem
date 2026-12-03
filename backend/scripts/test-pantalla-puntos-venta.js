@@ -64,7 +64,10 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   // (3,00 × 1,40 = 4,20) y el % de fuel no se muestra en ningún lado.
   const desglose = (await page.textContent('#pdv-lineas')).replace(/\s+/g, ' ');
   check('el desglose abre con "Flete y combustible" (190,89), sin sumarle fuel a la tabla que ya lo trae', /Flete y combustible · envío a Estados Unidos, hasta 10 kg\s*US\$ 190,89/.test(desglose), desglose.slice(0, 160));
-  check('y abajo van, cada uno en su renglón, el recargo por demanda (4,20) y el procesamiento (2,50)', /Recargo por demanda\s*US\$ 4,20/.test(desglose) && /Tarifa de procesamiento internacional \(EE\.UU\.\)\s*US\$ 2,50/.test(desglose), desglose);
+  check('y abajo van, cada uno en su renglón, el surge fee (4,20) y el procesamiento (2,50)', /Surge fee\s*US\$ 4,20/.test(desglose) && /Tarifa de procesamiento internacional \(EE\.UU\.\)\s*US\$ 2,50/.test(desglose), desglose);
+  // Desglose liviano (03/12/2026): explicación solo en el primer renglón.
+  const motivos = await page.$$eval('#pdv-lineas .pdv-motivo', (ps) => ps.map((p) => p.textContent));
+  check('solo el primer renglón lleva explicación (la del peso); el resto, concepto e importe', motivos.length === 1 && /ocupa 6 kg/.test(motivos[0]) && !/temporada alta|Cargo fijo de aduana/.test(desglose), JSON.stringify(motivos));
   check('el porcentaje de fuel no aparece en la pantalla', !/40\s*%|fuel/i.test(await page.textContent('#pdv-vista-cotizar')));
   check('el recargo por demanda no dispara el cartel amarillo de "tiene recargos"', !(await page.locator('#pdv-recargos').isVisible()));
   check('la ganancia del punto es 38,18 (20 % de la tarifa, no de los extracargos)', (await txt('pdv-ganancia')).includes('38,18'), await txt('pdv-ganancia'));
@@ -131,7 +134,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   // Caja larga: manejo adicional, al costo y explicado.
   await caja(0, 8, 130, 20, 20); await esperar(150);
   const larga = await page.textContent('#pdv-lineas');
-  check('caja de 130 cm: suma manejo adicional (27,65) y su recargo (2,25), con el motivo', /Manejo adicional/.test(larga) && /27,65/.test(larga) && /2,25/.test(larga) && /manejo especial/.test(larga), larga.replace(/\s+/g, ' ').slice(0, 300));
+  check('caja de 130 cm: suma manejo adicional (27,65) y su recargo (2,25); el motivo va en el cartel amarillo, no repetido en el desglose', /Manejo adicional/.test(larga) && /27,65/.test(larga) && /2,25/.test(larga) && !/manejo especial/.test(larga) && /manejo especial/.test(await page.textContent('#pdv-recargos')), larga.replace(/\s+/g, ' ').slice(0, 300));
 
   // ── Avisos (01/12): rojo = no se puede enviar; amarillo = paga recargo ──────────────
   check('la caja de 130 cm tiene cartel amarillo en la fila y el envío avisa "tiene recargos"',
