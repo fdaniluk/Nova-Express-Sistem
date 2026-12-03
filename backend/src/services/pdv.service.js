@@ -6,13 +6,21 @@
 // VALORES DE TRABAJO del Excel "Tarifas Puntos de Ventas Nova Express". Cuando se cierren,
 // pasan a una pantalla de configuración; por ahora viven en este archivo, en un solo lugar.
 //
-//   precio al cliente = tarifa base × (1 − descuento)
-//   ganancia del punto = precio al cliente × comisión
-//   extracargos (manejo, residencial, área remota, seguro…) = al costo, calculados por el
-//   mismo motor del cotizador de la oficina, y sin ganancia para el punto (a confirmar con
-//   Marcelo).
+//   flete y combustible = tarifa base × (1 − descuento) [× (1 + fuel de Nova) si la tabla es solo flete]
+//   ganancia del punto  = flete y combustible × comisión
+//   recargo por demanda (surge) = al costo, con el fuel de Nova encima, como en el cotizador
+//   extracargos (manejo, área remota, seguro…) = al costo, calculados por el mismo motor del
+//   cotizador de la oficina, y sin ganancia para el punto (a confirmar con Marcelo).
+//
+// EL FUEL (03/12/2026, Felipe): "vive en segundo plano". La tarifa definitiva va a venir SOLO
+// POR FLETE y el sistema le suma el fuel de Nova que ya está cargado en Configuración, igual
+// que un cotizador común; al vendedor se le muestra junto ("Flete y combustible"), nunca el %.
+// La tabla de trabajo de abajo todavía trae un 40 % de fuel adentro: por eso
+// `tarifa_incluye_fuel` está en true y a esa tabla NO se le vuelve a sumar. El día que se
+// carguen las tarifas solo por flete, se pasa a false y listo.
 const CONFIG = {
   provisorio: true,
+  tarifa_incluye_fuel: true,
   descuento_pct: 10,
   comision_pct: 20,
   // Zonas de venta. La equivalencia país → zona es provisoria (ver puntos-venta.js).

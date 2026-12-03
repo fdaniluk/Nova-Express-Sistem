@@ -25,7 +25,11 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   const H = { 'Content-Type': 'application/json', Cookie: `nova_session=${TOKEN}` };
   const J = (m, u, b, h = H) => fetch(BASE + '/api' + u, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
 
+  // El fuel de Nova vive en segundo plano (03/12/2026): se pone en 40 % para las cuentas.
+  const sinFuel = await J('GET', '/pdv/config');
+  const ponerFuel = await J('PUT', '/configuracion/fuel/NOVA', { fuel_pct: 40 });
   const cfg = await J('GET', '/pdv/config');
+  check('la tarifa viaja con el fuel de Nova de Configuración y dice si la tabla ya lo trae', ponerFuel.status === 200 && cfg.body.fuel_pct === 40 && cfg.body.tarifa_incluye_fuel === true, `${ponerFuel.status} ${JSON.stringify(ponerFuel.body).slice(0, 80)} · fuel ${cfg.body.fuel_pct} (antes ${sinFuel.body.fuel_pct})`);
   check('el administrador recibe la tarifa de puntos de venta', cfg.status === 200 && cfg.body.tarifa && cfg.body.tarifa.paquete['10'][1] === 212.10, JSON.stringify(cfg.body).slice(0, 120));
   check('sin sesión no se entrega', (await J('GET', '/pdv/config', null, { 'Content-Type': 'application/json' })).status === 401);
   // Un usuario común (no admin) no la ve.
@@ -54,7 +58,15 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.selectOption('#pdv-pais', 'Estados Unidos');
   await caja(0, 4.2, 40, 30, 25);
   await esperar(200);
-  check('EE.UU., 4,2 kg en caja 40×30×25: cobra 193,39 (190,89 + 2,50 de procesamiento)', (await txt('pdv-total')).includes('193,39'), await txt('pdv-total'));
+  check('EE.UU., 4,2 kg en caja 40×30×25: cobra 197,59 (190,89 + 4,20 de recargo por demanda + 2,50 de procesamiento)', (await txt('pdv-total')).includes('197,59'), await txt('pdv-total'));
+  // Desglose como en las cotizaciones de la oficina (03/12/2026): flete y combustible juntos,
+  // y abajo cada concepto en su renglón. El recargo por demanda lleva el fuel adentro
+  // (3,00 × 1,40 = 4,20) y el % de fuel no se muestra en ningún lado.
+  const desglose = (await page.textContent('#pdv-lineas')).replace(/\s+/g, ' ');
+  check('el desglose abre con "Flete y combustible" (190,89), sin sumarle fuel a la tabla que ya lo trae', /Flete y combustible · envío a Estados Unidos, hasta 10 kg\s*US\$ 190,89/.test(desglose), desglose.slice(0, 160));
+  check('y abajo van, cada uno en su renglón, el recargo por demanda (4,20) y el procesamiento (2,50)', /Recargo por demanda\s*US\$ 4,20/.test(desglose) && /Tarifa de procesamiento internacional \(EE\.UU\.\)\s*US\$ 2,50/.test(desglose), desglose);
+  check('el porcentaje de fuel no aparece en la pantalla', !/40\s*%|fuel/i.test(await page.textContent('#pdv-vista-cotizar')));
+  check('el recargo por demanda no dispara el cartel amarillo de "tiene recargos"', !(await page.locator('#pdv-recargos').isVisible()));
   check('la ganancia del punto es 38,18 (20 % de la tarifa, no de los extracargos)', (await txt('pdv-ganancia')).includes('38,18'), await txt('pdv-ganancia'));
   const porque = await page.textContent('#pdv-porque');
   check('explica que se cobra por volumen y qué escalón paga', /ocupa 6 kg/.test(porque) && /escalón de 10 kg/.test(porque), porque.replace(/\s+/g, ' ').slice(0, 300));
@@ -71,37 +83,37 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.selectOption('#pdv-pais', 'Estados Unidos'); await caja(0, 4.2, 40, 30, 25); await esperar(200);
   // Seguro: se tilda solo desde US$ 100 y se puede sacar.
   await page.fill('#pdv-valor', '99'); await esperar(150);
-  check('con US$ 99 de valor el seguro no se tilda', !(await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('193,39'));
+  check('con US$ 99 de valor el seguro no se tilda', !(await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('197,59'));
   await page.fill('#pdv-valor', '120'); await esperar(150);
-  check('con US$ 120 se tilda solo y suma 15,00', (await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('208,39'), await txt('pdv-total'));
+  check('con US$ 120 se tilda solo y suma 15,00', (await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('212,59'), await txt('pdv-total'));
   await page.uncheck('#pdv-asegurado'); await esperar(150);
-  check('si el cliente no lo quiere se saca el tilde y baja', (await txt('pdv-total')).includes('193,39'));
+  check('si el cliente no lo quiere se saca el tilde y baja', (await txt('pdv-total')).includes('197,59'));
   await page.fill('#pdv-valor', '300'); await esperar(150);
-  check('y no se vuelve a tildar solo después de haberlo sacado a mano', !(await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('193,39'));
+  check('y no se vuelve a tildar solo después de haberlo sacado a mano', !(await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('197,59'));
 
-  // Otra zona y otro escalón: España (zona 3), 0,8 kg → escalón 1 kg: 183,00 × 0,90 = 164,70.
+  // Otra zona y otro escalón: España (zona 3), 0,8 kg → escalón 1 kg: 183,00 × 0,90 = 165,40.
   await page.selectOption('#pdv-pais', 'España'); await caja(0, 0.8, 20, 15, 10); await esperar(150);
-  check('España, 0,8 kg: 164,70 y ganancia 32,94', (await txt('pdv-total')).includes('164,70') && (await txt('pdv-ganancia')).includes('32,94'), `${await txt('pdv-total')} / ${await txt('pdv-ganancia')}`);
-  // Brasil (zona 1), 2 kg justos: 147,70 × 0,90 = 132,93.
+  check('España, 0,8 kg: 165,40 y ganancia 32,94', (await txt('pdv-total')).includes('165,40') && (await txt('pdv-ganancia')).includes('32,94'), `${await txt('pdv-total')} / ${await txt('pdv-ganancia')}`);
+  // Brasil (zona 1), 2 kg justos: 147,70 × 0,90 = 134,33.
   await page.selectOption('#pdv-pais', 'Brasil'); await caja(0, 2, 20, 15, 10); await esperar(150);
-  check('Brasil, 2 kg: 132,93', (await txt('pdv-total')).includes('132,93'), await txt('pdv-total'));
+  check('Brasil, 2 kg: 134,33', (await txt('pdv-total')).includes('134,33'), await txt('pdv-total'));
   // Código postal → zona de entrega, sin que el vendedor elija nada (misma tabla que la oficina).
   await page.fill('#pdv-cp', '07500-000'); await esperar(1200);
   const remota = await page.textContent('#pdv-lineas');
-  check('Brasil con CEP de zona alejada: suma el área remota sola y lo avisa', /Área remota/.test(remota) && /zona alejada/.test(await txt('pdv-cp-ayuda')) && !(await txt('pdv-total')).includes('132,93'), `${await txt('pdv-total')} · ${await txt('pdv-cp-ayuda')}`);
+  check('Brasil con CEP de zona alejada: suma el área remota sola y lo avisa', /Área remota/.test(remota) && /zona alejada/.test(await txt('pdv-cp-ayuda')) && !(await txt('pdv-total')).includes('134,33'), `${await txt('pdv-total')} · ${await txt('pdv-cp-ayuda')}`);
   await page.fill('#pdv-cp', '01310-100'); await esperar(1200);
-  check('con un CEP de ciudad vuelve a 132,93 y dice que no hay recargo', (await txt('pdv-total')).includes('132,93') && /Sin recargo/.test(await txt('pdv-cp-ayuda')), `${await txt('pdv-total')} · ${await txt('pdv-cp-ayuda')}`);
+  check('con un CEP de ciudad vuelve a 134,33 y dice que no hay recargo', (await txt('pdv-total')).includes('134,33') && /Sin recargo/.test(await txt('pdv-cp-ayuda')), `${await txt('pdv-total')} · ${await txt('pdv-cp-ayuda')}`);
   await page.fill('#pdv-cp', ''); await esperar(900);
-  // Japón (zona 4), documentos 0,3 kg: 174,40 × 0,90 = 156,96.
+  // Japón (zona 4), documentos 0,3 kg: 174,40 × 0,90 = 157,31.
   await page.selectOption('#pdv-pais', 'Japón'); await page.click('.pdv-op[data-contenido="documento"]'); await page.locator('.pdv-bulto .b-peso').first().fill('0.3'); await esperar(150);
-  check('Japón, documentos 0,3 kg: 156,96', (await txt('pdv-total')).includes('156,96'), await txt('pdv-total'));
+  check('Japón, documentos 0,3 kg: 157,31', (await txt('pdv-total')).includes('157,31'), await txt('pdv-total'));
   await page.click('.pdv-op[data-contenido="paquete"]');
 
   // Dos cajas: se suman los facturables de cada una.
   await page.selectOption('#pdv-pais', 'Estados Unidos'); await caja(0, 4.2, 40, 30, 25); await page.click('#pdv-agregar'); await caja(1, 3, 30, 20, 20); await esperar(150);
-  check('dos cajas (6 + 3 kg facturables = 9): sigue en el escalón de 10 kg', (await txt('pdv-total')).includes('193,39') && /facturan 9 kg/.test(await page.textContent('#pdv-porque')), await txt('pdv-total'));
+  check('dos cajas (6 + 3 kg facturables = 9): sigue en el escalón de 10 kg (190,89 + 6,30 de demanda + 2,50 = 199,69)', (await txt('pdv-total')).includes('199,69') && /facturan 9 kg/.test(await page.textContent('#pdv-porque')), await txt('pdv-total'));
   await caja(1, 9, 40, 30, 25); await esperar(150);
-  check('si pasa a 15 kg facturables paga el escalón de 15: 277,70 × 0,90 + 2,50 = 252,43', (await txt('pdv-total')).includes('252,43'), await txt('pdv-total'));
+  check('si pasa a 15 kg facturables paga el escalón de 15: 277,70 × 0,90 + 10,50 de demanda + 2,50 = 262,93', (await txt('pdv-total')).includes('262,93'), await txt('pdv-total'));
   // Más de 25 kg: no cotiza, manda a consultar.
   await caja(1, 22, 40, 30, 25); await esperar(150);
   check('más de 25 kg: no inventa precio y manda a consultar a la oficina', (await txt('pdv-total')).trim() === '—' && /consultá a la oficina/i.test(await page.textContent('#pdv-consultar')) && !(await page.locator('#pdv-bloqueo').isVisible()), await page.textContent('#pdv-consultar'));
@@ -143,7 +155,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('#pdv-limpiar'); await esperar(200);
   check('"Borrar todo y empezar otra cotización" limpia país, cajas, valor y precio', (await page.inputValue('#pdv-pais')) === '' && (await page.locator('.pdv-bulto').count()) === 1 && (await page.inputValue('.pdv-bulto .b-peso')) === '' && (await txt('pdv-total')).trim() === '—' && !(await page.locator('#pdv-seguir').isVisible()));
   await page.selectOption('#pdv-pais', 'Estados Unidos'); await caja(0, 4.2, 40, 30, 25); await page.fill('#pdv-valor', '120'); await page.fill('#pdv-cp', '10001'); await esperar(1200);
-  check('en la cotización nueva el seguro se vuelve a tildar solo (208,39)', (await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('208,39'), await txt('pdv-total'));
+  check('en la cotización nueva el seguro se vuelve a tildar solo (212,59)', (await page.isChecked('#pdv-asegurado')) && (await txt('pdv-total')).includes('212,59'), await txt('pdv-total'));
   check('con precio aparece el botón "El cliente acepta: cargar los datos del envío"', await page.locator('#pdv-seguir').isVisible());
   await page.click('#pdv-seguir'); await esperar(300);
   const resumen = await page.textContent('#pdv-resumen');
@@ -163,8 +175,17 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('#pdv-enviar'); await esperar(900);
   const pedidos = (await J('GET', '/pdv/pedidos')).body;
   const ped = pedidos[0] || {};
-  check('se guarda el pedido con todo: remitente, destinatario, productos, motivo y lo cotizado', pedidos.length === 1 && ped.remitente.nombre === 'Juana Pérez' && ped.destinatario.ciudad === 'New York' && ped.destinatario.pais === 'Estados Unidos' && ped.items.length === 2 && ped.motivo === 'Regalo' && ped.total === 208.39 && ped.cotizacion.peso_facturable === 6 && ped.cotizacion.asegurado === true && ped.estado === 'enviado' && ped.usuario, JSON.stringify(ped).slice(0, 300));
-  check('pasa a "Pedidos", avisa el número y lo lista', (await page.locator('#pdv-vista-pedidos').isVisible()) && /Pedido Nº 1 enviado/.test(await page.textContent('#alert-box')) && /Juana Pérez/.test(await page.textContent('#pdv-pedidos-lista')) && /208,39/.test(await page.textContent('#pdv-pedidos-lista')));
+  check('se guarda el pedido con todo: remitente, destinatario, productos, motivo y lo cotizado', pedidos.length === 1 && ped.remitente.nombre === 'Juana Pérez' && ped.destinatario.ciudad === 'New York' && ped.destinatario.pais === 'Estados Unidos' && ped.items.length === 2 && ped.motivo === 'Regalo' && ped.total === 212.59 && ped.cotizacion.peso_facturable === 6 && ped.cotizacion.asegurado === true && ped.estado === 'enviado' && ped.usuario, JSON.stringify(ped).slice(0, 300));
+  check('pasa a "Pedidos", avisa el número y lo lista', (await page.locator('#pdv-vista-pedidos').isVisible()) && /Pedido Nº 1 enviado/.test(await page.textContent('#alert-box')) && /Juana Pérez/.test(await page.textContent('#pdv-pedidos-lista')) && /212,59/.test(await page.textContent('#pdv-pedidos-lista')));
+  // Resumen de ganancias con corte diario (03/12/2026).
+  const res = (await page.textContent('#pdv-totales')).replace(/\s+/g, ' ');
+  check('"Pedidos" abre con el resumen: hoy, últimos 7 días y este mes, con la ganancia sumada (38,18)', /Hoy\s*US\$ 38,18\s*tu ganancia\s*1 envío · vendido US\$ 212,59/.test(res) && /Últimos 7 días/.test(res) && /Este mes/.test(res), res);
+  const dia = (await page.textContent('tr.pdv-dia')).replace(/\s+/g, ' ');
+  check('la lista va cortada por día, y cada día suma envíos, vendido y ganancia', /^\s*Hoy · \S+ \d{2}\/\d{2}\/\d{4} · 1 envío · vendido US\$ 212,59 · tu ganancia US\$ 38,18/.test(dia), dia);
+  check('cada pedido muestra su ganancia en su columna', /38,18/.test(await page.textContent('#pdv-pedidos-lista tr[data-id] td.pdv-gan')));
+  await page.click('#pdv-ver-ganancia'); await esperar(150);
+  check('"Ocultar mi ganancia" también la esconde en Pedidos (resumen, día y columna)', !(await page.locator('.pdv-tot-gan').first().isVisible()) && !(await page.locator('tr.pdv-dia .pdv-gan').isVisible()) && !(await page.locator('#pdv-pedidos-lista td.pdv-gan').first().isVisible()) && (await page.locator('.pdv-tot-pie').first().isVisible()));
+  await page.click('#pdv-ver-ganancia'); await esperar(150);
   await page.click('.pdv-ver'); await esperar(150);
   const det = await page.textContent('.pdv-detalle');
   check('"Ver datos" muestra todo lo que la oficina necesita para la guía', /350 5th Ave/.test(det) && /Remera de algodón/.test(det) && /30111222/.test(det) && /Regalo/.test(det), det.replace(/\s+/g, ' ').slice(0, 200));

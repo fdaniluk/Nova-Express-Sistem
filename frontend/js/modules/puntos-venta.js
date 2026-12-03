@@ -1,7 +1,9 @@
 // Cotizador de puntos de venta (01/12/2026). Lo usa el empleado de un local: tiene que
 // decirle dos cosas, "cobrale al cliente" y "tu ganancia", y explicarle en palabras por qué.
-//   precio = tarifa del escalón × (1 − descuento) + extracargos al costo
-//   ganancia del punto = comisión sobre la tarifa (no sobre los extracargos; a confirmar)
+//   precio = flete y combustible + recargo por demanda + extracargos al costo
+//   flete y combustible = tarifa del escalón × (1 − descuento), con el fuel de Nova adentro
+//     (si la tabla ya lo trae, tal cual; si es solo flete, se le suma). El % no se muestra.
+//   ganancia del punto = comisión sobre "flete y combustible" (no sobre lo demás; a confirmar)
 // La tarifa y los porcentajes vienen del servidor (/api/pdv/config). El peso facturable y
 // los extracargos salen del MISMO motor que el cotizador de la oficina (cotizador-core.js):
 // redondeo a 0,5 kg por bulto, volumétrico ÷ 5000, manejo adicional, residencial, etc.
@@ -207,7 +209,17 @@
 
     const zona = zonaDeVenta(pais);
     const base = tabla[escalon][zona - 1];
-    const precio = Math.round(base * (1 - cfg.descuento_pct / 100) * 100) / 100;
+    // El fuel vive en segundo plano (03/12/2026): es el de Nova, de Configuración. A una tabla
+    // solo por flete se le suma; a la de trabajo, que ya lo trae, no. Y va sobre el recargo
+    // por demanda, igual que en el cotizador de la oficina.
+    const fuel = (Number(cfg.fuel_pct) || 0) / 100;
+    const surge = Number(r.surge) || 0;
+    if (!(fuel > 0) && (!cfg.tarifa_incluye_fuel || surge > 0)) {
+      mostrar({ consultar: 'Falta cargar el combustible de Nova en Configuración: sin ese dato no se puede cotizar. Avisale a la oficina.' });
+      return;
+    }
+    const neto = base * (1 - cfg.descuento_pct / 100);
+    const precio = Math.round((cfg.tarifa_incluye_fuel ? neto : neto * (1 + fuel)) * 100) / 100;
     const ganancia = Math.round(precio * cfg.comision_pct / 100 * 100) / 100;
 
     const pesoReal = bultos.reduce((s, b) => s + b.pr, 0);
@@ -221,11 +233,19 @@
     if (pf < escalon) partes.push(`Factura ${num(pf)} kg y paga el escalón de ${num(escalon)} kg.`);
 
     const lineas = [{
-      texto: `${contenido === 'documento' && !avisoDoc ? 'Documentos' : 'Envío'} a ${pais}, hasta ${num(escalon)} kg`,
+      texto: `Flete y combustible · ${contenido === 'documento' && !avisoDoc ? 'documentos' : 'envío'} a ${pais}, hasta ${num(escalon)} kg`,
       monto: precio,
       motivo: partes.join(' '),
     }];
     let extras = 0;
+    // Desglose como en las cotizaciones de la oficina (03/12/2026): cada concepto en su
+    // renglón. El recargo por demanda es de todos los envíos a ese destino: no es un aviso
+    // de "caja con recargo", así que no va en amarillo.
+    if (surge > 0) {
+      const montoSurge = Math.round(surge * (1 + fuel) * 100) / 100;
+      extras += montoSurge;
+      lineas.push({ texto: 'Recargo por demanda', monto: montoSurge, motivo: 'Recargo de temporada alta del courier para este destino.' });
+    }
     for (const [label, monto] of (r.extras || [])) {
       if (!(monto > 0)) continue;
       extras += monto;
@@ -372,6 +392,29 @@
 
   // ── Pedidos ───────────────────────────────────────────────────────────────────────
   const ESTADOS = { enviado: 'Enviado a la oficina' };
+  // ── Resumen de ganancias (03/12/2026) ───────────────────────────────────────────────
+  // Lo que el vendedor fue ganando: hoy, los últimos 7 días y el mes, y abajo cada día con
+  // su suma. Respeta "Ocultar mi ganancia".
+  const diaDe = (d) => String(d || '').slice(0, 10);
+  const hoyLocal = (menos = 0) => { const f = new Date(); f.setDate(f.getDate() - menos); return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`; };
+  const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const tituloDia = (dia) => { const [a, m, d] = dia.split('-').map(Number); const f = new Date(a, m - 1, d); return `${dia === hoyLocal() ? 'Hoy · ' : ''}${DIAS[f.getDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a}`; };
+  const sumar = (lista) => ({ n: lista.length, vendido: Math.round(lista.reduce((s, p) => s + (Number(p.total) || 0), 0) * 100) / 100, ganancia: Math.round(lista.reduce((s, p) => s + (Number(p.ganancia) || 0), 0) * 100) / 100 });
+  const envios = (n) => `${n} ${n === 1 ? 'envío' : 'envíos'}`;
+  function pintarResumen(lista) {
+    const hoy = hoyLocal(); const semana = hoyLocal(6); const mes = hoy.slice(0, 7);
+    const cortes = [
+      ['Hoy', lista.filter((p) => diaDe(p.creado_en) === hoy)],
+      ['Últimos 7 días', lista.filter((p) => diaDe(p.creado_en) >= semana && diaDe(p.creado_en) <= hoy)],
+      ['Este mes', lista.filter((p) => diaDe(p.creado_en).slice(0, 7) === mes)],
+    ];
+    $('pdv-totales').innerHTML = cortes.map(([titulo, l]) => { const s = sumar(l); return `
+      <div class="pdv-tot">
+        <div class="pdv-tot-tit">${titulo}</div>
+        <div class="pdv-tot-gan pdv-gan">${usd(s.ganancia)}<span>tu ganancia</span></div>
+        <div class="pdv-tot-pie">${envios(s.n)} · vendido ${usd(s.vendido)}</div>
+      </div>`; }).join('');
+  }
   const fecha = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : String(d || ''); };
   function detalleDe(p) {
     const r = p.remitente; const d = p.destinatario; const c = p.cotizacion;
@@ -391,13 +434,20 @@
       $('pdv-pedidos-caja').hidden = lista.length === 0;
       $('pdv-pedidos-n').hidden = lista.length === 0;
       $('pdv-pedidos-n').textContent = lista.length;
-      $('pdv-pedidos-lista').innerHTML = lista.map((p) => `
+      pintarResumen(lista);
+      // Corte diario: cada día abre con su renglón de suma (envíos, vendido y ganancia).
+      const dias = [...new Set(lista.map((p) => diaDe(p.creado_en)))];
+      $('pdv-pedidos-lista').innerHTML = dias.map((dia) => {
+        const delDia = lista.filter((p) => diaDe(p.creado_en) === dia); const s = sumar(delDia);
+        return `
+        <tr class="pdv-dia" data-dia="${esc(dia)}"><td colspan="9"><b>${esc(tituloDia(dia))}</b> · ${envios(s.n)} · vendido ${usd(s.vendido)}<span class="pdv-gan"> · tu ganancia <b>${usd(s.ganancia)}</b></span></td></tr>${delDia.map((p) => `
         <tr data-id="${p.id}">
-          <td>${p.id}</td><td>${esc(fecha(p.creado_en))}</td><td>${esc(p.remitente.nombre)}</td><td>${esc(p.destinatario.nombre)}</td><td>${esc(p.pais)}</td>
-          <td class="num">${usd(p.total)}</td><td><span class="pdv-estado-pill">${esc(ESTADOS[p.estado] || p.estado)}</span></td>
+          <td>${p.id}</td><td>${esc(fecha(p.creado_en).slice(11))}</td><td>${esc(p.remitente.nombre)}</td><td>${esc(p.destinatario.nombre)}</td><td>${esc(p.pais)}</td>
+          <td class="num">${usd(p.total)}</td><td class="num pdv-gan">${usd(p.ganancia)}</td><td><span class="pdv-estado-pill">${esc(ESTADOS[p.estado] || p.estado)}</span></td>
           <td><button type="button" class="pdv-ver" aria-expanded="false">Ver datos</button></td>
         </tr>
-        <tr class="pdv-fila-detalle" hidden><td colspan="8">${detalleDe(p)}</td></tr>`).join('');
+        <tr class="pdv-fila-detalle" hidden><td colspan="9">${detalleDe(p)}</td></tr>`).join('')}`;
+      }).join('');
       document.querySelectorAll('.pdv-ver').forEach((b) => b.addEventListener('click', () => {
         const det = b.closest('tr').nextElementSibling; const abrir = det.hidden;
         det.hidden = !abrir; b.setAttribute('aria-expanded', String(abrir)); b.textContent = abrir ? 'Cerrar' : 'Ver datos';
@@ -462,6 +512,7 @@
     const CLAVE = 'pdv_ganancia_oculta';
     function verGanancia(ver) {
       $('pdv-ganancia-panel').hidden = !ver;
+      document.body.classList.toggle('pdv-oculta-ganancia', !ver);   // también en "Pedidos"
       $('pdv-ver-ganancia').setAttribute('aria-expanded', String(ver));
       $('pdv-ver-ganancia').textContent = ver ? 'Ocultar mi ganancia' : 'Ver mi ganancia';
     }

@@ -154,3 +154,15 @@
 .pdv-detalle div > div span { color: #1f2937; opacity: 0.75; flex: none; }
 .pdv-detalle .tot { font-weight: 800; color: #2a3661; border-top: 1px solid #bfc1c4; margin-top: 0.3rem; padding-top: 0.35rem; }
 @media (max-width: 860px) { .pdv-dos-col { grid-template-columns: minmax(0, 1fr); } .pdv-item { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; } .pdv-item .i-desc { grid-column: 1 / -1; } }
+
+/* Resumen de ganancias y corte diario en "Pedidos" (03/12/2026) */
+.pdv-totales { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.pdv-tot { background: #eaf1f8; border-radius: 12px; padding: 0.9rem 1.1rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.pdv-tot-tit { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2a3661; }
+.pdv-tot-gan { font-size: 1.6rem; font-weight: 800; color: #ea6749; line-height: 1.15; }
+.pdv-tot-gan span { font-size: 0.8rem; font-weight: 600; color: #1f2937; margin-left: 0.4rem; }
+.pdv-tot-pie { font-size: 0.88rem; color: #1f2937; }
+.pdv-tabla tr.pdv-dia td { background: #f6f9fc; color: #1f2937; font-size: 0.88rem; border-bottom: 1px solid #dfe4ea; border-top: 2px solid #2a3661; padding: 0.55rem 0.7rem; }
+.pdv-tabla tr.pdv-dia b { color: #2a3661; }
+.pdv-oculta-ganancia .pdv-gan { display: none !important; }
+@media (max-width: 720px) { .pdv-totales { grid-template-columns: 1fr; } }

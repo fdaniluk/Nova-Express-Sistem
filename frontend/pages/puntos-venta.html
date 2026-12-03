@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261201f">
+  <link rel="stylesheet" href="../css/modules/puntos-venta.css?v=20261203a">
 </head>
 <body>
 <div class="app-layout">
@@ -308,8 +308,9 @@
         <div class="pdv-paso">
           <div class="pdv-vacio" id="pdv-pedidos-vacio">Todavía no hay pedidos cargados.</div>
           <div class="pdv-tabla-caja" id="pdv-pedidos-caja" hidden>
+            <div class="pdv-totales" id="pdv-totales" aria-label="Resumen de ventas y ganancias"></div>
             <table class="pdv-tabla">
-              <thead><tr><th>Nº</th><th>Fecha</th><th>Quién lo manda</th><th>Quién lo recibe</th><th>Destino</th><th class="num">Precio</th><th>Estado</th><th></th></tr></thead>
+              <thead><tr><th>Nº</th><th>Hora</th><th>Quién lo manda</th><th>Quién lo recibe</th><th>Destino</th><th class="num">Precio</th><th class="num pdv-gan">Tu ganancia</th><th>Estado</th><th></th></tr></thead>
               <tbody id="pdv-pedidos-lista"></tbody>
             </table>
           </div>
@@ -323,6 +324,6 @@
 <script src="../js/api.js?v=20261110a"></script>
 <script src="../js/main.js?v=20261104a"></script>
 <script src="/shared/cotizador/cotizador-core.js?v=20261201b"></script>
-<script src="../js/modules/puntos-venta.js?v=20261201f"></script>
+<script src="../js/modules/puntos-venta.js?v=20261203a"></script>
 </body>
 </html>

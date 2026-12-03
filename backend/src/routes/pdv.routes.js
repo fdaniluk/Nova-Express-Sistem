@@ -1,6 +1,7 @@
 // Puntos de venta (01/12/2026). Por ahora solo administradores (ver routes/index.js).
 const express = require('express');
 const pdv = require('../services/pdv.service');
+const Configuracion = require('../models/configuracion.model');
 
 const router = express.Router();
 const seguro = (fn) => async (req, res) => {
@@ -12,7 +13,11 @@ const seguro = (fn) => async (req, res) => {
 };
 
 // Tarifa y porcentajes vigentes del cotizador de puntos de venta.
-router.get('/config', (req, res) => res.json({ ...pdv.config(), motivos: pdv.MOTIVOS }));
+// Lleva también el fuel de Nova (el de Configuración): el cotizador lo usa en segundo plano.
+router.get('/config', seguro(async (req, res) => {
+  const fuel = await Configuracion.obtenerFuelNova();
+  res.json({ ...pdv.config(), fuel_pct: Number(fuel && fuel.fuel_pct) || 0, motivos: pdv.MOTIVOS });
+}));
 
 // Pedidos: los datos del envío que el local le manda a la oficina.
 router.get('/pedidos', seguro(async (req, res) => res.json(await pdv.listarPedidos())));
