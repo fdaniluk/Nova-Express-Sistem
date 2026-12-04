@@ -88,6 +88,8 @@
     }));
   }
 
+  const CERCA_DEL_TOPE_KG = 5;
+
   // Qué pasa con UNA caja, antes de mirar tarifa ni país. Tres niveles:
   //   'no'      → no se puede despachar (cartel rojo; no se cotiza)
   //   'recargo' → se puede, pero paga un recargo (cartel amarillo)
@@ -111,7 +113,11 @@
       if (d[0] > 122) rec.push('mide más de 122 cm de largo');
       if (d[1] > 76) rec.push('su segundo lado mide más de 76 cm');
     }
-    if (rec.length) return { nivel: 'recargo', motivos: rec };
+    // Cerca del tope de peso (04/12/2026, pedido de Felipe): a menos de 5 kg del máximo se
+    // le recuerda al vendedor que una caja que lo pasa no vuela. Entre la balanza del local,
+    // la cinta y el embalaje, una caja de 47 kg puede terminar pasándose.
+    const cerca = b.pr > t.peso_kg - CERCA_DEL_TOPE_KG;
+    if (rec.length || cerca) return { nivel: 'recargo', motivos: rec, cerca };
     return null;
   }
 
@@ -119,6 +125,8 @@
   function revisarCajas(bultos) {
     const filas = [...document.querySelectorAll('.pdv-bulto')];
     const bloqueos = [];
+    const cercas = [];
+    const tope = num(cfg.topes_caja.peso_kg);
     bultos.forEach((b, i) => {
       const e = estadoDeCaja(b);
       const p = filas[i].querySelector('.pdv-estado');
@@ -131,9 +139,20 @@
         p.textContent = `No se puede enviar: ${e.motivos.join('; ')}.`;
         e.motivos.forEach((m) => bloqueos.push(`${cual} ${m}.`));
       } else {
-        p.textContent = `Paga recargo: ${e.motivos.join(' y ')}.`;
+        const partes = [];
+        if (e.motivos.length) partes.push(`Paga recargo: ${e.motivos.join(' y ')}.`);
+        if (e.cerca) {
+          partes.push(`Cerca del máximo de ${tope} kg.`);
+          cercas.push(`${cual} pesa ${num(b.pr)} kg. Con más de ${tope} kg no puede volar.`);
+        }
+        p.textContent = partes.join(' ');
       }
     });
+    // Cartel del panel del precio: solo si el envío se puede despachar (si hay una caja en
+    // rojo, manda el cartel rojo).
+    const cc = $('pdv-cerca');
+    cc.hidden = !cercas.length || bloqueos.length > 0;
+    $('pdv-cerca-lista').innerHTML = cercas.map((x) => `<li>${esc(x)}</li>`).join('');
     return bloqueos;
   }
 

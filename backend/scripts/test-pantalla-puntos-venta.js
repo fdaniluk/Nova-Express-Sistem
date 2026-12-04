@@ -156,6 +156,20 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.selectOption('#pdv-pais', 'Estados Unidos');
   await caja(0, 50, 40, 30, 25); await esperar(150);
   check('50 kg justos no bloquea (el tope es MÁS de 50); avisa recargo por pesar más de 25 kg', !(await page.locator('#pdv-bloqueo').isVisible()) && /más de 25 kg/.test(await page.textContent('.pdv-bulto .pdv-estado')));
+  // Cerca del tope de peso (04/12/2026): de más de 45 kg hasta 50 se recuerda que una caja de
+  // más de 50 kg no vuela. No bloquea ni cambia el precio.
+  check('50 kg: cartel "cerca del peso máximo" que nombra los 50 kg, y sigue habiendo precio',
+    (await page.locator('#pdv-cerca').isVisible()) && /pesa 50 kg\. Con más de 50 kg no puede volar/.test(await page.textContent('#pdv-cerca-lista')) && /\d/.test(await page.textContent('#pdv-total')));
+  check('y la fila de la caja también lo dice, además del recargo', /más de 25 kg/.test(await page.textContent('.pdv-bulto .pdv-estado')) && /Cerca del máximo de 50 kg/.test(await page.textContent('.pdv-bulto .pdv-estado')));
+  const totalCon50 = await page.textContent('#pdv-total');
+  await caja(0, 45.5, 40, 30, 25); await esperar(150);
+  check('45,5 kg: aparece el cartel', (await page.locator('#pdv-cerca').isVisible()) && /45,5 kg/.test(await page.textContent('#pdv-cerca-lista')), await page.textContent('#pdv-cerca-lista'));
+  await caja(0, 45, 40, 30, 25); await esperar(150);
+  check('45 kg justos: no aparece (es para MÁS de 45)', !(await page.locator('#pdv-cerca').isVisible()) && !/Cerca del máximo/.test(await page.textContent('.pdv-bulto .pdv-estado')));
+  await caja(0, 55, 40, 30, 25); await esperar(150);
+  check('55 kg: manda el cartel rojo, el de "cerca" no se muestra', (await page.locator('#pdv-bloqueo').isVisible()) && !(await page.locator('#pdv-cerca').isVisible()));
+  await caja(0, 50, 40, 30, 25); await esperar(150);
+  check('el cartel no cambia el precio', (await page.textContent('#pdv-total')) === totalCon50, `${totalCon50} → ${await page.textContent('#pdv-total')}`);
   await caja(0, 10, 280, 20, 20); await esperar(150);
   check('caja de 280 cm de largo: rojo por medida', (await page.locator('#pdv-bloqueo').isVisible()) && /280 cm de largo y el máximo es 274 cm/.test(await page.textContent('#pdv-bloqueo')));
   await caja(0, 10, 150, 70, 60); await esperar(150);
