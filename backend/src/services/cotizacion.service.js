@@ -103,7 +103,12 @@ function resolverZona({ servicio, tipo, pais, zona }) {
  * decisión de quien cotiza y se respeta; un vacío NO puede terminar en 0 por descuido,
  * que es justamente lo que pasaba.
  */
-async function resolverFuel({ clienteId, fuelEnvio, fuelBody, fuentePedida, origenGuardado, servicio }) {
+//
+// `paraCosto` (04/12/2026): el fuel de la COMPRA nunca es el propio del cliente. El fuel
+// propio es un acuerdo de VENTA ("a este cliente no se le cobra fuel"); el courier nos lo
+// cobra igual. Con paraCosto, la fuente 'cliente' vale como Nova y la cadena saltea el fuel
+// propio. Para un cliente SIN fuel propio el resultado es idéntico con y sin paraCosto.
+async function resolverFuel({ clienteId, fuelEnvio, fuelBody, fuentePedida, origenGuardado, servicio, paraCosto = false }) {
   // 1. FUENTE PEDIDA EXPRESAMENTE. Si quien carga el envío eligió una del desplegable,
   //    manda esa y no se discute. Es una decisión de una persona sobre un envío concreto.
   const fuente = String(fuentePedida || '').toLowerCase();
@@ -122,12 +127,15 @@ async function resolverFuel({ clienteId, fuelEnvio, fuelBody, fuentePedida, orig
   }
   if (fuente === 'cliente') {
     const propio = clienteId ? await profitService.resolverFuelPropio(clienteId) : null;
-    if (propio !== null && propio !== undefined) return { fuelPct: Number(propio), origen: 'cliente' };
+    if (propio !== null && propio !== undefined) {
+      if (paraCosto) return { fuelPct: await leerFuelNova(), origen: 'nova' };
+      return { fuelPct: Number(propio), origen: 'cliente' };
+    }
     // Pidieron el del cliente y el cliente no tiene: se sigue la cadena en vez de cobrar 0.
   }
 
   // 2. Sin fuente pedida, la cadena de siempre.
-  if (clienteId) {
+  if (clienteId && !paraCosto) {
     const propio = await profitService.resolverFuelPropio(clienteId);
     if (propio !== null && propio !== undefined) {
       return { fuelPct: Number(propio), origen: 'cliente' };
@@ -267,14 +275,23 @@ async function normalizarEntrada(crudo = {}) {
   // porcentaje congelado; lo que se recupera de la columna es solo la ETIQUETA, para poder
   // decir de donde habia salido.
   const fuentePedida = c.fuenteFuel;
-  const fuel = await resolverFuel({
+  const pedidoFuel = {
     clienteId,
     fuelEnvio: envio ? envio.fuel_pct : undefined,
     fuelBody: c.fuelPct,
     fuentePedida,
     origenGuardado: envio ? envio.fuel_origen : null,
     servicio,
-  });
+  };
+  // DOS fuels (04/12/2026). El de la VENTA: si el cliente tiene fuel propio, es ESE siempre,
+  // elija lo que elija el desplegable (antes había que acordarse de cambiarlo a mano, y el
+  // predeterminado era Nova). El de la COMPRA: el del envío / el elegido, nunca el del
+  // cliente. Sin fuel propio los dos son el mismo número de siempre.
+  const propio = clienteId ? await profitService.resolverFuelPropio(clienteId) : null;
+  const tienePropio = propio !== null && propio !== undefined;
+  const fuelDeSiempre = tienePropio ? null : await resolverFuel(pedidoFuel);
+  const fuel = tienePropio ? { fuelPct: Number(propio), origen: 'cliente' } : fuelDeSiempre;
+  const fuelCosto = tienePropio ? await resolverFuel({ ...pedidoFuel, paraCosto: true }) : fuelDeSiempre;
 
   // ── Profit ─────────────────────────────────────────────────────────────────────────
   // Con la zona YA resuelta: es la corrección de fondo del bug del 70 vs 75.
@@ -326,6 +343,13 @@ async function normalizarEntrada(crudo = {}) {
     envio_id: envio ? envio.id : null,
     profit_origen: profitOrigen,
     fuel_origen: fuel.origen,
+    // Fuel de la compra: distinto del de la venta solo si el cliente tiene fuel propio.
+    fuelPctCosto: fuelCosto.fuelPct,
+    fuel_costo_origen: fuelCosto.origen,
+    // Cliente "sin fuel" (fuel propio 0 %): el renglón de fuel va en cero, pero el surge se
+    // le cobra con el fuel de la compra adentro (pedido de Felipe, 04/12/2026). Con cualquier
+    // otro fuel propio el surge lleva el fuel del cliente, como el flete, y esto va en null.
+    surgeConFuelPct: tienePropio && Number(propio) === 0 ? fuelCosto.fuelPct : null,
     modo_venta: modoVenta,
     precio_kg_aplicado: precioKgVenta,
     advertencia,

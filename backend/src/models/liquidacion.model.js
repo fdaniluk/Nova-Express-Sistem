@@ -121,8 +121,13 @@ async function calcularItem(envio, adicional = 0, cargosDetalle = [], fuelExtra 
   // y NO se lee config (un envío viejo se liquida con el fuel de su época, no con el de hoy).
   // Si es NULL (envíos previos a la columna), se cae al reparto proporcional con el fuel de
   // config, que es la conducta histórica que ya cerraba en total_cobrado.
+  // Cliente con fuel propio (04/12/2026): la venta se reparte con el fuel con el que se le
+  // COBRÓ (envios.fuel_pct_venta), no con el de la compra. A un cliente "sin fuel" (0 %) la
+  // liquidación le muestra el flete entero y la columna Fuel en cero.
   let fuelPct;
-  if (envio.fuel_pct !== null && envio.fuel_pct !== undefined) {
+  if (envio.fuel_pct_venta !== null && envio.fuel_pct_venta !== undefined) {
+    fuelPct = envio.fuel_pct_venta;
+  } else if (envio.fuel_pct !== null && envio.fuel_pct !== undefined) {
     fuelPct = envio.fuel_pct;
   } else {
     const fuelCfg = await configuracionModel.obtenerFuel(envio.courier);
@@ -147,6 +152,8 @@ async function calcularItem(envio, adicional = 0, cargosDetalle = [], fuelExtra 
     derechos: envio.derechos,
     otros: envio.otros,
     fuel_pct: fuelPct,
+    // Cliente "sin fuel" (fuel_pct_venta = 0): el surge lleva adentro el fuel de la compra.
+    fuel_surge_pct: envio.fuel_pct_venta === 0 ? envio.fuel_pct : null,
     // El desglose por tipo del alta: con él, el fuel del surge va a Adicional y el flete
     // queda en kg × precio (ver utils/desgloseVenta.js). Sin él, reparto histórico.
     extras: envio.extras_json,

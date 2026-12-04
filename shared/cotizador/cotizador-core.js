@@ -642,8 +642,18 @@ function cotizarServicio(servicio, params) {
     // DDP y demás recargos no se descuentan. Viaja en la cotización guardada y en el envío
     // (envios.descuento_venta_pct) para que una recotización lo conserve.
     descuentoPct=0,
+    // Fuel que lleva ADENTRO el surge cuando la venta va sin fuel (04/12/2026, pedido de
+    // Felipe). Es para el cliente que acordó un precio con el combustible incluido: su
+    // renglón de fuel va en 0, pero el surge se le cobra igual con el fuel que nos cobra el
+    // courier, sin aclararlo. Solo actúa si fuelPct es 0; en cualquier otro caso el surge
+    // lleva el fuel de siempre y este parámetro se ignora. Sin él (null) no cambia nada.
+    surgeConFuelPct=null,
   } = params;
   const fuel   = fuelPct   / 100;
+  const fuelDelSurge = (fuel === 0 && Number(surgeConFuelPct) > 0) ? Number(surgeConFuelPct) / 100 : 0;
+  // surge + (fuel del surge redondeado a centavos): la MISMA cuenta que hace el reparto de la
+  // venta (utils/desgloseVenta.js), para que flete = kilos × precio cierre al centavo.
+  const surgeDeVenta = (s) => fuelDelSurge > 0 ? parseFloat((s + Math.round(s * fuelDelSurge * 100) / 100).toFixed(2)) : s;
   const profit = profitPct / 100;
   const descuento = Math.min(100, Math.max(0, Number(descuentoPct) || 0)) / 100;
   const conDescuento = (lista) => parseFloat((lista * (1 - descuento)).toFixed(2));
@@ -710,7 +720,7 @@ function cotizarServicio(servicio, params) {
     const conGan          =descuento>0?conDescuento(conGanLista):conGanLista;
     const descuentoMonto  =parseFloat((conGanLista-conGan).toFixed(2));
     // Extracargo por demanda DHL (temporada alta, por fecha): a costo, sin ganancia, con fuel.
-    const surgeDHL        =getSurgeDHL(pais,tipo,pf,fecha);
+    const surgeDHL        =surgeDeVenta(getSurgeDHL(pais,tipo,pf,fecha));
     const subtotalConSurge=conGan+surgeDHL;
     const fuelMonto       =subtotalConSurge*fuel;
     const extrasTotal     =extras.reduce((s,r)=>s+r[1],0);
@@ -797,13 +807,14 @@ function cotizarServicio(servicio, params) {
   const conGanLista     =usaPorKg?parseFloat((kgVenta*pfRound).toFixed(2)):flete*(1+profit);
   const conGan          =descuento>0?conDescuento(conGanLista):conGanLista;
   const descuentoMonto  =parseFloat((conGanLista-conGan).toFixed(2));
-  const subtotalConSurge=conGan+surge;
+  const surgeVenta      =surgeDeVenta(surge);
+  const subtotalConSurge=conGan+surgeVenta;
   const fuelMonto       =subtotalConSurge*fuel;
   const extrasTotal     =extras.reduce((s,r)=>s+r[1],0);
   const total           =subtotalConSurge+fuelMonto+extrasTotal;
   return{
     servicio:servicioLabel,zona,pf:pfRound,
-    fleteBase,feeUSA,surge,surgeAmt:surge,flete,
+    fleteBase,feeUSA,surge:surgeVenta,surgeAmt:surgeVenta,flete,
     conGan,conGanLista,descuentoPct:descuento*100,descuentoMonto,subtotalConSurge,fuelMonto,extras,extrasTotal,total,
     manejoCount,contornoExtra,contornoWarn,manejo,demandaIrreg,
     seguro:seguroObj.monto,goGreen:0,dhlDimExtra:0,

@@ -171,9 +171,9 @@ async function main() {
   const t = cuadro.trazos.join(' | ');
   check('el cuadro lleva el nombre del cliente', /CTZ GUARDADA SRL/.test(t));
   check('y el servicio "Nova Express – UPS W.S"', /Nova Express/.test(t) && /UPS W\.S/.test(t));
-  check('y el total guardado (386.20), no uno recalculado', /USD 386\.20/.test(t));
-  check('y el desglose guardado: flete 230, surge 12, fuel 36% 87.12, entrega extendida', /USD 230\.00/.test(t) && /Surge fee UPS/.test(t) && /Fuel \(36%\)/.test(t) && /87\.12/.test(t) && /Entrega extendida/.test(t), t.slice(0, 300));
-  check('y la línea de medidas: 2 bultos, 17.0 kg facturable, FOB 500', /2 bultos/.test(t) && /17\.0 kg facturable/.test(t) && /FOB USD 500\.00/.test(t), t.slice(0, 300));
+  check('y el total guardado (386.20), no uno recalculado', /USD 386,20/.test(t));
+  check('y el desglose guardado: flete 230, surge 12, fuel 36% 87.12, entrega extendida', /USD 230,00/.test(t) && /Surge fee UPS/.test(t) && /Fuel \(36%\)/.test(t) && /87,12/.test(t) && /Entrega extendida/.test(t), t.slice(0, 300));
+  check('y la línea de medidas: 2 bultos, 17.0 kg facturable, FOB 500', /2 bultos/.test(t) && /17\.0 kg facturable/.test(t) && /FOB USD 500,00/.test(t), t.slice(0, 300));
   check('y la validez ("válida hasta el …")', /válida hasta el/i.test(t));
   check('🔴 el cuadro NO lleva nuestro costo (190) ni la palabra profit', !/190\.00/.test(t) && !/profit/i.test(t));
   check('hay botones Copiar imagen y Descargar PNG', !!(await page.$('#ctz-cuadro-copiar')) && !!(await page.$('#ctz-cuadro-bajar')));

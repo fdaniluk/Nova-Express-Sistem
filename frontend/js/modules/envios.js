@@ -310,24 +310,24 @@
     avisarFuelDelCliente();
   }
 
-  // Si el cliente tiene un fuel propio negociado y se le va a aplicar OTRO, se avisa.
-  // Felipe pidio que el predeterminado sea Nova siempre; esto hace que elegirlo sobre un
-  // cliente con acuerdo sea una decision visible y no un descuido.
+  // Cliente con fuel propio (04/12/2026): la VENTA se calcula sola con su fuel, elija lo
+  // que elija este desplegable, que desde hoy define solo nuestro COSTO (el courier nos
+  // cobra el combustible igual). Antes era al reves: mandaba el desplegable, el fuel del
+  // cliente habia que ponerlo a mano y, si se ponia, el costo del envio quedaba sin fuel.
   function avisarFuelDelCliente() {
     const aviso = document.getElementById('fuel-aviso-cliente');
     if (!aviso) return;
     const id = parseInt(document.getElementById('cliente_id').value, 10);
     const cli = clientes.find((c) => c.id === id);
     const propio = cli && cli.fuel_pct_propio;
-    const fuente = document.getElementById('fuel_origen').value;
-    if (propio === null || propio === undefined || propio === '' || fuente === 'cliente') {
+    if (propio === null || propio === undefined || propio === '') {
       aviso.classList.add('hidden');
       aviso.textContent = '';
       return;
     }
     aviso.classList.remove('hidden');
-    aviso.textContent = `Ojo: este cliente tiene ${propio}% de fuel negociado. `
-      + 'Si lo dejas asi, se le cobra el que elegiste arriba.';
+    aviso.textContent = `Este cliente tiene fuel propio de ${propio} %: la venta se calcula sola con ese fuel. `
+      + 'El de arriba se usa solo para nuestro costo.';
   }
 
   // Fuel % vigente en el form: es el que quedo en el input, sea el de la fuente o el
@@ -833,9 +833,10 @@
             <span><strong>${res.servicio}</strong> · Zona ${res.zona}</span>
           </div>
           <div class="cot-fila">
-            <span>Precio base (con fuel ${fuelPct}%)</span>
+            <span>Precio base (con fuel ${res.fuel_costo_aplicado != null ? res.fuel_costo_aplicado : fuelPct}%)</span>
             <span>${fmt(res.precioBase)}</span>
           </div>
+          ${res.fuel_origen === 'cliente' && Number(res.fuel_costo_aplicado) !== Number(res.fuel_aplicado) ? `<div class="cot-fila" style="color:#b45309"><span>Venta con el fuel propio del cliente</span><span>${res.fuel_aplicado} %</span></div>` : ''}
           <div class="cot-fila cot-profit-row">
             <span>Profit ${profitMostrar}%</span>
             <span>+ ${fmt(res.profitMonto)}</span>

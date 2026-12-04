@@ -63,6 +63,16 @@ function ventaManualDe(datos) {
   return { ...out, total };
 }
 
+// Fuel que lleva el surge en la VENTA. Lo normal: el mismo fuel de la venta. La excepción
+// (04/12/2026, pedido de Felipe): el cliente "sin fuel" (fuel propio 0 %). Su renglón de fuel
+// va en cero, pero el surge se le cobra con el fuel de la compra adentro, sin aclararlo.
+// Ese fuel llega en datos.fuel_surge_pct (lo pasa quien llama, solo si fuel_pct_venta = 0).
+function fuelSurgeDe(datos, fuelDecimal) {
+  if (fuelDecimal > 0) return fuelDecimal;
+  const p = Number(datos.fuel_surge_pct);
+  return p > 0 ? p / 100 : 0;
+}
+
 function descomponerVenta(datos = {}) {
   const manual = ventaManualDe(datos);
   if (manual) return manual;
@@ -74,10 +84,24 @@ function descomponerVenta(datos = {}) {
   const totalCobrado = redondear2(datos.total_cobrado || 0);
   const seguro = redondear2(datos.seguro || 0);
   // El fuel del surge se muestra junto al surge, en Adicional (ver arriba).
-  const fuelSurge = redondear2(surgeDe(datos.extras) * fuelDecimal);
+  const fuelSurge = redondear2(surgeDe(datos.extras) * fuelSurgeDe(datos, fuelDecimal));
+  // Venta SIN fuel (cliente con el combustible adentro del precio, 04/12/2026): `adicionales`
+  // es el RESTO del costo (total − flete − seguro − fuel) y arrastra el centavo de redondeo
+  // del fuel de la compra. Con fuel en la venta ese centavo se pierde entre flete y fuel; sin
+  // fuel caía entero en el flete y un cliente de USD 8 × 20 kg veía 159,99. Acá se usa la
+  // suma de los recargos uno por uno (surge 10,00 + procesamiento 2,50), que es lo exacto.
+  // Solo si difiere en centavos: una diferencia mayor es otra cosa y se deja como está.
+  let adicionalesBase = datos.adicionales || 0;
+  if (!(fuelDecimal > 0)) {
+    const lista = parseExtras(datos.extras).filter((x) => x && Number(x.monto) > 0);
+    if (lista.length) {
+      const suma = redondear2(lista.reduce((s, x) => s + redondear2(Number(x.monto)), 0));
+      if (Math.abs(suma - adicionalesBase) <= 0.021) adicionalesBase = suma;
+    }
+  }
   // Adicionales itemizados guardados (surge en extras_json, derechos, otros) + el fuel del surge.
   const adicional = redondear2(
-    (datos.adicionales || 0) + (datos.derechos || 0) + (datos.otros || 0) + fuelSurge
+    adicionalesBase + (datos.derechos || 0) + (datos.otros || 0) + fuelSurge
   );
 
   // flete+fuel balancean el resto del total cobrado, respetando la proporción de fuel.
@@ -133,11 +157,13 @@ function detallarAdicional(datos = {}) {
   for (const x of parseExtras(datos.extras)) {
     if (!x || !(Number(x.monto) > 0)) continue;
     const tipo = String(x.tipo || 'otro');
-    const label = LABEL_ADICIONAL[tipo] || x.label || 'Recargo';
+    // Venta sin fuel (cliente con fuel propio 0 %): el rótulo no dice "(con fuel)", aunque
+    // el surge lleve adentro el fuel de la compra (ver fuelSurgeDe).
+    const label = (tipo === 'surge' && !(fuelDecimal > 0)) ? 'Surge fee' : (LABEL_ADICIONAL[tipo] || x.label || 'Recargo');
     // El surge va con su fuel, calculado IGUAL que en descomponerVenta (surge redondeado +
     // fuel del surge redondeado), para que la suma cierre al centavo.
     const monto = tipo === 'surge'
-      ? redondear2(redondear2(Number(x.monto)) + redondear2(Number(x.monto) * fuelDecimal))
+      ? redondear2(redondear2(Number(x.monto)) + redondear2(Number(x.monto) * fuelSurgeDe(datos, fuelDecimal)))
       : redondear2(Number(x.monto));
     lineas.push({ tipo, label, monto });
   }

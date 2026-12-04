@@ -244,21 +244,47 @@ async function main() {
 
   await J('PUT', '/api/configuracion/fuel/NOVA', { fuel_pct: FUEL_NOVA });
 
-  console.log('\n5. Un cliente con fuel propio no pisa la elección en silencio\n');
+  console.log('\n5. Un cliente con fuel propio: la venta va con el suyo, la compra con el nuestro\n');
 
+  // DOS FUELS (04/12/2026). Antes mandaba el desplegable y el fuel del cliente había que
+  // escribirlo a mano; ahora la venta lo toma sola y el desplegable define nuestra compra.
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('#fuel_fuente');
   await cargarFormulario(cliPropio.id);
   await cotizar();
   cards = await leerTarjetas();
-  check('se cotiza con el Fuel Nova elegido, no con el 12% del cliente',
-    cards.length > 0 && cards.every((c) => c.fuelPctEtiqueta === FUEL_NOVA),
+  check('la tarjeta del cliente se cotiza con SU fuel (12 %), sin elegir nada',
+    cards.length > 0 && cards.every((c) => c.fuelPctEtiqueta === 12),
     cards.map((c) => c.fuelPctEtiqueta).join(' · '));
-  const aviso = await page.textContent('#error-msg');
-  check('pero la pantalla avisa que ese cliente tiene fuel propio',
-    /fuel propio/i.test(aviso) && aviso.includes('12'), aviso);
-  check('el aviso dice con qué porcentaje se cotizó',
-    aviso.includes(String(FUEL_NOVA)), aviso);
+  const compras = await page.$$eval('.panel-compra', (ps) => ps.map((p) => p.textContent));
+  check('"Nuestra compra" va con el Fuel Nova elegido, no con el del cliente',
+    compras.length > 0 && compras.every((x) => x.includes(`Fuel (${FUEL_NOVA}%)`)), compras.map((x) => (x.match(/Fuel \([^)]*\)/) || [''])[0]).join(' · '));
+  const interno = await page.evaluate(() => document.body.innerText);
+  check('la tira interna dice que el cliente tiene fuel propio',
+    /fuel propio del cliente 12% \(solo en la venta\)/i.test(interno));
+
+  // El cliente "sin fuel" (caso de Felipe, 04/12/2026): fuel propio 0 % y un precio por
+  // kilo que ya trae el combustible. En la tarjeta que se le manda no puede aparecer la
+  // palabra fuel; en "Nuestra compra" el combustible sigue estando, porque lo pagamos.
+  const cliCero = (await J('POST', '/api/clientes', { nombre: 'SIN FUEL COT', tarifa_pct: 0 })).body;
+  await J('PUT', `/api/clientes/${cliCero.id}`, { fuel_pct_propio: 0, modo_tarifa: 'por_kg' });
+  await J('PUT', `/api/clientes/${cliCero.id}/tarifa-kg`, { servicio: 'UPS_EXP', tipo: 'export', zona: null, precio_kg: 8 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('#fuel_fuente');
+  await cargarFormulario(cliCero.id);
+  await page.selectOption('#couriers', 'ups_exp');
+  await cotizar();
+  cards = await leerTarjetas();
+  const exp = cards.find((c) => /W\.E|Expedited/i.test(c.courier));
+  check('cliente con fuel 0 %: la tarjeta muestra el fuel en 0 %', !!exp && exp.fuelPctEtiqueta === 0 && /Fuel \(0%\)\s*\+\s*USD 0[.,]00/.test(exp.cuerpo), exp ? exp.cuerpo.slice(0, 200) : 'sin tarjeta: ' + cards.map((c) => c.courier).join(' / ') + ' · ' + (await page.textContent('#error-msg')));
+  // 10 kg × USD 8 = 80, + surge (0,50/kg = 5) con el fuel de la compra adentro, + procesamiento
+  // EE.UU. 2,50. El surge no aclara que trae fuel.
+  const surgeEsperado = Math.round(5 * (1 + FUEL_NOVA / 100) * 100) / 100;
+  check('el total es kilos × precio + surge con su fuel + recargos', !!exp && Math.abs(exp.total - (80 + surgeEsperado + 2.5)) < 0.011, exp ? `${exp.total} vs ${80 + surgeEsperado + 2.5}` : '');
+  check('el renglón del surge trae el fuel adentro y no lo dice', !!exp && new RegExp(`Surge fee UPS\\s*USD ${String(surgeEsperado.toFixed(2)).replace('.', '[.,]')}`).test(exp.cuerpo) && !/con fuel/i.test(exp.cuerpo), exp ? exp.cuerpo.slice(0, 260) : '');
+  const compraCero = await page.$$eval('.panel-compra', (ps) => ps.map((p) => p.textContent));
+  check('y "Nuestra compra" sigue mostrando el fuel que nos cobra el courier',
+    compraCero.length > 0 && compraCero.every((x) => x.includes(`Fuel (${FUEL_NOVA}%)`)), compraCero.map((x) => (x.match(/Fuel \([^)]*\)/) || [''])[0]).join(' · '));
 
   console.log('\n6. La pantalla no tira errores de javascript\n');
   check('sin errores en la consola', errores.length === 0, errores.join(' · '));

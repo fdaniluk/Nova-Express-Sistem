@@ -174,6 +174,7 @@ async function cotizar(req, res, next) {
         contenido: 'paquete',
         precioKgVenta: entrada.precioKgVenta,
         seguroPropio: entrada.seguroPropio,
+        surgeConFuelPct: entrada.surgeConFuelPct,
       });
       if (!r) continue;
 

@@ -1,7 +1,7 @@
 const { Router } = require('express');
 const { numerarPorMes, claveParaNumero } = require('../../../shared/salidas/numeracion');
 const { getDb } = require('../db');
-const { buildPesos, calcularDesgloseAlCosto, calcularSeguroVenta, normalizarProteccionDoc } = require('../models/envio.model');
+const { buildPesos, calcularDesgloseAlCosto, calcularSeguroVenta, fuelVentaDe, normalizarProteccionDoc } = require('../models/envio.model');
 const { pesoVolumetricoBulto } = require('../services/calculos.service');
 const { deriveProfit, profitDoble, cargosPost, cargosCosto, cargosExternos, SUBQUERY_LIQUIDACION, SUBQUERY_CARGOS } = require('../utils/profit');
 const { descomponerVenta, ventaManualDe } = require('../utils/desgloseVenta');
@@ -83,6 +83,7 @@ async function listarSalidas({ desde, hasta } = {}) {
       e.descuento,
       e.seguro,
       e.seguro_venta,
+      e.fuel_pct_venta,
       e.descuento_venta_pct,
       e.fuel,
       e.fuel_pct,
@@ -279,7 +280,11 @@ async function listarSalidas({ desde, hasta } = {}) {
       adicionales: row.adicionales,
       derechos: row.derechos,
       otros: row.otros,
-      fuel_pct: resolverFuelPct(row),
+      // Fuel de la VENTA: el congelado del cliente con fuel propio (fuel_pct_venta) o, si no
+      // hay, el del envío. Mismo criterio que liquidacion.model → calcularItem (04/12/2026).
+      fuel_pct: row.fuel_pct_venta !== null && row.fuel_pct_venta !== undefined ? row.fuel_pct_venta : resolverFuelPct(row),
+      // Cliente "sin fuel" (fuel_pct_venta = 0): el surge lleva adentro el fuel de la compra.
+      fuel_surge_pct: row.fuel_pct_venta === 0 ? resolverFuelPct(row) : null,
       // Mismo dato que le pasa la liquidación: así el bloque Venta de Salidas y el Excel
       // del cliente reparten igual (el fuel del surge en Adicional, el flete en kg × precio).
       extras: row.extras_json,
@@ -359,6 +364,8 @@ async function listarSalidas({ desde, hasta } = {}) {
     // El % de fuel que rige para el envío (09/10): la grilla lo usa para mostrar el surge
     // con su combustible, como lo desglosa la liquidación.
     fuel_pct: resolverFuelPct(row),
+    // Fuel de la VENTA cuando es distinto del de la compra (cliente con fuel propio); null si no.
+    fuel_pct_venta: row.fuel_pct_venta ?? null,
     derechos: row.derechos,
     adicionales: row.adicionales,
     otros: row.otros,
@@ -848,6 +855,20 @@ router.patch('/:id', async (req, res, next) => {
     } else if (Object.prototype.hasOwnProperty.call(picked, 'total_cobrado') && existing.venta_json
       && Math.abs((Number(picked.total_cobrado) || 0) - (Number(existing.total_cobrado) || 0)) > 0.005) {
       picked.venta_json = null;
+    }
+
+    // Fuel de VENTA (04/12/2026): si cambia la venta o el cliente, se vuelve a sacar la foto
+    // del fuel propio del cliente (o NULL si no tiene). Es lo que hace que la liquidación de
+    // un cliente "sin fuel" no muestre fuel. Si la venta no cambia no se toca: un envío
+    // vendido con fuel antes del acuerdo conserva su reparto hasta que le recalculen la venta.
+    {
+      const cambiaVenta = Object.prototype.hasOwnProperty.call(picked, 'total_cobrado')
+        && Math.abs((Number(picked.total_cobrado) || 0) - (Number(existing.total_cobrado) || 0)) > 0.005;
+      const cambiaCli = Object.prototype.hasOwnProperty.call(picked, 'cliente_id')
+        && Number(picked.cliente_id) !== Number(existing.cliente_id);
+      if (cambiaVenta || cambiaCli) {
+        picked.fuel_pct_venta = await fuelVentaDe(cambiaCli ? picked.cliente_id : existing.cliente_id);
+      }
     }
 
     // Bultos editados (multi-bulto): se persisten aparte del UPDATE plano de envios.

@@ -3,7 +3,7 @@ const envioModel = require('../models/envio.model');
 const excelService = require('../services/excel.service');
 const { nombreArchivo } = require('../services/liquidacion-documento');
 const cotizacionService = require('../services/cotizacion.service');
-const { cotizarEnvio } = require('../services/calculos.service');
+const { cotizarEnvio, desglosarCosto } = require('../services/calculos.service');
 
 async function pendientes(req, res, next) {
   try {
@@ -197,6 +197,7 @@ async function cotizar(req, res, next) {
       fecha: entrada.fecha,
       descuentoPct: entrada.descuentoPct,
       asegurado: entrada.asegurado,
+      surgeConFuelPct: entrada.surgeConFuelPct,
     });
 
     if (!resultado) {
@@ -204,8 +205,42 @@ async function cotizar(req, res, next) {
       return res.status(404).json({ error: `${desc} no encontrado para ${entrada.servicio}` });
     }
 
+    // Cliente con fuel propio (04/12/2026): la venta salió con SU fuel, pero la compra no
+    // cambia porque el courier nos cobra el fuel igual. El motor arma el "costo" con un solo
+    // fuel, así que acá se rehace con el de la compra: si no, a un cliente "sin fuel" le
+    // figuraría una compra sin fuel y una utilidad inflada en lo que cuesta ese fuel.
+    // Para todo cliente sin fuel propio los dos fuels son el mismo y no se toca nada.
+    if (Number(entrada.fuelPctCosto) !== Number(entrada.fuelPct)) {
+      const costo = desglosarCosto({
+        pais: entrada.pais,
+        tipo: entrada.tipo,
+        servicio: entrada.servicio,
+        pesoFacturable: entrada.pesoFacturable,
+        fob: entrada.fob,
+        fuelPct: entrada.fuelPctCosto,
+        zonaOverride: entrada.zona,
+        bultos: entrada.bultos,
+        remota: false,
+        entrega: entrada.entrega,
+        ddp: entrada.ddp,
+        proteccionDoc: entrada.proteccionDoc,
+        residencial: Boolean(entrada.residencial),
+        contenido: entrada.contenido,
+        fecha: entrada.fecha,
+        asegurado: entrada.asegurado,
+      });
+      if (costo) {
+        const r2 = (n) => Math.round(n * 100) / 100;
+        resultado.precioBase = r2(costo.total);
+        resultado.profitMonto = r2(resultado.precioFinal - costo.total);
+        resultado.utilidad = resultado.profitMonto;
+      }
+    }
+
     res.json({
       ...resultado,
+      fuel_costo_aplicado: entrada.fuelPctCosto,
+      fuel_costo_origen: entrada.fuel_costo_origen,
       profit_aplicado: entrada.profitPct,
       profit_origen: entrada.profit_origen,
       modo_venta: entrada.modo_venta,

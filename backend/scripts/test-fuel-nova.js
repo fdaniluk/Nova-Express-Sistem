@@ -142,17 +142,23 @@ async function main() {
     numero_guia: '1Z000FUELPROP0001', pais_destino: 'Estados Unidos', servicio_ups: 'UPS_EXP',
     peso_real: 10, largo: 30, ancho: 25, alto: 20, fob: 0,
   })).body;
-  check('un cliente con fuel negociado lo sigue teniendo si no se elige otro',
-    Number(delPropio.fuel_pct) === 12, String(delPropio.fuel_pct));
-  // Y lo que pidió Felipe: elegir Nova sobre ese cliente SÍ le aplica Nova (la pantalla
-  // avisa, pero la decisión de la persona manda).
+  // DOS FUELS (04/12/2026): el fuel negociado del cliente es de la VENTA y queda congelado
+  // en fuel_pct_venta; `fuel_pct` es el de la COMPRA y nunca toma el del cliente (el courier
+  // nos cobra el combustible igual). Antes este envío quedaba con 12 % también en el costo.
+  check('un cliente con fuel negociado lo tiene en la VENTA, sin elegir nada',
+    Number(delPropio.fuel_pct_venta) === 12, String(delPropio.fuel_pct_venta));
+  check('y la COMPRA va con el fuel del courier, no con el del cliente',
+    Number(delPropio.fuel_pct) === 39.5, String(delPropio.fuel_pct));
+  // Elegir Nova sobre ese cliente define la compra; la venta sigue con el suyo.
   const pisado = (await J('POST', '/api/envios', {
     cliente_id: cliPropio.id, fecha: '2026-08-07', courier: 'UPS', tipo_envio: 'exportacion',
     numero_guia: '1Z000FUELPROP0002', pais_destino: 'Estados Unidos', servicio_ups: 'UPS_EXP',
     peso_real: 10, largo: 30, ancho: 25, alto: 20, fob: 0, fuel_origen: 'nova',
   })).body;
-  check('pero elegir Nova a propósito le aplica Nova', Number(pisado.fuel_pct) === 28,
+  check('elegir Nova le aplica Nova a la compra', Number(pisado.fuel_pct) === 28,
     String(pisado.fuel_pct));
+  check('y la venta sigue con el fuel del cliente', Number(pisado.fuel_pct_venta) === 12,
+    String(pisado.fuel_pct_venta));
 
   console.log('\n5. Un fuel absurdo se rechaza\n');
 

@@ -4163,7 +4163,10 @@
 
     const filas = [
       `<div class="saled-venta-linea"><span>Servicio</span><b>${esc(r.servicio)} · Zona ${esc(String(r.zona))}</b></div>`,
-      `<div class="saled-venta-linea"><span>Costo con fuel ${r.fuel_aplicado}%${r.fuel_origen === 'cliente' ? ' (propio del cliente)' : ''}</span><b>${fmtUSDPlano(r.precioBase)}</b></div>`,
+      // Cliente con fuel propio (04/12/2026): el costo va con NUESTRO fuel y la venta con el
+      // del cliente; se muestran los dos para que se entienda de donde sale cada numero.
+      `<div class="saled-venta-linea"><span>Costo con fuel ${r.fuel_costo_aplicado != null ? r.fuel_costo_aplicado : r.fuel_aplicado}%</span><b>${fmtUSDPlano(r.precioBase)}</b></div>`,
+      ...(r.fuel_origen === 'cliente' ? [`<div class="saled-venta-linea"><span>Venta con el fuel propio del cliente</span><b>${r.fuel_aplicado} %</b></div>`] : []),
       `<div class="saled-venta-linea"><span>${esc(comoSeArma)}</span><b>+ ${fmtUSDPlano(r.profitMonto)}</b></div>`,
       `<div class="saled-venta-linea saled-venta-total"><span>Precio de venta sugerido</span><b>${fmtUSDPlano(sugerido)}</b></div>`,
     ];

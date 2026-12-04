@@ -192,7 +192,7 @@ function contenidoDe(tipoPaquete) {
   return String(tipoPaquete ?? '').toLowerCase() === 'd' ? 'documento' : 'paquete';
 }
 
-function cotizarEnvio({ pais, tipo, servicio, pesoFacturable, fob, fuelPct, profitPct, zonaOverride, bultos = [], residencial = false, remota = false, entrega, ddp = false, proteccionDoc = false, contenido = 'paquete', precioKgVenta = null, seguroPropio = null, fecha = null, descuentoPct = 0, asegurado = null }) {
+function cotizarEnvio({ pais, tipo, servicio, pesoFacturable, fob, fuelPct, profitPct, zonaOverride, bultos = [], residencial = false, remota = false, entrega, ddp = false, proteccionDoc = false, contenido = 'paquete', precioKgVenta = null, seguroPropio = null, fecha = null, descuentoPct = 0, asegurado = null, surgeConFuelPct = null }) {
   const pf     = Number(pesoFacturable) || 0;
   const fuel   = (Number(fuelPct)   || 0) / 100;
   const profit = (Number(profitPct) || 0) / 100;
@@ -225,6 +225,8 @@ function cotizarEnvio({ pais, tipo, servicio, pesoFacturable, fob, fuelPct, prof
     descuentoPct: Number(descuentoPct) || 0,
     // El tilde "Asegurado" (09/10/2026): true/false manda; null = según el valor declarado.
     asegurado: asegurado === true || asegurado === false ? asegurado : null,
+    // Cliente "sin fuel": el surge de la venta lleva adentro el fuel de la compra (04/12/2026).
+    surgeConFuelPct,
   });
   if (!r) return null;
 

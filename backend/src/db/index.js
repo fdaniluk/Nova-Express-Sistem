@@ -338,6 +338,13 @@ async function migrateEnvios() {
     // que valía siempre. Sin esta foto, el Excel de la liquidación mostraba la escala de
     // lista aunque el cliente tuviera un porcentaje negociado.
     ['seguro_venta',     'REAL'],
+    // Fuel % DE VENTA congelado (04/12/2026), SOLO para clientes con fuel propio
+    // (clientes.fuel_pct_propio): con qué fuel se le cobró este envío al cliente. `fuel_pct`
+    // es el de la COMPRA (lo que nos cobra el courier) y antes servía para las dos cosas:
+    // a un cliente "sin fuel" (0 %) había que elegir entre cobrarle fuel o anotar que el
+    // courier tampoco nos lo cobraba. NULL = la venta usa el mismo fuel que la compra, que
+    // es lo de todos los envíos anteriores y de todo cliente sin fuel propio.
+    ['fuel_pct_venta',   'REAL'],
     // Columnas módulo Control de Facturas
     ['costo_facturado',  'REAL'],
     ['peso_facturado',   'REAL'],

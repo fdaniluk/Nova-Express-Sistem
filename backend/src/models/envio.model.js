@@ -223,6 +223,10 @@ async function calcularDesgloseAlCosto(data, pesoFacturable) {
     fuelBody: data.fuel_pct,
     fuentePedida: data.fuel_origen,
     servicio: courier === 'DHL' ? 'DHL' : (data.servicio_ups || 'UPS_EXP'),
+    // Esto es la COMPRA: nunca lleva el fuel propio del cliente (04/12/2026). Antes un
+    // cliente con fuel 0 % dejaba el costo del envío sin fuel, como si el courier tampoco
+    // nos lo cobrara, y la utilidad quedaba inflada.
+    paraCosto: true,
   });
   const fuelPct = fuelResuelto.fuelPct;
   const fuelOrigen = fuelResuelto.origen;
@@ -289,6 +293,17 @@ async function calcularSeguroVenta(clienteId, courier, fob) {
   return calc(Number(fob) || 0, propio).monto;
 }
 
+// Fuel % DE VENTA a congelar en el envío (04/12/2026): el fuel propio del cliente si tiene
+// uno, o null si no (la venta usa el mismo fuel que la compra, como siempre). Se saca la foto
+// al alta y cada vez que cambia la venta o el cliente: un envío vendido CON fuel antes de que
+// el cliente tuviera fuel propio conserva su reparto hasta que alguien le recalcule la venta.
+async function fuelVentaDe(clienteId) {
+  if (!clienteId) return null;
+  const { resolverFuelPropio } = require('../services/profit.service');
+  const propio = await resolverFuelPropio(clienteId);
+  return propio === null || propio === undefined ? null : Number(propio);
+}
+
 // Descuento especial de venta (02/10/2026): 0..100 o NULL (sin descuento).
 function descuentoDe(v) {
   if (v === undefined || v === null || v === '') return null;
@@ -323,6 +338,8 @@ async function crear(data) {
   const desglose = await calcularDesgloseAlCosto(data, pesoFacturable);
   // Seguro de venta negociado (solo clientes con seguro propio; null para el resto).
   const seguroVenta = await calcularSeguroVenta(data.cliente_id, data.courier, data.fob);
+  // Fuel de venta (solo clientes con fuel propio; null para el resto).
+  const fuelVenta = await fuelVentaDe(data.cliente_id);
 
   const doInsert = async () => {
     const result = await db
@@ -403,6 +420,7 @@ async function crear(data) {
         data.destinatario_nombre ? String(data.destinatario_nombre).trim().slice(0, 80) || null : null
       );
     const envioId = result.lastInsertRowid;
+    if (fuelVenta !== null) await db.prepare('UPDATE envios SET fuel_pct_venta = ? WHERE id = ?').run(fuelVenta, envioId);
     if (hasBultos) await saveBultos(envioId, data.bultos);
     if (hasItems) await saveItems(envioId, data.items);
     if (data.destinatario_id) await tocarDestinatario(data.destinatario_id);
@@ -514,6 +532,12 @@ async function actualizar(id, data) {
     data.fob ?? actual.fob
   );
 
+  const cambioVentaOCliente =
+    (data.cliente_id !== undefined && Number(data.cliente_id) !== Number(actual.cliente_id))
+    || (data.total_cobrado !== undefined && data.total_cobrado !== null
+      && Math.abs((Number(data.total_cobrado) || 0) - (Number(actual.total_cobrado) || 0)) > 0.005);
+  const fuelVentaNuevo = cambioVentaOCliente ? await fuelVentaDe(data.cliente_id ?? actual.cliente_id) : null;
+
   // Si la edición dejó al envío SIN PESAR (le sacaron los pesos), las columnas de costo
   // tienen que quedar vacías, no conservar el número viejo. Con el COALESCE de siempre se
   // quedarían con el costo del peso anterior, que ya no corresponde a nada.
@@ -618,6 +642,8 @@ async function actualizar(id, data) {
     if (data.destinatario_id && data.destinatario_id !== actual.destinatario_id) {
       await tocarDestinatario(data.destinatario_id);
     }
+    // Fuel de venta: se vuelve a sacar la foto solo si cambió la venta o el cliente.
+    if (cambioVentaOCliente) await db.prepare('UPDATE envios SET fuel_pct_venta = ? WHERE id = ?').run(fuelVentaNuevo, id);
   });
   // Si cambió el courier, el país o expo/impo, la zona mostrada se pone al día (13/11/2026).
   await require('../utils/zona-envio').sincronizarZona(db, id);
@@ -765,4 +791,5 @@ module.exports = {
   buildPesos,
   calcularDesgloseAlCosto,
   calcularSeguroVenta,
+  fuelVentaDe,
 };
