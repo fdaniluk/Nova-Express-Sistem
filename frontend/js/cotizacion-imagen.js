@@ -68,7 +68,13 @@
     });
   }
 
-  function fmt(n) { return 'USD ' + Number(n || 0).toFixed(2); }
+  /* Importes con formato argentino: punto de miles y coma decimal ("USD 3.801,16").
+     Pedido de Felipe, 04/12/2026. A mano y no con toLocaleString: el resultado de
+     toLocaleString depende de los datos de idioma que tenga instalados cada navegador. */
+  function fmt(n) {
+    const [ent, dec] = Math.abs(Number(n || 0)).toFixed(2).split('.');
+    return 'USD ' + (Number(n) < 0 ? '-' : '') + ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + dec;
+  }
 
   function nombreCorto(svc) {
     if (/Expedited/i.test(svc)) return 'UPS W.E';

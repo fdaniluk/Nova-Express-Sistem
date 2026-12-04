@@ -2579,6 +2579,7 @@
             <!-- Tarifa DHL +50 kg: dice contra que cuenta se emite la guia. Va arriba de
                  los costos porque es una instruccion operativa, no un numero mas. -->
             <div id="saled-tarifa50-aviso" class="aviso-tarifa50 hidden"></div>
+            <div id="saled-ups-exp-aviso" class="aviso-tarifa50 hidden"></div>
             <div class="sal-section-title sal-section-title--modo"><span class="sal-sec-n">3</span><span id="saled-modo-titulo">Costos (USD)</span>
               <!-- Compra / Venta (02/11/2026, pedido de Felipe): el mismo bloque muestra el
                    desglose de la compra (lo de siempre) o el de la VENTA, que se puede
@@ -2725,7 +2726,9 @@
     });
     document.getElementById('saled-agregar-bulto').addEventListener('click', agregarBultoModal);
     document.getElementById('saled-calcular-venta').addEventListener('click', calcularVenta);
-    document.getElementById('saled-courier').addEventListener('change', () => { toggleProtDocVisible(true); onCourierModalChange(); });
+    document.getElementById('saled-courier').addEventListener('change', () => { toggleProtDocVisible(true); onCourierModalChange(); pintarAvisoUpsExpedited(); });
+    document.getElementById('saled-servicio-ups').addEventListener('change', pintarAvisoUpsExpedited);
+    document.getElementById('saled-pais-destino').addEventListener('change', pintarAvisoUpsExpedited);
     document.getElementById('saled-tipo-paquete').addEventListener('change', () => toggleProtDocVisible(true));
     document.getElementById('saled-estado-caja').addEventListener('click', onEstadoCajaClick);
 
@@ -2868,6 +2871,7 @@
     // de paquete, así que tiene que correr después de que los dos estén cargados.
     toggleProtDocVisible(false);
     fillPaisSelect(envio.destino);
+    pintarAvisoUpsExpedited();
     document.getElementById('saled-sin-numerar').checked = Boolean(envio.num_sal_cero);
     // El fob viaja en la grilla como `valor_declarado` (el SELECT lo renombra).
     document.getElementById('saled-fob').value = envio.valor_declarado ?? '';
@@ -3980,6 +3984,23 @@
     const courierEl = document.getElementById('saled-courier');
     if (!grp || !courierEl) return;
     grp.style.display = courierEl.value === 'UPS' ? '' : 'none';
+  }
+
+  // Aviso de Expedited sin tarifa (04/12/2026). UPS no ofrece Expedited de importación
+  // desde 80 países: el motor no tiene tarifa para esa combinación y devuelve null. Sin
+  // este cartel, quien elige Expedited ve que el costo no se calcula y no sabe por qué.
+  // La lista de países NO se copia acá: se le pregunta al motor (upsExpeditedDisponible).
+  function pintarAvisoUpsExpedited() {
+    const cont = document.getElementById('saled-ups-exp-aviso');
+    if (!cont) return;
+    const pais = document.getElementById('saled-pais-destino').value;
+    const esImpo = !!editEnvio && (editEnvio.direccion === 'impo' || /import/i.test(String(editEnvio.tipo_envio || '')));
+    const mostrar = esImpo && servicioUpsModal() === 'UPS_EXP' && !!pais
+      && typeof upsExpeditedDisponible === 'function' && !upsExpeditedDisponible(pais, 'import');
+    cont.classList.toggle('hidden', !mostrar);
+    cont.textContent = mostrar
+      ? `⚠ UPS no ofrece Expedited de importación desde ${pais}: no hay tarifa para calcular. Cambiá el servicio a Saver.`
+      : '';
   }
 
   // Valor del servicio UPS tal como está en el modal, o null si el courier no es UPS.
