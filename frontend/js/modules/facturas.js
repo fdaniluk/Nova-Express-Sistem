@@ -22,21 +22,42 @@
     bindTabs();
     document.getElementById('btn-sinenvio-reload')?.addEventListener('click', loadSinEnvio);
     // Cruzar con Salidas (03/11/2026): las guías de acá que ya tienen envío cargado reciben
-    // los datos de la factura. Lo mismo pasa solo al cargar el envío; esto es para barrer.
+    // los datos de la factura. Lo mismo pasa solo al cargar el envío; esto es para las que
+    // quedaron. Desde el 09/12/2026 (pedido de Felipe) se cruzan SOLO las que la persona
+    // tilda: antes el botón barría todas de una, sin dejar elegir.
     document.getElementById('btn-sinenvio-cruzar')?.addEventListener('click', async () => {
       const btn = document.getElementById('btn-sinenvio-cruzar');
+      const ids = [...sinEnvioElegidas];
+      if (!ids.length) return;
       btn.disabled = true;
       try {
-        const r = await NovaAPI.facturas.cruzarSinEnvio();
+        const r = await NovaAPI.facturas.cruzarSinEnvio(ids);
         const n = r.cantidad || 0;
         const det = (r.cruzados || []).map((c) => `${c.numero_guia}${c.flete != null ? ` (USD ${Number(c.flete).toFixed(2)})` : ''}${c.impuestos != null ? ` + DDP USD ${Number(c.impuestos).toFixed(2)}` : ''}`).join(', ');
         NovaUtils.showAlert(alertBox, n
           ? `${n === 1 ? 'Se cruzó 1 guía' : `Se cruzaron ${n} guías`} con su envío de Salidas: ${det}. Ya se ven en Salidas con su factura (pendientes de revisar).`
-          : 'Ninguna de estas guías tiene envío en el sistema todavía. Cuando carguen el envío (o corrijan la guía), se cruza solo.', n ? 'success' : 'info');
+          : 'No se cruzó ninguna: las guías elegidas ya no están pendientes o su envío cambió. Actualizá la lista.', n ? 'success' : 'info');
         await loadSinEnvio();
       } catch (e) {
         NovaUtils.showAlert(alertBox, 'No se pudo cruzar: ' + e.message, 'error');
-      } finally { btn.disabled = false; }
+        pintarBotonCruzar();
+      }
+    });
+    // Tildes de la lista: uno por guía que se puede cruzar y el de la cabecera para todas.
+    document.getElementById('fac-sinenvio-body')?.addEventListener('change', (ev) => {
+      const chk = ev.target.closest('.fac-sinenvio-chk');
+      if (!chk) return;
+      const id = Number(chk.dataset.id);
+      if (chk.checked) sinEnvioElegidas.add(id); else sinEnvioElegidas.delete(id);
+      pintarBotonCruzar();
+    });
+    document.getElementById('fac-sinenvio-todas')?.addEventListener('change', (ev) => {
+      document.querySelectorAll('#fac-sinenvio-body .fac-sinenvio-chk').forEach((chk) => {
+        chk.checked = ev.target.checked;
+        const id = Number(chk.dataset.id);
+        if (chk.checked) sinEnvioElegidas.add(id); else sinEnvioElegidas.delete(id);
+      });
+      pintarBotonCruzar();
     });
     // Se consulta al entrar a la pantalla para que el número del cartelito de la pestaña
     // esté a la vista sin tener que abrirla.
@@ -580,6 +601,24 @@
   // Fecha de corte del control (07/09, Configuración): las dos bandejas arrancan mostrando
   // solo lo posterior al corte; "ver anteriores" trae todo. Por pestaña, no persiste.
   let sinEnvioTodo = false;
+  // Guías tildadas para cruzar (ids de la fila de la factura). Se vacía cada vez que se
+  // vuelve a pedir la lista: lo que se cruza es lo que se ve tildado en ese momento.
+  const sinEnvioElegidas = new Set();
+  function pintarBotonCruzar() {
+    const btn = document.getElementById('btn-sinenvio-cruzar');
+    const todas = document.getElementById('fac-sinenvio-todas');
+    const chks = [...document.querySelectorAll('#fac-sinenvio-body .fac-sinenvio-chk')];
+    const n = sinEnvioElegidas.size;
+    if (btn) {
+      btn.disabled = n === 0;
+      btn.textContent = n ? `⇄ Cruzar con Salidas (${n})` : '⇄ Cruzar con Salidas';
+    }
+    if (todas) {
+      todas.disabled = chks.length === 0;
+      todas.checked = chks.length > 0 && chks.every((c) => c.checked);
+      todas.indeterminate = n > 0 && !todas.checked;
+    }
+  }
   // Por qué una guía está en "Sin envío" (09/12/2026). Antes todas se veían igual, y una guía
   // cuyo envío SÍ estaba cargado (pero de la factura no se había podido leer el importe)
   // parecía un envío que no existía.
@@ -588,7 +627,10 @@
       return `<div class="em" style="font-size:11px;color:#b45309;white-space:normal">No se pudo leer el importe en la factura.${g.envio_id ? ' El envío está cargado.' : ''} Volvé a cargar el PDF con "sobreescribir".</div>`;
     }
     if (g.motivo === 'sin_cruzar') {
-      return '<div class="em" style="font-size:11px;color:#b45309;white-space:normal">El envío ya está cargado: tocá "Cruzar con Salidas".</div>';
+      return '<div class="em" style="font-size:11px;color:#b45309;white-space:normal">El envío ya está cargado: tildala y tocá "Cruzar con Salidas".</div>';
+    }
+    if (g.motivo === 'envio_no_volo') {
+      return '<div class="em" style="font-size:11px;color:#b45309;white-space:normal">El envío está cargado, pero figura como que no voló.</div>';
     }
     return '';
   }
@@ -610,7 +652,9 @@
     const tbody = document.getElementById('fac-sinenvio-body');
     const counter = document.getElementById('fac-sinenvio-counter');
     const badge = document.getElementById('sinenvio-badge');
-    tbody.innerHTML = '<tr><td colspan="6" class="empty">Cargando…</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">Cargando…</td></tr>';
+    sinEnvioElegidas.clear();
+    pintarBotonCruzar();
     try {
       const res = await NovaAPI.facturas.sinEnvio(sinEnvioTodo);
       sinEnvioLoaded = true;
@@ -638,11 +682,13 @@
       }
 
       if (!guias.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty">Ninguna. Todas las guías facturadas tienen su envío cargado.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">Ninguna. Todas las guías facturadas tienen su envío cargado.</td></tr>';
+        pintarBotonCruzar();
         return;
       }
 
       tbody.innerHTML = guias.map((g) => `<tr>
+        <td>${g.cruzable ? `<input type="checkbox" class="fac-sinenvio-chk" data-id="${g.id}" aria-label="Cruzar la guía ${esc(g.numero_guia)}">` : ''}</td>
         <td class="mono">${esc(g.numero_guia)}</td>
         <td>${courierChip(g.courier)}</td>
         <td>${esc(g.factura || '')}${g.tipo === 'impuestos' ? ' <span class="fac-chip-imp">impuestos DDP</span>' : ''}<div class="em" style="font-size:11px">${g.fecha_factura ? NovaUtils.formatDate(g.fecha_factura) : ''}</div></td>
@@ -650,8 +696,10 @@
         <td class="num">${g.peso_facturado != null ? Number(g.peso_facturado).toFixed(1) + ' kg' : '<span class="em">—</span>'}</td>
         <td class="num">${g.costo_total != null ? fmtUSD(g.costo_total) : '<span class="em">—</span>'}${motivoSinEnvio(g)}</td>
       </tr>`).join('');
+      pintarBotonCruzar();
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="6" class="empty">No se pudo cargar: ${esc(e.message || e)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">No se pudo cargar: ${esc(e.message || e)}</td></tr>`;
+      pintarBotonCruzar();
     }
   }
 

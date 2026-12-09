@@ -675,7 +675,8 @@ router.get('/sin-envio', async (req, res, next) => {
       SELECT
         fg.id, fg.numero_guia, fg.pais, fg.peso_facturado, fg.costo_total, fg.percepcion,
         f.numero_factura, f.fecha_factura, f.fecha_carga, f.courier, f.tipo,
-        (SELECT e.id FROM envios e WHERE e.numero_guia = UPPER(TRIM(fg.numero_guia))) AS envio_existente
+        (SELECT e.id FROM envios e WHERE e.numero_guia = UPPER(TRIM(fg.numero_guia))) AS envio_existente,
+        (SELECT e.no_volo FROM envios e WHERE e.numero_guia = UPPER(TRIM(fg.numero_guia))) AS envio_no_volo
       FROM factura_guias fg
       JOIN facturas_cargadas f ON f.id = fg.factura_id
       WHERE fg.encontrada = 0
@@ -707,7 +708,10 @@ router.get('/sin-envio', async (req, res, next) => {
       // las dos se mostraban igual y la oficina veía como inexistentes envíos que tenía
       // cargados. `envio_id` es el envío que hoy tiene esa guía, si lo hay.
       envio_id: r.envio_existente || null,
-      motivo: r.costo_total == null ? 'importe_no_leido' : (r.envio_existente ? 'sin_cruzar' : 'sin_envio'),
+      motivo: r.costo_total == null ? 'importe_no_leido'
+        : (!r.envio_existente ? 'sin_envio' : (r.envio_no_volo ? 'envio_no_volo' : 'sin_cruzar')),
+      // Se puede tildar para "Cruzar con Salidas": tiene importe y un envío que voló.
+      cruzable: r.costo_total != null && !!r.envio_existente && !r.envio_no_volo,
     }));
 
     // NO se sugiere "¿quisiste decir X?". Se probó y se sacó a pedido de Felipe (29/07):
@@ -732,9 +736,15 @@ router.get('/sin-envio', async (req, res, next) => {
 // que HOY sí tienen envío en el sistema (se cargó después, o se corrigió la guía) y les
 // pasa los datos guardados de la factura. Lo mismo que hace solo al cargar un envío; el
 // botón existe para los casos que quedaron de antes o si el automático falló.
+// Con { ids: [...] } (09/12/2026, pedido de Felipe) cruza SOLO las filas que la persona
+// tildó en la pantalla. Sin ids barre todas, como antes.
 router.post('/sin-envio/cruzar', async (req, res, next) => {
   try {
-    res.json(await require('../services/cruce-facturas.service').pendientes(getDb()));
+    const ids = req.body && req.body.ids;
+    if (ids !== undefined && ids !== null && !Array.isArray(ids)) {
+      return res.status(400).json({ error: 'ids tiene que ser una lista.' });
+    }
+    res.json(await require('../services/cruce-facturas.service').pendientes(getDb(), Array.isArray(ids) ? ids : null));
   } catch (err) {
     next(err);
   }

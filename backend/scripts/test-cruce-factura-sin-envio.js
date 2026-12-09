@@ -84,6 +84,31 @@ function all(q, p = []) { return new Promise((res, rej) => { const d = new sqlit
   const otra = (await J('POST', '/api/facturas/sin-envio/cruzar')).body;
   check('   una fila repetida de una guía que ya tiene factura se ata pero no pisa el costo (sigue 182)', otra.cantidad === 1 && otra.cruzados[0].flete === null && Number((await all('SELECT costo_facturado FROM envios WHERE id = ?', [e1.id]))[0].costo_facturado) === 182, JSON.stringify(otra));
 
+  console.log('\n3b. Elegir qué guías cruzar: { ids } (09/12/2026)\n');
+  // Dos guías con envío y sin cruzar, de la misma factura. Se cruza UNA sola, la elegida.
+  const eX = (await alta({ numero_guia: '9900ELEGIR01' })).body;
+  const eY = (await alta({ numero_guia: '9900ELEGIR02' })).body;
+  const fgX = await sql("INSERT INTO factura_guias (factura_id, envio_id, numero_guia, pais, peso_facturado, neto, total_recargos, costo_total, cargos_json, encontrada) VALUES (?, NULL, '9900ELEGIR01', 'Chile', 4, 111, 0, 111, '[]', 0)", [fOtra.lastID]);
+  const fgY = await sql("INSERT INTO factura_guias (factura_id, envio_id, numero_guia, pais, peso_facturado, neto, total_recargos, costo_total, cargos_json, encontrada) VALUES (?, NULL, '9900ELEGIR02', 'Chile', 6, 222, 0, 222, '[]', 0)", [fOtra.lastID]);
+  const fgSinEnvio = await sql("INSERT INTO factura_guias (factura_id, envio_id, numero_guia, pais, peso_facturado, neto, total_recargos, costo_total, cargos_json, encontrada) VALUES (?, NULL, '9900NOEXISTE1', 'Chile', 6, 50, 0, 50, '[]', 0)", [fOtra.lastID]);
+  const lista = (await J('GET', '/api/facturas/sin-envio?todo=1')).body.guias;
+  const fila = (g) => lista.find((x) => x.numero_guia === g) || {};
+  check('la lista marca cuáles se pueden cruzar: las dos con envío sí, la que no tiene envío no',
+    fila('9900ELEGIR01').cruzable === true && fila('9900ELEGIR02').cruzable === true && fila('9900NOEXISTE1').cruzable === false && fila('9900NOEXISTE1').motivo === 'sin_envio', JSON.stringify(lista.map((x) => [x.numero_guia, x.motivo, x.cruzable])));
+  const malo = await J('POST', '/api/facturas/sin-envio/cruzar', { ids: 'todas' });
+  check('ids que no es una lista → 400, no cruza nada', malo.status === 400 && (await J('GET', '/api/facturas/sin-envio?todo=1')).body.total === lista.length, JSON.stringify(malo.body));
+  const nada = (await J('POST', '/api/facturas/sin-envio/cruzar', { ids: [] })).body;
+  check('lista vacía → no cruza nada (no barre todas)', nada.cantidad === 0 && (await all('SELECT costo_facturado FROM envios WHERE id = ?', [eX.id]))[0].costo_facturado == null, JSON.stringify(nada));
+  const uno = (await J('POST', '/api/facturas/sin-envio/cruzar', { ids: [fgX.lastID, fgSinEnvio.lastID] })).body;
+  check('eligiendo una con envío y una sin envío: cruza solo la que tiene envío (111)', uno.cantidad === 1 && uno.cruzados[0].numero_guia === '9900ELEGIR01' && uno.cruzados[0].flete === 111, JSON.stringify(uno));
+  const cX = (await all('SELECT costo_facturado FROM envios WHERE id = ?', [eX.id]))[0];
+  const cY = (await all('SELECT costo_facturado FROM envios WHERE id = ?', [eY.id]))[0];
+  check('   la elegida quedó con su factura y la NO elegida sigue sin tocar', Number(cX.costo_facturado) === 111 && cY.costo_facturado == null, JSON.stringify({ cX, cY }));
+  const queda = (await J('GET', '/api/facturas/sin-envio?todo=1')).body.guias.map((x) => x.numero_guia);
+  check('   en la lista siguen la no elegida y la que no tiene envío', queda.includes('9900ELEGIR02') && queda.includes('9900NOEXISTE1') && !queda.includes('9900ELEGIR01'), queda.join(','));
+  await sql('DELETE FROM factura_guias WHERE id IN (?, ?)', [fgY.lastID, fgSinEnvio.lastID]);
+  await sql('DELETE FROM envios WHERE id = ?', [eY.id]);
+
   if (!chromium) { console.log('\n⚠ playwright no está instalado — se saltea la pantalla.'); }
   else {
     console.log('\n4. Pantalla: el botón en Facturas → Sin envío\n');
@@ -98,13 +123,29 @@ function all(q, p = []) { return new Promise((res, rej) => { const d = new sqlit
     await page.goto(`${BASE}/pages/facturas.html`); await esperar(1000);
     await page.click('.tab[data-tab="sinenvio"]'); await esperar(1200);
     check('la pestaña lista la guía 9900CRUCE77 y tiene el botón "Cruzar con Salidas"', /9900CRUCE77/.test(await page.textContent('#fac-sinenvio-body')) && !!(await page.$('#btn-sinenvio-cruzar')));
-    await page.click('#btn-sinenvio-cruzar'); await esperar(1200);
-    check('   sin envío para esa guía, avisa que no hay nada que cruzar', /Ninguna de estas guías tiene envío/.test(await page.textContent('#alert-box')), await page.textContent('#alert-box'));
+    // Elegir qué cruzar (09/12/2026): sin envío no hay tilde y el botón está apagado.
+    check('   sin envío para esa guía: no tiene tilde, dice el motivo y el botón está apagado',
+      (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk')).length === 0 && (await page.isDisabled('#btn-sinenvio-cruzar')) && (await page.isDisabled('#fac-sinenvio-todas')));
     await sql("UPDATE envios SET numero_guia = '9900CRUCE77' WHERE id = ?", [e3.id]);
     await sql('UPDATE envios SET costo_facturado = NULL, peso_facturado = NULL WHERE id = ?', [e3.id]);
+    // Y una segunda guía con envío, que NO se va a tildar.
+    const eZ = (await alta({ numero_guia: '9900CRUCE88' })).body;
+    await sql("INSERT INTO factura_guias (factura_id, envio_id, numero_guia, pais, peso_facturado, neto, total_recargos, costo_total, cargos_json, encontrada) VALUES (?, NULL, '9900CRUCE88', 'Chile', 3, 90, 0, 90, '[]', 0)", [fOtra.lastID]);
+    await page.click('#btn-sinenvio-reload'); await esperar(1200);
+    check('   con los envíos cargados aparecen dos tildes, sin marcar, y el aviso "tildala"',
+      (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk')).length === 2 && (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk:checked')).length === 0
+      && (await page.isDisabled('#btn-sinenvio-cruzar')) && /tildala y tocá/.test(await page.textContent('#fac-sinenvio-body')));
+    await page.check('#fac-sinenvio-todas'); await esperar(150);
+    check('   el tilde de la cabecera las elige todas y el botón las cuenta (2)', (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk:checked')).length === 2 && /\(2\)/.test(await page.textContent('#btn-sinenvio-cruzar')), await page.textContent('#btn-sinenvio-cruzar'));
+    await page.uncheck('#fac-sinenvio-todas'); await esperar(150);
+    const fila77 = page.locator('#fac-sinenvio-body tr', { hasText: '9900CRUCE77' });
+    await fila77.locator('.fac-sinenvio-chk').check(); await esperar(150);
+    check('   tildando solo una, el botón se prende y dice (1)', !(await page.isDisabled('#btn-sinenvio-cruzar')) && /\(1\)/.test(await page.textContent('#btn-sinenvio-cruzar')), await page.textContent('#btn-sinenvio-cruzar'));
     await page.click('#btn-sinenvio-cruzar'); await esperar(1500);
-    check('   con el envío cargado, cruza y lo dice (1 guía, USD 80.00)', /Se cruzó 1 guía/.test(await page.textContent('#alert-box')) && /9900CRUCE77 \(USD 80\.00\)/.test(await page.textContent('#alert-box')), await page.textContent('#alert-box'));
-    check('   y la guía desapareció de la lista', !/9900CRUCE77/.test(await page.textContent('#fac-sinenvio-body')));
+    check('   cruza la elegida y lo dice (1 guía, USD 80.00)', /Se cruzó 1 guía/.test(await page.textContent('#alert-box')) && /9900CRUCE77 \(USD 80\.00\)/.test(await page.textContent('#alert-box')), await page.textContent('#alert-box'));
+    check('   la elegida desapareció de la lista y la otra sigue ahí, sin cruzar', !/9900CRUCE77/.test(await page.textContent('#fac-sinenvio-body')) && /9900CRUCE88/.test(await page.textContent('#fac-sinenvio-body'))
+      && (await all('SELECT costo_facturado FROM envios WHERE id = ?', [eZ.id]))[0].costo_facturado == null);
+    check('   después de cruzar el botón vuelve a quedar apagado', await page.isDisabled('#btn-sinenvio-cruzar'));
     check('sin errores de JS', errores.length === 0, errores.join(' | '));
     await browser.close();
   }

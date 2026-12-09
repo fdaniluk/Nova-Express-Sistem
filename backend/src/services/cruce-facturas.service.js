@@ -39,8 +39,12 @@ async function recontarFactura(db, facturaId) {
 }
 
 // Cruza las filas pendientes de UNA guía con su envío. Devuelve qué hizo.
-async function cruzarEnvio(db, envio) {
-  const filas = await filasSinEnvioDe(db, envio.numero_guia);
+// `soloIds` (09/12/2026): un Set con los ids de factura_guias que la persona eligió en la
+// pantalla. Si viene, de esa guía se cruzan SOLO esas filas (una guía puede tener dos: la
+// factura del flete y la de impuestos, y se puede querer cruzar una sola).
+async function cruzarEnvio(db, envio, soloIds = null) {
+  const todas = await filasSinEnvioDe(db, envio.numero_guia);
+  const filas = soloIds ? todas.filter((f) => soloIds.has(f.id)) : todas;
   if (!filas.length) return null;
   const hoy = hoyLocal();
   const hecho = { envio_id: envio.id, numero_guia: envio.numero_guia, flete: null, impuestos: null, filas: filas.length };
@@ -87,16 +91,28 @@ async function paraEnvio(envioId, db = getDb()) {
   }
 }
 
-// Entrada manual: todas las guías sin envío que hoy SÍ tienen envío en el sistema.
-async function pendientes(db = getDb()) {
-  const candidatas = await db.prepare(`
-    SELECT DISTINCT e.id, e.numero_guia, e.costo_facturado
+// Entrada manual: las guías sin envío que hoy SÍ tienen envío en el sistema.
+// Sin `ids` barre todas (como siempre). Con `ids` (los que la persona tildó en la pantalla,
+// 09/12/2026, pedido de Felipe) cruza solamente esas filas y no toca ninguna otra.
+async function pendientes(db = getDb(), ids = null) {
+  const soloIds = Array.isArray(ids) ? new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0)) : null;
+  if (soloIds && soloIds.size === 0) return { cruzados: [], cantidad: 0 };
+  const todas = await db.prepare(`
+    SELECT DISTINCT e.id, e.numero_guia, e.costo_facturado, fg.id AS fila_id
       FROM factura_guias fg
       JOIN envios e ON UPPER(TRIM(e.numero_guia)) = UPPER(TRIM(fg.numero_guia))
      WHERE fg.encontrada = 0 AND fg.envio_id IS NULL AND fg.costo_total IS NOT NULL AND e.no_volo = 0`).all();
+  const vistos = new Set();
+  const candidatas = [];
+  for (const c of todas) {
+    if (soloIds && !soloIds.has(c.fila_id)) continue;
+    if (vistos.has(c.id)) continue;
+    vistos.add(c.id);
+    candidatas.push({ id: c.id, numero_guia: c.numero_guia, costo_facturado: c.costo_facturado });
+  }
   const cruzados = [];
   for (const envio of candidatas) {
-    const h = await db.transaction(() => cruzarEnvio(db, envio));
+    const h = await db.transaction(() => cruzarEnvio(db, envio, soloIds));
     if (h) cruzados.push(h);
   }
   return { cruzados, cantidad: cruzados.length };

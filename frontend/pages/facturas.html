@@ -227,7 +227,7 @@
           <div class="fac-seccion-acciones">
             <span class="fac-revisar-counter" id="fac-sinenvio-counter"></span>
             <button class="btn btn-sm btn-outline" id="btn-sinenvio-reload">↺ Actualizar</button>
-            <button class="btn btn-sm btn-primary" id="btn-sinenvio-cruzar" title="Busca estas guías en Salidas: a las que ya tienen envío (se cargó después, o se corrigió la guía) les pasa el costo, el peso, los recargos y los impuestos de la factura, sin recargar el PDF.">⇄ Cruzar con Salidas</button>
+            <button class="btn btn-sm btn-primary" id="btn-sinenvio-cruzar" disabled title="Tildá las guías que querés cruzar. A cada una se le pasa el costo, el peso, los recargos y los impuestos de la factura a su envío de Salidas, sin recargar el PDF.">⇄ Cruzar con Salidas</button>
           </div>
         </div>
         <div class="fac-tiles fac-tiles-3 hidden" id="fac-sinenvio-tiles"></div>
@@ -236,6 +236,7 @@
           <table class="fac-table" id="fac-sinenvio-table">
             <thead>
               <tr>
+                <th style="width:34px"><input type="checkbox" id="fac-sinenvio-todas" title="Elegir todas las que se pueden cruzar" aria-label="Elegir todas las que se pueden cruzar"></th>
                 <th>Guía facturada</th>
                 <th>Courier</th>
                 <th>Factura</th>
@@ -245,7 +246,7 @@
               </tr>
             </thead>
             <tbody id="fac-sinenvio-body">
-              <tr><td colspan="6" class="empty">Cargando…</td></tr>
+              <tr><td colspan="7" class="empty">Cargando…</td></tr>
             </tbody>
           </table>
         </div>
@@ -361,8 +362,8 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261203a"></script>
+<script src="../js/api.js?v=20261209a"></script>
 <script src="../js/main.js?v=20261104a"></script>
-<script src="../js/modules/facturas.js?v=20261209a"></script>
+<script src="../js/modules/facturas.js?v=20261209b"></script>
 </body>
 </html>
