@@ -674,7 +674,8 @@ router.get('/sin-envio', async (req, res, next) => {
     const rows = await db.prepare(`
       SELECT
         fg.id, fg.numero_guia, fg.pais, fg.peso_facturado, fg.costo_total, fg.percepcion,
-        f.numero_factura, f.fecha_factura, f.fecha_carga, f.courier, f.tipo
+        f.numero_factura, f.fecha_factura, f.fecha_carga, f.courier, f.tipo,
+        (SELECT e.id FROM envios e WHERE e.numero_guia = UPPER(TRIM(fg.numero_guia))) AS envio_existente
       FROM factura_guias fg
       JOIN facturas_cargadas f ON f.id = fg.factura_id
       WHERE fg.encontrada = 0
@@ -701,6 +702,12 @@ router.get('/sin-envio', async (req, res, next) => {
       // de flete sin envío (la primera es un DDP que nadie cargó; la segunda, un envío
       // que no está en el sistema).
       tipo: r.tipo || 'flete',
+      // Por qué está en esta lista (09/12/2026). No es lo mismo "esta guía no está en el
+      // sistema" que "el envío está, pero de la factura no se pudo leer el importe": antes
+      // las dos se mostraban igual y la oficina veía como inexistentes envíos que tenía
+      // cargados. `envio_id` es el envío que hoy tiene esa guía, si lo hay.
+      envio_id: r.envio_existente || null,
+      motivo: r.costo_total == null ? 'importe_no_leido' : (r.envio_existente ? 'sin_cruzar' : 'sin_envio'),
     }));
 
     // NO se sugiere "¿quisiste decir X?". Se probó y se sacó a pedido de Felipe (29/07):

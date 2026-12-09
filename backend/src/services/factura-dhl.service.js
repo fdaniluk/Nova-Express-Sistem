@@ -129,6 +129,10 @@ const normNombre = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0
 const NOMBRES_DHL = new Set([
   'value protection',
   'shipment value protection',
+  // 09/12/2026: facturas 1700A00054716 y 1700A00054718 del 30/11.
+  'extended liability',
+  'remote area service',
+  'non conveyable surcharge (ncp) irregular',
   'non conveyable surcharge (ncp) weight',
   'non conveyable surcharge (ncp) size',
   'non conveyable surcharge (ncp)',
@@ -253,17 +257,50 @@ function leerDetalle(paginas, advertencias) {
       // recargos de DHL (el más largo que calce); lo que no está en el diccionario es un
       // cargo de una línea. Si la cuenta no cierra contra los importes, se avisa.
       const lineas = nombres.map((n) => n.s.trim().replace(/\s+/g, ' '));
-      const cargos = [];
+      // Dos formas de saber dónde termina cada nombre (09/12/2026):
+      //  a) el diccionario de recargos conocidos (lo de siempre);
+      //  b) el corte de línea del propio PDF: cuando DHL parte un nombre en dos renglones,
+      //     el renglón que SIGUE queda con un espacio (o un guion) al final — "Extended " +
+      //     "Liability", "REMOTE AREA " + "SERVICE", "Non-conveyable " + "Surcharge " +
+      //     "(NCP)-Irregular". El último renglón de cada nombre no lo tiene.
+      // Se usa la que dé tantos cargos como importes hay. Antes solo existía (a), y cada
+      // recargo nuevo de dos renglones dejaba la guía SIN costo hasta que alguien lo agregaba
+      // al diccionario (pasó el 20/11 con "Clearance Processing" y el 30/11 con "Extended
+      // Liability" y "Remote Area Service": tres guías con envío cargado quedaron afuera).
+      const porDiccionario = [];
       for (let i = 0; i < lineas.length;) {
         let tomado = 1;
-        let nombre = lineas[i];
         for (let j = Math.min(lineas.length, i + MAX_LINEAS_NOMBRE); j > i + 1; j--) {
-          const cand = normNombre(lineas.slice(i, j).join(' '));
-          if (NOMBRES_DHL.has(cand)) { tomado = j - i; nombre = lineas.slice(i, j).join(' '); break; }
+          if (NOMBRES_DHL.has(normNombre(lineas.slice(i, j).join(' ')))) { tomado = j - i; break; }
         }
-        cargos.push({ nombre, gravado: false, monto: null });
+        porDiccionario.push(lineas.slice(i, i + tomado).join(' '));
         i += tomado;
       }
+      const porCorte = [];
+      {
+        let actual = [];
+        nombres.forEach((n, i) => {
+          actual.push(lineas[i]);
+          const sigue = /[\s-]$/.test(String(n.s)) && i < nombres.length - 1;
+          if (!sigue) { porCorte.push(actual.join(' ')); actual = []; }
+        });
+        if (actual.length) porCorte.push(actual.join(' '));
+      }
+      // c) las dos juntas, para una guía que mezcle un nombre nuevo con corte ("Extended " +
+      //    "Liability") y uno del diccionario que DHL parte sin dejar el espacio ("DUTIES AND"
+      //    + "TAXES PAID"): primero se unen los renglones por el corte y después el
+      //    diccionario junta lo que quede partido.
+      const mixto = [];
+      for (let i = 0; i < porCorte.length;) {
+        let tomado = 1;
+        for (let j = Math.min(porCorte.length, i + MAX_LINEAS_NOMBRE); j > i + 1; j--) {
+          if (NOMBRES_DHL.has(normNombre(porCorte.slice(i, j).join(' ')))) { tomado = j - i; break; }
+        }
+        mixto.push(porCorte.slice(i, i + tomado).join(' '));
+        i += tomado;
+      }
+      const nombresCargos = [porDiccionario, porCorte, mixto].find((x) => x.length === importes.length) || porDiccionario;
+      const cargos = nombresCargos.map((nombre) => ({ nombre, gravado: false, monto: null }));
       // Marca de IVA: hay tantas como cargos, en el mismo orden (k-ésima marca → k-ésimo cargo).
       if (marcas.length === cargos.length) marcas.forEach((m, i) => { cargos[i].gravado = m.s.trim() === 'S'; });
       for (const cg of cargos) cg.nombre = cg.nombre.replace(/\s+/g, ' ').replace(/\s*\/\s*/g, '/').replace(/\s*-\s*$/, '').trim();

@@ -580,6 +580,18 @@
   // Fecha de corte del control (07/09, Configuración): las dos bandejas arrancan mostrando
   // solo lo posterior al corte; "ver anteriores" trae todo. Por pestaña, no persiste.
   let sinEnvioTodo = false;
+  // Por qué una guía está en "Sin envío" (09/12/2026). Antes todas se veían igual, y una guía
+  // cuyo envío SÍ estaba cargado (pero de la factura no se había podido leer el importe)
+  // parecía un envío que no existía.
+  function motivoSinEnvio(g) {
+    if (g.motivo === 'importe_no_leido') {
+      return `<div class="em" style="font-size:11px;color:#b45309;white-space:normal">No se pudo leer el importe en la factura.${g.envio_id ? ' El envío está cargado.' : ''} Volvé a cargar el PDF con "sobreescribir".</div>`;
+    }
+    if (g.motivo === 'sin_cruzar') {
+      return '<div class="em" style="font-size:11px;color:#b45309;white-space:normal">El envío ya está cargado: tocá "Cruzar con Salidas".</div>';
+    }
+    return '';
+  }
   let revisarTodo = false;
 
   function pintarNotaCorte(el, { fecha_corte, anteriores, todo }, onToggle) {
@@ -636,7 +648,7 @@
         <td>${esc(g.factura || '')}${g.tipo === 'impuestos' ? ' <span class="fac-chip-imp">impuestos DDP</span>' : ''}<div class="em" style="font-size:11px">${g.fecha_factura ? NovaUtils.formatDate(g.fecha_factura) : ''}</div></td>
         <td>${esc(g.pais || '')}</td>
         <td class="num">${g.peso_facturado != null ? Number(g.peso_facturado).toFixed(1) + ' kg' : '<span class="em">—</span>'}</td>
-        <td class="num">${fmtUSD(g.costo_total)}</td>
+        <td class="num">${g.costo_total != null ? fmtUSD(g.costo_total) : '<span class="em">—</span>'}${motivoSinEnvio(g)}</td>
       </tr>`).join('');
     } catch (e) {
       tbody.innerHTML = `<tr><td colspan="6" class="empty">No se pudo cargar: ${esc(e.message || e)}</td></tr>`;

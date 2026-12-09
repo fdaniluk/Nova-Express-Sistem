@@ -23,6 +23,10 @@ async function filasSinEnvioDe(db, numeroGuia) {
            f.courier, f.fecha_factura, COALESCE(f.tipo, 'flete') AS tipo
       FROM factura_guias fg JOIN facturas_cargadas f ON f.id = fg.factura_id
      WHERE fg.encontrada = 0 AND fg.envio_id IS NULL AND UPPER(TRIM(fg.numero_guia)) = ?
+       -- Sin importe leído no hay nada que pasarle al envío (09/12/2026): antes la fila se
+       -- ataba igual, desaparecía de "Sin envío" y el envío quedaba sin costo de factura,
+       -- sin que nadie se enterara. Se deja a la vista hasta que se recargue la factura.
+       AND fg.costo_total IS NOT NULL
      ORDER BY fg.id DESC`).all(normalizarGuia(numeroGuia));
 }
 
@@ -89,7 +93,7 @@ async function pendientes(db = getDb()) {
     SELECT DISTINCT e.id, e.numero_guia, e.costo_facturado
       FROM factura_guias fg
       JOIN envios e ON UPPER(TRIM(e.numero_guia)) = UPPER(TRIM(fg.numero_guia))
-     WHERE fg.encontrada = 0 AND fg.envio_id IS NULL AND e.no_volo = 0`).all();
+     WHERE fg.encontrada = 0 AND fg.envio_id IS NULL AND fg.costo_total IS NOT NULL AND e.no_volo = 0`).all();
   const cruzados = [];
   for (const envio of candidatas) {
     const h = await db.transaction(() => cruzarEnvio(db, envio));

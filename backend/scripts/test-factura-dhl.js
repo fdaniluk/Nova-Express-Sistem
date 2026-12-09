@@ -21,6 +21,14 @@ const F2 = path.join(DIR, 'DHL-1700A00033064_02102026.pdf');
 // de la fila de la guía y el origen viene en dos líneas ("CHINA, PEOPLE'S REPUBLIC /" +
 // "ARGENTINA"). Antes 9 de las 17 quedaban sin costo ("cargos_desparejos").
 const F3 = path.join(DIR, 'DHL-1700A00032188_02102026.pdf');
+// Facturas del 30/11/2026 (09/12): traían recargos de dos renglones que no estaban en el
+// diccionario ("Extended Liability", "REMOTE AREA SERVICE", "Non-conveyable Surcharge
+// (NCP)-Irregular"). Tres guías con el envío cargado quedaron sin costo y se veían en
+// "Sin envío" como si no existieran.
+const F4 = path.join(DIR, 'DHL-1700A00054716_02122026.pdf');
+const F5 = path.join(DIR, 'DHL-1700A00054718_02122026.pdf');
+// Facturas de impuestos y una de una sola guía: tienen que seguir leyéndose igual.
+const OTRAS = [['DHL-1700A00045043_06112026.pdf', 75.59], ['DHL-1700A00049494_18112026.pdf', 154.52], ['DHL-1700A00054100_02122026.pdf', 2125.97]];
 
 let ok = 0, fail = 0;
 function check(n, c, d) { if (c) { ok++; console.log(`  ✓ ${n}`); } else { fail++; console.log(`  ✗ ${n}${d ? '  → ' + d : ''}`); } }
@@ -72,6 +80,37 @@ const cerca = (a, b, tol = 0.011) => a != null && Math.abs(Number(a) - b) < tol;
     check('   los fletes suman "Servicio transporte" (32423.46) y los fuel "Adicional combustible" (10601.74)', cerca(sumaFlete3, 32423.46) && cerca(r3.guias.reduce((s, g) => s + g.fuel, 0), 10601.74), `${sumaFlete3}`);
   } else {
     console.log('  (sin DHL-1700A00032188_02102026.pdf en facturas-ejemplo/dhl: se saltea la factura 3)');
+  }
+
+  if (fs.existsSync(F4) && fs.existsSync(F5)) {
+    const r4 = await extraerFacturaDHL(fs.readFileSync(F4));
+    check('factura 1700A00054716 (11 guías): todas con costo y cuadra con el subtotal 884.28', r4.guias.length === 11 && r4.guias.every((g) => g.costo_total != null) && r4.cuadra === true && cerca(r4.suma_guias, 884.28), JSON.stringify({ n: r4.guias.length, suma: r4.suma_guias, adv: r4.advertencias.map((a) => a.tipo) }));
+    check('   sin avisos de cargos desparejos ni de descuadre', r4.advertencias.every((a) => a.tipo === 'percepcion_aparte'), JSON.stringify(r4.advertencias.map((a) => a.tipo)));
+    const gU = r4.guias.find((g) => g.numero_guia === '2236883250');
+    check('   guía 2236883250 (Uruguay): flete 15.87 + fuel 21.15 + Demand 0.15 + Extended Liability 7.50 + REMOTE AREA SERVICE 40 = 84.67',
+      gU && cerca(gU.flete_neto, 15.87) && cerca(gU.fuel, 21.15) && cerca(gU.costo_total, 84.67)
+      && JSON.stringify(gU.cargos) === JSON.stringify([{ nombre: 'Demand Surcharge', monto: 0.15 }, { nombre: 'Extended Liability', monto: 7.5 }, { nombre: 'REMOTE AREA SERVICE', monto: 40 }]), JSON.stringify(gU));
+    check('   "Extended Liability" es lo único gravado de esa guía (7.50)', gU && cerca(gU.gravado, 7.5), String(gU && gU.gravado));
+    const r5 = await extraerFacturaDHL(fs.readFileSync(F5));
+    check('factura 1700A00054718 (6 guías): todas con costo y cuadra con el subtotal 384.08', r5.guias.length === 6 && r5.guias.every((g) => g.costo_total != null) && r5.cuadra === true && cerca(r5.suma_guias, 384.08), JSON.stringify({ n: r5.guias.length, suma: r5.suma_guias }));
+    const gP = r5.guias.find((g) => g.numero_guia === '5900911601');
+    check('   guía 5900911601 (Panamá): el NCP "Irregular" de tres renglones vale 23 y el total es 167.88',
+      gP && cerca(gP.costo_total, 167.88) && gP.cargos.some((c) => c.nombre === 'Non-conveyable Surcharge (NCP)-Irregular' && c.monto === 23) && gP.cargos.some((c) => c.nombre === 'VALUE PROTECTION' && c.monto === 17.5), JSON.stringify(gP));
+    const gM = r5.guias.find((g) => g.numero_guia === '9490926432');
+    check('   guía 9490926432 (Malasia): flete 34.74 + fuel 13.11 + Extended Liability 7.50 = 55.35', gM && cerca(gM.costo_total, 55.35) && gM.cargos.length === 1 && gM.cargos[0].nombre === 'Extended Liability', JSON.stringify(gM));
+    // "Extended Liability" es la Protección de Documentos (USD 7,50): si el envío la tiene
+    // prevista como seguro, no es una anomalía; si no la tiene, se avisa como seguro.
+    const anPrev = detectarAnomalias({ extras_json: '[]', seguro: 7.5, fuel: 13.11, peso_facturable: 1 }, { cargos: gM.cargos, peso_facturado: 1, fuel_facturado: 13.11 });
+    const anNo = detectarAnomalias({ extras_json: '[]', seguro: 0, fuel: 13.11, peso_facturable: 1 }, { cargos: gM.cargos, peso_facturado: 1, fuel_facturado: 13.11 });
+    check('   Extended Liability: cubierta por el seguro previsto; sin seguro, anomalía de tipo seguro', anPrev.length === 0 && anNo.length === 1 && anNo[0].tipo === 'seguro', JSON.stringify({ anPrev, anNo }));
+  } else {
+    console.log('  (sin las facturas 1700A00054716 / 1700A00054718 en facturas-ejemplo/dhl: se saltean)');
+  }
+  for (const [archivo, subtotal] of OTRAS) {
+    const f = path.join(DIR, archivo);
+    if (!fs.existsSync(f)) { console.log(`  (sin ${archivo}: se saltea)`); continue; }
+    const r = await extraerFacturaDHL(fs.readFileSync(f));
+    check(`${archivo}: todas las guías con costo y cuadra con ${subtotal}`, r.guias.length > 0 && r.guias.every((g) => g.costo_total != null) && r.cuadra === true && cerca(r.suma_guias, subtotal), JSON.stringify({ n: r.guias.length, suma: r.suma_guias, adv: r.advertencias.map((a) => a.tipo) }));
   }
 
   console.log('\n2. Anomalías con los nombres de DHL\n');
@@ -145,6 +184,26 @@ const cerca = (a, b, tol = 0.011) => a != null && Math.abs(Number(a) - b) < tol;
   check('la segunda factura entra (4 guías sin envío → Sin envío)', car2.status === 200 && car2.body.no_encontradas === 4 && car2.body.courier === 'DHL', JSON.stringify(car2.body).slice(0, 200));
   const sinEnvio = (await J('GET', '/facturas/sin-envio?todo=1')).body;
   check('Sin envío lista 8 guías DHL con su courier', (sinEnvio.guias || []).filter((g) => g.courier === 'DHL').length === 8, JSON.stringify((sinEnvio.guias || []).map((g) => [g.numero_guia, g.courier])));
+
+  console.log('\n4. "Sin envío" dice por qué está cada guía (09/12/2026)\n');
+  check('una guía que no está en el sistema: motivo sin_envio', (sinEnvio.guias || []).every((g) => g.courier !== 'DHL' || (g.motivo === 'sin_envio' && g.envio_id === null)), JSON.stringify((sinEnvio.guias || []).map((g) => [g.numero_guia, g.motivo, g.envio_id])));
+  // Una guía cuyo importe no se pudo leer (como las tres del 30/11) y cuyo envío SÍ existe.
+  const run = (q, p = []) => new Promise((res, rej) => raw.run(q, p, function (e) { return e ? rej(e) : res(this); }));
+  const facId = (await get('SELECT id FROM facturas_cargadas ORDER BY id DESC LIMIT 1')).id;
+  const eC = (await alta('9490926432', { pais_destino: 'Malasia', peso_real: 1 })).body;
+  await run(`INSERT INTO factura_guias (factura_id, envio_id, numero_guia, pais, peso_facturado, costo_total, encontrada) VALUES (?, NULL, '9490926432', 'MALAYSIA', 1, NULL, 0)`, [facId]);
+  const se2 = (await J('GET', '/facturas/sin-envio?todo=1')).body;
+  const fila9 = (se2.guias || []).find((g) => g.numero_guia === '9490926432');
+  check('importe no leído con el envío cargado: motivo importe_no_leido y trae el envío', fila9 && fila9.motivo === 'importe_no_leido' && fila9.envio_id === eC.id, JSON.stringify(fila9));
+  const cruce = await J('POST', '/facturas/sin-envio/cruzar');
+  const se3 = (await J('GET', '/facturas/sin-envio?todo=1')).body;
+  const eC2 = await get('SELECT costo_facturado, estado_revision FROM envios WHERE id = ?', [eC.id]);
+  check('"Cruzar con Salidas" NO la esconde: sin importe no hay nada que pasarle al envío', cruce.status === 200 && (se3.guias || []).some((g) => g.numero_guia === '9490926432') && eC2.costo_facturado === null, JSON.stringify({ c: cruce.body, e: eC2 }));
+  // Y una con importe cuyo envío se carga después por fuera del cruce automático: sin_cruzar.
+  await run(`INSERT INTO factura_guias (factura_id, envio_id, numero_guia, pais, peso_facturado, costo_total, encontrada) VALUES (?, NULL, '5900911601', 'PANAMA', 10.5, 167.88, 0)`, [facId]);
+  const eD = (await alta('5900911601', { pais_destino: 'Panamá', peso_real: 10.5 })).body;
+  const eD2 = await get('SELECT costo_facturado FROM envios WHERE id = ?', [eD.id]);
+  check('con importe, al cargar el envío se cruza sola y le pasa el costo 167.88', eD.id && cerca(eD2.costo_facturado, 167.88), JSON.stringify(eD2));
 
   console.log(`\n${ok} pasaron · ${fail} fallaron`);
   await new Promise((r) => raw.close(r));
