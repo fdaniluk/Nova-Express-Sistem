@@ -124,8 +124,10 @@ function all(q, p = []) { return new Promise((res, rej) => { const d = new sqlit
     await page.click('.tab[data-tab="sinenvio"]'); await esperar(1200);
     check('la pestaña lista la guía 9900CRUCE77 y tiene el botón "Cruzar con Salidas"', /9900CRUCE77/.test(await page.textContent('#fac-sinenvio-body')) && !!(await page.$('#btn-sinenvio-cruzar')));
     // Elegir qué cruzar (09/12/2026): sin envío no hay tilde y el botón está apagado.
-    check('   sin envío para esa guía: no tiene tilde, dice el motivo y el botón está apagado',
-      (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk')).length === 0 && (await page.isDisabled('#btn-sinenvio-cruzar')) && (await page.isDisabled('#fac-sinenvio-todas')));
+    check('   sin envío para esa guía: el tilde se ve pero apagado, dice el motivo y el botón está apagado',
+      (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk')).length === 1 && (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk:disabled')).length === 1
+      && /No hay ningún envío cargado/.test(await page.getAttribute('#fac-sinenvio-body .fac-sinenvio-chk', 'title')) && /No hay ningún envío cargado/.test(await page.textContent('#fac-sinenvio-body'))
+      && (await page.isDisabled('#btn-sinenvio-cruzar')) && (await page.isDisabled('#fac-sinenvio-todas')));
     await sql("UPDATE envios SET numero_guia = '9900CRUCE77' WHERE id = ?", [e3.id]);
     await sql('UPDATE envios SET costo_facturado = NULL, peso_facturado = NULL WHERE id = ?', [e3.id]);
     // Y una segunda guía con envío, que NO se va a tildar.
@@ -133,7 +135,7 @@ function all(q, p = []) { return new Promise((res, rej) => { const d = new sqlit
     await sql("INSERT INTO factura_guias (factura_id, envio_id, numero_guia, pais, peso_facturado, neto, total_recargos, costo_total, cargos_json, encontrada) VALUES (?, NULL, '9900CRUCE88', 'Chile', 3, 90, 0, 90, '[]', 0)", [fOtra.lastID]);
     await page.click('#btn-sinenvio-reload'); await esperar(1200);
     check('   con los envíos cargados aparecen dos tildes, sin marcar, y el aviso "tildala"',
-      (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk')).length === 2 && (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk:checked')).length === 0
+      (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk:not(:disabled)')).length === 2 && (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk:checked')).length === 0
       && (await page.isDisabled('#btn-sinenvio-cruzar')) && /tildala y tocá/.test(await page.textContent('#fac-sinenvio-body')));
     await page.check('#fac-sinenvio-todas'); await esperar(150);
     check('   el tilde de la cabecera las elige todas y el botón las cuenta (2)', (await page.$$('#fac-sinenvio-body .fac-sinenvio-chk:checked')).length === 2 && /\(2\)/.test(await page.textContent('#btn-sinenvio-cruzar')), await page.textContent('#btn-sinenvio-cruzar'));

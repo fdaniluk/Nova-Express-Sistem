@@ -52,7 +52,7 @@
       pintarBotonCruzar();
     });
     document.getElementById('fac-sinenvio-todas')?.addEventListener('change', (ev) => {
-      document.querySelectorAll('#fac-sinenvio-body .fac-sinenvio-chk').forEach((chk) => {
+      document.querySelectorAll('#fac-sinenvio-body .fac-sinenvio-chk:not(:disabled)').forEach((chk) => {
         chk.checked = ev.target.checked;
         const id = Number(chk.dataset.id);
         if (chk.checked) sinEnvioElegidas.add(id); else sinEnvioElegidas.delete(id);
@@ -607,7 +607,7 @@
   function pintarBotonCruzar() {
     const btn = document.getElementById('btn-sinenvio-cruzar');
     const todas = document.getElementById('fac-sinenvio-todas');
-    const chks = [...document.querySelectorAll('#fac-sinenvio-body .fac-sinenvio-chk')];
+    const chks = [...document.querySelectorAll('#fac-sinenvio-body .fac-sinenvio-chk:not(:disabled)')];
     const n = sinEnvioElegidas.size;
     if (btn) {
       btn.disabled = n === 0;
@@ -622,6 +622,13 @@
   // Por qué una guía está en "Sin envío" (09/12/2026). Antes todas se veían igual, y una guía
   // cuyo envío SÍ estaba cargado (pero de la factura no se había podido leer el importe)
   // parecía un envío que no existía.
+  // El tilde se ve en TODAS las filas (09/12/2026, pedido de Felipe): en las que no se pueden
+  // cruzar va apagado, con el motivo al pasar el mouse y escrito debajo del costo.
+  function porQueNoSeCruza(g) {
+    if (g.motivo === 'importe_no_leido') return 'No se pudo leer el importe en la factura: volvé a cargar el PDF con "sobreescribir".';
+    if (g.motivo === 'envio_no_volo') return 'El envío está cargado, pero figura como que no voló.';
+    return 'No hay ningún envío cargado con esta guía.';
+  }
   function motivoSinEnvio(g) {
     if (g.motivo === 'importe_no_leido') {
       return `<div class="em" style="font-size:11px;color:#b45309;white-space:normal">No se pudo leer el importe en la factura.${g.envio_id ? ' El envío está cargado.' : ''} Volvé a cargar el PDF con "sobreescribir".</div>`;
@@ -631,6 +638,9 @@
     }
     if (g.motivo === 'envio_no_volo') {
       return '<div class="em" style="font-size:11px;color:#b45309;white-space:normal">El envío está cargado, pero figura como que no voló.</div>';
+    }
+    if (g.motivo === 'sin_envio') {
+      return '<div class="em" style="font-size:11px;white-space:normal">No hay ningún envío cargado con esta guía.</div>';
     }
     return '';
   }
@@ -688,7 +698,9 @@
       }
 
       tbody.innerHTML = guias.map((g) => `<tr>
-        <td>${g.cruzable ? `<input type="checkbox" class="fac-sinenvio-chk" data-id="${g.id}" aria-label="Cruzar la guía ${esc(g.numero_guia)}">` : ''}</td>
+        <td>${g.cruzable
+          ? `<input type="checkbox" class="fac-sinenvio-chk" data-id="${g.id}" title="Elegir para cruzar con Salidas" aria-label="Cruzar la guía ${esc(g.numero_guia)}">`
+          : `<input type="checkbox" class="fac-sinenvio-chk" disabled title="${esc(porQueNoSeCruza(g))}" aria-label="La guía ${esc(g.numero_guia)} no se puede cruzar: ${esc(porQueNoSeCruza(g))}">`}</td>
         <td class="mono">${esc(g.numero_guia)}</td>
         <td>${courierChip(g.courier)}</td>
         <td>${esc(g.factura || '')}${g.tipo === 'impuestos' ? ' <span class="fac-chip-imp">impuestos DDP</span>' : ''}<div class="em" style="font-size:11px">${g.fecha_factura ? NovaUtils.formatDate(g.fecha_factura) : ''}</div></td>
