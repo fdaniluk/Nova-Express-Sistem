@@ -725,12 +725,20 @@
   // Flete + Fuel nuestro vs el que facturó UPS (06/10): el renglón de la guía en la factura.
   // Rojo cuando UPS cobró más de USD 2 por encima de lo calculado. Sin dato de factura
   // (cargada antes del 05/10) no se compara.
+  // (09/12/2026) La "Diferencia de fuel" ya cargada como cargo posterior cuenta: si cubre la
+  // diferencia, la celda deja de estar en rojo (antes seguía roja aunque ya estuviera cobrada).
+  function esCargoFuel(c) {
+    return !!c && (c.tipo === 'fuel' || /^\s*(diferencia\s+(de\s+)?)?(fuel|combustible)\b/i.test(String(c.label || '')));
+  }
   function difFleteFuel(e, isFirst) {
     if (!isFirst || e.flete_fuel_ups == null || e.flete_fuel == null) return { rojo: false, title: '' };
     const dif = Math.round((Number(e.flete_fuel_ups) - Number(e.flete_fuel)) * 100) / 100;
+    const cargado = sumaCargos(cargosVig(e).filter(esCargoFuel));
+    const resto = Math.round((dif - cargado) * 100) / 100;
     const sign = dif > 0 ? '+' : '';
-    const title = `Flete+Fuel facturado por UPS ${Number(e.flete_fuel_ups).toFixed(2)} vs calculado ${Number(e.flete_fuel).toFixed(2)} (${sign}${dif.toFixed(2)} USD)`;
-    return { rojo: dif >= 2, title };
+    const title = `Flete+Fuel facturado por UPS ${Number(e.flete_fuel_ups).toFixed(2)} vs calculado ${Number(e.flete_fuel).toFixed(2)} (${sign}${dif.toFixed(2)} USD)`
+      + (cargado > 0 ? ` · ya cargado como diferencia de fuel: ${cargado.toFixed(2)} USD` : '');
+    return { rojo: resto >= 2, title };
   }
   function fleteFuelUpsCellHtml(e, isFirst) {
     if (!isFirst) return '';

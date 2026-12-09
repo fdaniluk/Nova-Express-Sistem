@@ -59,6 +59,20 @@ function check(nombre, cond, det) {
   check('fuel facturado menor: a favor nuestro, no avisa', a.length === 0);
   a = detectarAnomalias(envioFuel, { cargos: [], peso_facturado: 8, fuel_facturado: null });
   check('factura vieja sin fuel discriminado: no compara', a.length === 0);
+  // (09/12/2026) La "Diferencia de fuel" ya cargada cubre la tarjeta: es lo que crea
+  // "Cobrar al cliente". Antes la tarjeta volvía apenas se guardaba el cargo.
+  a = detectarAnomalias({ ...envioFuel, cargos_posteriores: [{ tipo: 'fuel', label: 'Diferencia de fuel', monto: 6, estado: 'pendiente' }] }, { cargos: [], peso_facturado: 8, fuel_facturado: 26 });
+  check('cargo "Diferencia de fuel" por los 6 → la tarjeta de fuel desaparece', a.length === 0, JSON.stringify(a));
+  a = detectarAnomalias({ ...envioFuel, cargos_posteriores: [{ tipo: 'otro', label: 'Fuel', monto: 6, estado: 'liquidado' }] }, { cargos: [], peso_facturado: 8, fuel_facturado: 26 });
+  check('también un cargo "Otro" llamado Fuel (los de antes de que existiera el tipo)', a.length === 0, JSON.stringify(a));
+  a = detectarAnomalias({ ...envioFuel, cargos_posteriores: [{ tipo: 'fuel', monto: 6, estado: 'anulado' }] }, { cargos: [], peso_facturado: 8, fuel_facturado: 26 });
+  check('un cargo de fuel anulado no cubre: la tarjeta sigue', a.length === 1 && a[0].tipo === 'fuel' && a[0].dif === 6);
+  a = detectarAnomalias({ ...envioFuel, cargos_posteriores: [{ tipo: 'fuel', monto: 2, estado: 'pendiente' }] }, { cargos: [], peso_facturado: 8, fuel_facturado: 26 });
+  check('cargo parcial (2 de 6): la tarjeta queda por lo que falta (+4) y dice lo ya cargado', a.length === 1 && a[0].dif === 4 && /ya cargado USD 2\.00 \(\+4\.00\)/.test(a[0].texto), JSON.stringify(a));
+  a = detectarAnomalias({ ...envioFuel, cargos_posteriores: [{ tipo: 'fuel', monto: 5, estado: 'pendiente' }] }, { cargos: [], peso_facturado: 8, fuel_facturado: 26 });
+  check('si lo que falta es menos de USD 2, no avisa', a.length === 0);
+  a = detectarAnomalias({ ...envioFuel, cargos_posteriores: [{ tipo: 'manejo', monto: 6, estado: 'pendiente' }, { tipo: 'otro', label: 'Vía Cargo', monto: 6, estado: 'pendiente' }] }, { cargos: [], peso_facturado: 8, fuel_facturado: 26 });
+  check('un cargo de otra cosa no tapa la diferencia de fuel', a.length === 1 && a[0].tipo === 'fuel' && a[0].dif === 6, JSON.stringify(a));
 
   a = detectarAnomalias({ ...envio, entrega: 'extendida' }, { cargos: [{ nombre: 'Extended Area Surcharge Destination', monto: 32 }], peso_facturado: 8 });
   check('zona de entrega marcada "extendida" en el envío cubre el recargo aunque no tenga monto', a.length === 0, JSON.stringify(a));

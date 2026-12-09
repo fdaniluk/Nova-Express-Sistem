@@ -178,12 +178,21 @@ function detectarAnomalias(envio, factura) {
 
   // Fuel: el que cobró UPS (columna de la factura) contra el que el sistema calculó al
   // costo (envios.fuel). Solo cuando vino más caro, mismo umbral que los recargos.
+  //
+  // (09/12/2026, administración) La "Diferencia de fuel" que la oficina ya cargó como cargo
+  // posterior CUENTA: es justo lo que crea "Cobrar al cliente" desde esta tarjeta. Antes no
+  // se descontaba, así que el aviso volvía a aparecer apenas se guardaba el cargo y no se
+  // iba nunca (8 de los 14 envíos con ese cargo seguían con la tarjeta). Mismo criterio que
+  // envio-cargos.model.js (esFuel): por tipo, o un "Otro" llamado Fuel / Combustible.
   const ffac = Number(factura.fuel_facturado);
   const fsys = Number(envio.fuel);
   if (ffac > 0 && fsys > 0) {
-    const dif = r2(ffac - fsys);
+    const fuelCargado = r2(cargosPost
+      .filter((c) => c.tipo === 'fuel' || /^\s*(diferencia\s+(de\s+)?)?(fuel|combustible)\b/i.test(String(c.label || '')))
+      .reduce((s, c) => s + (Number(c.monto) || 0), 0));
+    const dif = r2(ffac - fsys - fuelCargado);
     if (dif >= DIF_MIN_USD && (dif / fsys) * 100 >= DIF_MIN_PCT) {
-      out.push({ tipo: 'fuel', label: 'Fuel', facturado: ffac, previsto: fsys, dif, clase: 'mas_caro', texto: `Fuel: facturado USD ${ffac.toFixed(2)}, calculado USD ${fsys.toFixed(2)} (+${dif.toFixed(2)})` });
+      out.push({ tipo: 'fuel', label: 'Fuel', facturado: ffac, previsto: r2(fsys + fuelCargado), dif, clase: 'mas_caro', texto: `Fuel: facturado USD ${ffac.toFixed(2)}, calculado USD ${fsys.toFixed(2)}${fuelCargado > 0 ? ` · ya cargado USD ${fuelCargado.toFixed(2)}` : ''} (+${dif.toFixed(2)})` });
     }
   }
 
