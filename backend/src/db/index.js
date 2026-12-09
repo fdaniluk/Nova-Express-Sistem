@@ -734,6 +734,8 @@ async function migrateFacturaGuias() {
   // se descartaban. Sirven para el cruce "fuel cargado vs fuel facturado". NULL en lo viejo.
   if (!cols.includes('flete_facturado')) await dbApi.exec('ALTER TABLE factura_guias ADD COLUMN flete_facturado REAL');
   if (!cols.includes('fuel_facturado')) await dbApi.exec('ALTER TABLE factura_guias ADD COLUMN fuel_facturado REAL');
+  // Fuel que UPS no facturó en esa guía (09/12/2026): NULL en las guías que sí traen fuel.
+  if (!cols.includes('fuel_no_cobrado')) await dbApi.exec('ALTER TABLE factura_guias ADD COLUMN fuel_no_cobrado REAL');
 
   // Totales de la cabecera de la factura. El parser ya los calcula (total declarado en
   // el pie del PDF, subtotal antes de percepciones, y la percepción que se repartió),

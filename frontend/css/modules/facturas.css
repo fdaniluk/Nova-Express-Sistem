@@ -83,6 +83,8 @@
 /* Contadores grandes (tiles) */
 .fac-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .7rem; }
 .fac-tiles-3 { max-width: 640px; margin-bottom: .9rem; }
+/* Tarjeta con un importe largo (fuel no facturado): ocupa dos lugares para que entre. */
+.fac-tiles .fac-resumen-item.ancho { grid-column: span 2; }
 .fac-resumen-item, .fac-tile { border: 1px solid var(--color-border); border-radius: 10px; padding: .7rem .85rem; background: #fff; }
 .fac-resumen-val, .fac-tile-v { font-size: 1.6rem; font-weight: 700; line-height: 1.1; color: var(--color-primary); font-variant-numeric: tabular-nums; }
 .fac-resumen-lbl, .fac-tile-l { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--color-muted); margin-top: .2rem; }

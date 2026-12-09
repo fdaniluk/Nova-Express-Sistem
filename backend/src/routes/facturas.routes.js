@@ -248,6 +248,11 @@ router.post('/cargar', subirPdf, async (req, res, next) => {
       // lo previsto, o con otro peso. Van a la bandeja de revisión y se listan en el resumen.
       con_anomalias: 0,
       anomalias_lista: [],
+      // Fuel que UPS no facturó (09/12): guías que vinieron sin la columna de combustible
+      // y cuánto fuel les hubiera correspondido. Informativo: no cambia ningún costo.
+      sin_fuel: (extraido.sin_fuel && extraido.sin_fuel.guias) || 0,
+      fuel_no_cobrado: (extraido.sin_fuel && extraido.sin_fuel.fuel_no_cobrado) || 0,
+      sin_fuel_lista: (extraido.sin_fuel && extraido.sin_fuel.lista) || [],
     };
     // Solo impuestos: ids de envíos a los que hay que pegarles el id de la factura, que
     // recién existe después de insertar la cabecera (más abajo).
@@ -463,8 +468,8 @@ router.post('/cargar', subirPdf, async (req, res, next) => {
         const g = d.guia;
         await db.prepare(`
           INSERT OR IGNORE INTO factura_guias
-            (factura_id, envio_id, numero_guia, pais, peso_facturado, neto, total_recargos, percepcion, costo_total, cargos_json, encontrada, flete_facturado, fuel_facturado)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (factura_id, envio_id, numero_guia, pais, peso_facturado, neto, total_recargos, percepcion, costo_total, cargos_json, encontrada, flete_facturado, fuel_facturado, fuel_no_cobrado)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           facturaId,
           d.envio_id,
@@ -478,7 +483,8 @@ router.post('/cargar', subirPdf, async (req, res, next) => {
           JSON.stringify(g.cargos ?? []),
           d.encontrada,
           g.flete_neto ?? null,
-          g.fuel ?? null
+          g.fuel ?? null,
+          g.fuel_no_cobrado ?? null
         );
       }
     });

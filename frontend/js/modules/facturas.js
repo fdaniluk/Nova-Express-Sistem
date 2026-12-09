@@ -180,6 +180,7 @@
     hide('fac-resumen');
     hide('fac-no-enc');
     hide('fac-anom');
+    hide('fac-sinfuel');
     hide('fac-reconc');
     hide('fac-advert');
     hide('fac-lote');
@@ -405,6 +406,7 @@
           <td>${num(r.guardadas)}</td>
           <td>${num(r.no_encontradas)}</td>
           <td>${r.con_anomalias ? `<span class="fac-chip-anom">⚠ ${r.con_anomalias}</span>` : (r.con_anomalias === 0 ? '0' : '—')}</td>
+          <td>${r.sin_fuel ? `${r.sin_fuel} · ${NovaUtils.formatMoney(r.fuel_no_cobrado)}` : (r.sin_fuel === 0 ? '0' : '—')}</td>
           <td>${esc(LOTE_ESTADOS[f.estado] || f.estado)}${f.motivo ? ': ' + esc(f.motivo) : ''}</td>
         </tr>`;
     }).join('');
@@ -413,6 +415,9 @@
       const todas = [];
       for (const f of loteFilas) for (const a of ((f.res && f.res.anomalias_lista) || [])) todas.push({ ...a, factura: f.res.numero_factura });
       renderAnomalias(todas);
+      const sinFuel = [];
+      for (const f of loteFilas) for (const g of ((f.res && f.res.sin_fuel_lista) || [])) sinFuel.push({ ...g, factura: f.res.numero_factura });
+      renderSinFuel(sinFuel);
     }
   }
 
@@ -454,6 +459,35 @@
         <td>${verEnSalidas(g.numero_guia)}</td>
       </tr>`).join('');
     show('fac-anom');
+  }
+
+  // Fuel que UPS no facturó (09/12/2026, pedido de Felipe): guías que vinieron sin la columna
+  // de combustible. Se muestra cuántas son y cuánto fuel les hubiera correspondido: el % que
+  // UPS usó esa semana × (flete + recargos que llevan fuel). Es informativo: el costo de la
+  // guía es el de la factura, no cambia.
+  function renderSinFuel(lista) {
+    const l = Array.isArray(lista) ? lista : [];
+    if (!l.length) { hide('fac-sinfuel'); return; }
+    const total = Math.round(l.reduce((s, g) => s + (Number(g.fuel_no_cobrado) || 0), 0) * 100) / 100;
+    const sinPct = l.filter((g) => g.fuel_no_cobrado == null).length;
+    document.getElementById('fac-sinfuel-titulo').textContent =
+      `${l.length} guía${l.length > 1 ? 's' : ''} sin fuel · UPS no facturó ${NovaUtils.formatMoney(total)} de combustible`;
+    document.getElementById('fac-sinfuel-nota').textContent =
+      'UPS las facturó solo con el flete, sin el recargo de combustible. El importe es lo que les hubiera correspondido: el % de esa semana por el flete y los recargos que llevan fuel.'
+      + (sinPct ? ` En ${sinPct} no se pudo saber el % de la semana (no hay otra guía cercana con fuel).` : '');
+    const num = (v) => (v == null ? '—' : Number(v).toFixed(2));
+    document.getElementById('fac-sinfuel-body').innerHTML = l.map((g) => `
+      <tr>
+        <td class="mono">${esc(g.numero_guia)}</td>
+        <td class="mono">${esc(g.factura || '')}</td>
+        <td>${esc(g.pais || '')}</td>
+        <td class="num">${g.peso == null ? '—' : esc(String(g.peso))}</td>
+        <td class="num">${num(g.base)}</td>
+        <td class="num">${g.pct == null ? '—' : esc(String(g.pct)) + ' %'}</td>
+        <td class="num"><strong>${num(g.fuel_no_cobrado)}</strong></td>
+        <td>${verEnSalidas(g.numero_guia)}</td>
+      </tr>`).join('');
+    show('fac-sinfuel');
   }
 
   // Factura de IMPUESTOS DDP (03/09/2026): UPS factura aparte los impuestos de destino de
@@ -498,11 +532,17 @@
       ${contadorExtra(res.errores, 'Con error')}
       ${contadorExtra(res.no_ddp, 'Sin tilde DDP')}
       ${contadorExtra(res.con_anomalias, 'Con cargos no previstos')}
+      ${res.sin_fuel ? `
+      <div class="fac-resumen-item ancho" id="fac-tile-sinfuel" title="Fuel que UPS no facturó en ${res.sin_fuel} guía${res.sin_fuel > 1 ? 's' : ''} de esta factura">
+        <div class="fac-resumen-val ok">${NovaUtils.formatMoney(res.fuel_no_cobrado)}</div>
+        <div class="fac-resumen-lbl">Fuel no facturado (${res.sin_fuel} guía${res.sin_fuel > 1 ? 's' : ''})</div>
+      </div>` : ''}
     `;
     show('fac-resumen');
     const sub = document.getElementById('fac-resultado-sub');
     if (sub) sub.textContent = [res.numero_factura ? `factura ${res.numero_factura}` : '', res.courier || '', res.fecha_factura ? NovaUtils.formatDate(res.fecha_factura) : ''].filter(Boolean).join(' · ');
     renderAnomalias((res.anomalias_lista || []).map((a) => ({ ...a, factura: res.numero_factura })));
+    renderSinFuel((res.sin_fuel_lista || []).map((g) => ({ ...g, factura: res.numero_factura })));
 
     // El backend ya devolvía estos datos; la pantalla no los mostraba.
     renderReconciliacion(res.reconciliacion);
@@ -1010,7 +1050,7 @@
 
   // Lo que vive adentro del paso 2 ("Resultado de la carga"): mostrar cualquiera de estos
   // destapa el paso entero (estética 08/10/2026).
-  const EN_RESULTADO = new Set(['fac-resumen', 'fac-reconc', 'fac-advert', 'fac-anom', 'fac-no-enc', 'fac-lote']);
+  const EN_RESULTADO = new Set(['fac-resumen', 'fac-reconc', 'fac-advert', 'fac-anom', 'fac-sinfuel', 'fac-no-enc', 'fac-lote']);
   function show(id) {
     document.getElementById(id).classList.remove('hidden');
     if (EN_RESULTADO.has(id)) { const r = document.getElementById('fac-resultado'); if (r) r.classList.remove('hidden'); }

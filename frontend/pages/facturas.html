@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/facturas.css?v=20261203a">
+  <link rel="stylesheet" href="../css/modules/facturas.css?v=20261209a">
 </head>
 <body>
 <div class="app-layout">
@@ -171,7 +171,7 @@
             <div class="fac-no-enc fac-lote hidden" id="fac-lote">
               <div class="fac-no-enc-title" id="fac-lote-titulo"></div>
               <table class="fac-table fac-no-enc-table">
-                <thead><tr><th>Archivo</th><th>Factura</th><th class="num">Guías</th><th class="num">Cruzadas</th><th class="num">Sin envío</th><th class="num">No previstos</th><th>Resultado</th></tr></thead>
+                <thead><tr><th>Archivo</th><th>Factura</th><th class="num">Guías</th><th class="num">Cruzadas</th><th class="num">Sin envío</th><th class="num">No previstos</th><th>Sin fuel</th><th>Resultado</th></tr></thead>
                 <tbody id="fac-lote-body"></tbody>
               </table>
             </div>
@@ -192,6 +192,17 @@
                   <table class="fac-table fac-no-enc-table">
                     <thead><tr><th>Guía</th><th>Factura</th><th>País</th><th>Qué facturó de más</th><th></th></tr></thead>
                     <tbody id="fac-anom-body"></tbody>
+                  </table>
+                </div>
+
+                <!-- Fuel que UPS no facturó (09/12/2026): guías que vinieron sin la columna de
+                     combustible, con lo que les hubiera correspondido. Informativo. -->
+                <div class="fac-no-enc fac-anom hidden" id="fac-sinfuel">
+                  <div class="fac-seccion-titulo"><h4 id="fac-sinfuel-titulo">Guías sin fuel</h4><span class="em">no cambia el costo de la guía: es plata que UPS no cobró</span></div>
+                  <p class="fac-anom-nota" id="fac-sinfuel-nota"></p>
+                  <table class="fac-table fac-no-enc-table">
+                    <thead><tr><th>Guía</th><th>Factura</th><th>País</th><th class="num">Kg</th><th class="num">Flete y recargos</th><th class="num">% de la semana</th><th class="num">Fuel no facturado</th><th></th></tr></thead>
+                    <tbody id="fac-sinfuel-body"></tbody>
                   </table>
                 </div>
 
@@ -364,6 +375,6 @@
 <script src="/js/auth-guard.js?v=20261201a"></script>
 <script src="../js/api.js?v=20261209a"></script>
 <script src="../js/main.js?v=20261104a"></script>
-<script src="../js/modules/facturas.js?v=20261209c"></script>
+<script src="../js/modules/facturas.js?v=20261209d"></script>
 </body>
 </html>

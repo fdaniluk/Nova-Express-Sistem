@@ -1,4 +1,5 @@
 const pdfParse = require('pdf-parse');
+const { calcularFuelNoCobrado, pctDeColumnas } = require('../utils/fuel-no-cobrado');
 
 // ─── Parseo de importes ──────────────────────────────────────────────────────
 //
@@ -213,6 +214,8 @@ function extraerFacturaUPSDesdeTexto(texto) {
         tracking: trackingMatch[1],
         peso: parseImporte(trackingMatch[2]),
         pais: trackingMatch[3],
+        // Fecha de la guía (09/12): la semana define el % de fuel que usó UPS.
+        fecha_guia: (line.match(/Kg\s+\w+\s+(\d{2}\/\d{2}\/\d{4})\s/) || [])[1] || null,
         neto: null,
         cargos: [],
       };
@@ -239,6 +242,12 @@ function extraerFacturaUPSDesdeTexto(texto) {
         if (nums.length >= 4 && nums.every((n) => n != null)) {
           current.flete_neto = r2(nums[0] + nums[1]);
           current.fuel = r2(nums[2] + nums[3]);
+          // % de fuel de la guía (09/12): descuento del fuel ÷ descuento del flete.
+          current.fuel_pct = pctDeColumnas(nums[1], nums[3]);
+        } else if (nums.length === 2 && nums.every((n) => n != null)) {
+          // Dos columnas = UPS facturó el flete SIN fuel (09/12). Se marca para poder
+          // decir cuánto fuel no cobró; el costo de la guía no cambia.
+          current.sin_fuel = true;
         }
         state = 'neto';
       }
@@ -339,6 +348,9 @@ function extraerFacturaUPSDesdeTexto(texto) {
       neto: g.neto,
       flete_neto: g.flete_neto ?? null,
       fuel: g.fuel ?? null,
+      fecha_guia: g.fecha_guia ?? null,
+      fuel_pct: g.fuel_pct ?? null,
+      sin_fuel: !!g.sin_fuel,
       total_recargos,
       costo_total,
       // Desglose de recargos por tipo (Additional Handling, Large Package, etc.).
@@ -424,11 +436,16 @@ function extraerFacturaUPSDesdeTexto(texto) {
     });
   }
 
+  // Fuel que UPS no facturó (09/12): marca cada guía sin fuel con lo que le hubiera
+  // correspondido y arma el resumen. Solo informa: no toca el costo de ninguna guía.
+  const sin_fuel = calcularFuelNoCobrado(resultado);
+
   return {
     tipo: 'flete',
     numero_factura,
     fecha_factura,
     guias: resultado,
+    sin_fuel,
     total_declarado,
     subtotal_factura,
     suma_guias,
