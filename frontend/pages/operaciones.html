@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/operaciones.css?v=20260924a">
+  <link rel="stylesheet" href="../css/modules/operaciones.css?v=20261210a">
 </head>
 <body>
 <div class="app-layout">
@@ -139,6 +139,15 @@
           <label for="suelto-titulo">Descripción (ej: "Impo 3 cajas repuestos")</label>
           <input type="text" id="suelto-titulo" maxlength="120">
         </div>
+        <!-- Courier con el que sale (10/12): el mismo dato que se declara en Pickups. -->
+        <div class="form-group op-fs-courier">
+          <label for="suelto-courier">Courier</label>
+          <select id="suelto-courier">
+            <option value="">— Sin especificar —</option>
+            <option value="DHL">DHL</option>
+            <option value="UPS">UPS</option>
+          </select>
+        </div>
         <button type="button" class="btn btn-primary" id="btn-crear-suelto">Agregar al día</button>
         <button type="button" class="btn btn-secondary" id="btn-cancelar-suelto">Cancelar</button>
       </div>
@@ -163,6 +172,6 @@
 <script src="/js/auth-guard.js?v=20261201a"></script>
 <script src="../js/api.js?v=20261110a"></script>
 <script src="../js/main.js?v=20261104a"></script>
-<script src="../js/modules/operaciones.js?v=20261006a"></script>
+<script src="../js/modules/operaciones.js?v=20261210a"></script>
 </body>
 </html>

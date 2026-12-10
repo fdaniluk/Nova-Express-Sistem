@@ -225,6 +225,16 @@
 
   const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
 
+  // Courier con el que sale el envío (10/12/2026, pedido de Felipe): es el que se declara
+  // en Pickups, con la misma etiqueta, para que operaciones sepa con quién arma la guía
+  // sin ir a mirar la otra pantalla. Si no se declaró, no se muestra nada.
+  function courierBadgeHtml(courier) {
+    const c = String(courier || '').toUpperCase().trim();
+    if (c === 'DHL') return '<span class="courier-badge courier-badge-dhl" title="Sale por DHL">DHL</span>';
+    if (c === 'UPS') return '<span class="courier-badge courier-badge-ups" title="Sale por UPS">UPS</span>';
+    return '';
+  }
+
   function renderCardPickupStandalone(pickup, esRezagado) {
     const despachado = pickupDespachado(pickup);
     const sc = estadoPickup(pickup);
@@ -256,6 +266,7 @@
       <div class="op-main">
         <div class="op-top">
           <span class="op-cliente">${escHtml(pickup.cliente_nombre)}</span>
+          ${courierBadgeHtml(pickup.courier)}
           <span class="op-estado est-${estClase}"><i></i>${est}</span>
           ${badgeRezagado}
         </div>
@@ -487,6 +498,7 @@
     form.classList.remove('hidden');
     form.style.display = 'flex';
     document.getElementById('suelto-titulo').value = '';
+    document.getElementById('suelto-courier').value = '';
     document.getElementById('suelto-titulo').focus();
   }
 
@@ -504,6 +516,7 @@
         cliente_id: Number(document.getElementById('suelto-cliente').value),
         fecha: toYMD(fechaActual),
         titulo: document.getElementById('suelto-titulo').value.trim() || null,
+        courier: document.getElementById('suelto-courier').value || null,
       });
       cerrarFormSuelto();
       await cargarDia(fechaActual);

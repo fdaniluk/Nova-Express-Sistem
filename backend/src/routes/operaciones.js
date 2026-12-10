@@ -19,7 +19,7 @@ router.get('/', async (req, res, next) => {
       .prepare(
         `SELECT id, cliente_id, cliente_nombre, direccion, fecha, hora_inicio, hora_fin, horario_pendiente, hora2_inicio, hora2_fin, estado, tipo_recoleccion, titulo,
                 check_datos, check_guia, check_proforma, check_despachado,
-                confirmado_ricardo, visto_juanqui_at, confirmado_juanqui, en_deposito_at, recolector, mostrar_en_operaciones
+                confirmado_ricardo, visto_juanqui_at, confirmado_juanqui, en_deposito_at, recolector, mostrar_en_operaciones, courier
          FROM pickups
          WHERE fecha = ?
            AND (mostrar_en_operaciones = 1 OR mostrar_en_operaciones IS NULL)
@@ -36,7 +36,7 @@ router.get('/', async (req, res, next) => {
       .prepare(
         `SELECT id, cliente_id, cliente_nombre, direccion, fecha, hora_inicio, hora_fin, horario_pendiente, hora2_inicio, hora2_fin, estado, tipo_recoleccion, titulo,
                 check_datos, check_guia, check_proforma, check_despachado,
-                confirmado_ricardo, visto_juanqui_at, confirmado_juanqui, en_deposito_at, recolector, mostrar_en_operaciones
+                confirmado_ricardo, visto_juanqui_at, confirmado_juanqui, en_deposito_at, recolector, mostrar_en_operaciones, courier
          FROM pickups
          WHERE (check_despachado = 0 OR check_despachado IS NULL)
            AND fecha < ?
@@ -96,6 +96,10 @@ router.post('/sueltos', async (req, res, next) => {
   try {
     const db = getDb();
     const { cliente_id, fecha, titulo, notas } = req.body || {};
+    // Courier con el que va a salir (10/12/2026): el mismo dato que se declara en Pickups.
+    // Un envío sin pickup no pasa por esa pantalla, así que se puede declarar acá. Opcional.
+    const courierIn = String((req.body || {}).courier || '').toUpperCase().trim();
+    const courier = courierIn === 'DHL' || courierIn === 'UPS' ? courierIn : null;
     if (!cliente_id || !fecha) {
       return res.status(400).json({ error: 'cliente_id y fecha son obligatorios' });
     }
@@ -114,10 +118,10 @@ router.post('/sueltos', async (req, res, next) => {
       .prepare(
         `INSERT INTO pickups
            (cliente_id, cliente_nombre, direccion, fecha, hora_inicio, hora_fin, notas,
-            tipo_recoleccion, estado, titulo, mostrar_en_operaciones)
-         VALUES (?, ?, '—', ?, '00:00', '00:00', ?, 'ninguna', 'sin_recoleccion', ?, 1)`
+            tipo_recoleccion, estado, titulo, mostrar_en_operaciones, courier)
+         VALUES (?, ?, '—', ?, '00:00', '00:00', ?, 'ninguna', 'sin_recoleccion', ?, 1, ?)`
       )
-      .run(cliente_id, nombre, fecha, notas || null, titulo || null);
+      .run(cliente_id, nombre, fecha, notas || null, titulo || null, courier);
 
     const created = await db.prepare('SELECT * FROM pickups WHERE id = ?').get(result.lastInsertRowid);
     res.status(201).json(created);

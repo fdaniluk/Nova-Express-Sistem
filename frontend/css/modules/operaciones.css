@@ -89,6 +89,7 @@
 .op-form-suelto .form-group { margin: 0; }
 .op-fs-cliente { min-width: 240px; }
 .op-fs-desc { flex: 1; min-width: 220px; }
+.op-fs-courier { min-width: 150px; }
 .op-form-suelto select,
 .op-form-suelto input { width: 100%; }
 
@@ -269,6 +270,20 @@
   gap: 0.55rem;
   flex-wrap: wrap;
 }
+
+/* Etiqueta del courier con el que sale el envío (10/12/2026): la misma de Pickups. */
+.courier-badge {
+  display: inline-block;
+  padding: 0.1rem 0.42rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.courier-badge-dhl { background: #FFCC00; color: #CC0000; }
+.courier-badge-ups { background: #351C15; color: #FFB500; }
 
 .op-cliente {
   font-weight: 700;
