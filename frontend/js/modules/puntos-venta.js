@@ -11,8 +11,44 @@
   const $ = (id) => document.getElementById(id);
   const alertBox = $('alert-box');
   const usd = (n) => 'US$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const num = (n, d = 1) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: d });
+  const num = (n, d = 2) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: d });
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ── Campos de número (10/12/2026) ─────────────────────────────────────────────────
+  // Un interesado que probaba la demostración avisó que "no lo dejaba poner decimales". Los
+  // campos eran <input type="number">, y ahí cada navegador hace lo que quiere con la coma:
+  // con el navegador en inglés, "12,5" quedaba como 125 (¡diez veces más!) sin avisar, y en
+  // el teclado del celular las medidas ni siquiera tenían tecla de coma. Ahora son campos de
+  // texto que controla esta pantalla: aceptan coma o punto, los muestran siempre como coma
+  // (así el vendedor ve cómo se va a leer) y no dejan entrar nada que no sea un número.
+  //   data-dec = cuántos decimales admite el campo (0 = solo enteros).
+  function limpiaNumero(texto, dec, pegado) {
+    let t = String(texto == null ? '' : texto).replace(/[^\d.,]/g, '');
+    let i = t.search(/[.,]/);
+    if (i === -1) return t;
+    // Al PEGAR un número con las dos marcas ("1.234,56" o "1,234.56") la última es la de los
+    // decimales y las otras son de miles. Tipeando, vale la primera y las demás se ignoran.
+    if (pegado && t.includes(',') && t.includes('.')) i = Math.max(t.lastIndexOf(','), t.lastIndexOf('.'));
+    const ent = t.slice(0, i).replace(/[.,]/g, '');
+    const frac = t.slice(i + 1).replace(/[.,]/g, '').slice(0, dec);
+    return dec > 0 ? `${ent},${frac}` : ent;
+  }
+  function alTipearNumero(e) {
+    const i = e.target;
+    const dec = Number(i.dataset.dec) || 0;
+    const pegado = e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop';
+    const limpio = limpiaNumero(i.value, dec, pegado);
+    if (limpio === i.value) return;
+    // El cursor queda donde estaba (si se corrige algo en el medio no salta al final).
+    const pos = limpiaNumero(i.value.slice(0, i.selectionStart == null ? i.value.length : i.selectionStart), dec, false).length;
+    i.value = limpio;
+    try { i.setSelectionRange(Math.min(pos, limpio.length), Math.min(pos, limpio.length)); } catch (ex) { /* sin selección: no pasa nada */ }
+  }
+  // Tiene que correr ANTES que los que calculan: se engancha en la fase de captura.
+  document.addEventListener('input', (e) => { if (e.target && e.target.classList && e.target.classList.contains('pdv-nro')) alTipearNumero(e); }, true);
+  // Lo que vale un campo de número (0 si está vacío).
+  const aNum = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+  const campoNumero = (clase, dec) => `<input type="text" class="pdv-nro ${clase}" data-dec="${dec}" inputmode="${dec > 0 ? 'decimal' : 'numeric'}" autocomplete="off" maxlength="9">`;
 
   let cfg = null;
   let contenido = 'paquete';
@@ -56,10 +92,10 @@
     div.className = 'pdv-bulto';
     div.innerHTML = `
       <div class="pdv-bulto-cab"><b class="pdv-bulto-titulo">Caja</b><span class="pdv-bulto-fact" hidden></span></div>
-      <label>Peso (kg)<input type="number" class="b-peso" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Largo (cm)<input type="number" class="b-largo" min="0" step="1" inputmode="numeric"></label>
-      <label>Ancho (cm)<input type="number" class="b-ancho" min="0" step="1" inputmode="numeric"></label>
-      <label>Alto (cm)<input type="number" class="b-alto" min="0" step="1" inputmode="numeric"></label>
+      <label>Peso (kg)${campoNumero('b-peso', 2)}</label>
+      <label>Largo (cm)${campoNumero('b-largo', 1)}</label>
+      <label>Ancho (cm)${campoNumero('b-ancho', 1)}</label>
+      <label>Alto (cm)${campoNumero('b-alto', 1)}</label>
       <button type="button" class="pdv-quitar" aria-label="Quitar esta caja" title="Quitar esta caja"${n === 0 ? ' hidden' : ''}>✕</button>
       <p class="pdv-estado" hidden></p>`;
     div.querySelector('.pdv-quitar').addEventListener('click', () => { div.remove(); numerar(); calcular(); });
@@ -81,10 +117,10 @@
   function leerBultos() {
     const doc = contenido === 'documento';
     return [...document.querySelectorAll('.pdv-bulto')].map((d) => ({
-      pr: parseFloat(d.querySelector('.b-peso').value) || 0,
-      l: doc ? 0 : parseFloat(d.querySelector('.b-largo').value) || 0,
-      a: doc ? 0 : parseFloat(d.querySelector('.b-ancho').value) || 0,
-      al: doc ? 0 : parseFloat(d.querySelector('.b-alto').value) || 0,
+      pr: aNum(d.querySelector('.b-peso').value),
+      l: doc ? 0 : aNum(d.querySelector('.b-largo').value),
+      a: doc ? 0 : aNum(d.querySelector('.b-ancho').value),
+      al: doc ? 0 : aNum(d.querySelector('.b-alto').value),
     }));
   }
 
@@ -191,7 +227,7 @@
 
   function calcular() {
     if (!cfg) return;
-    if (!seguroTocado) $('pdv-asegurado').checked = (parseFloat($('pdv-valor').value) || 0) >= SEGURO_DESDE;
+    if (!seguroTocado) $('pdv-asegurado').checked = aNum($('pdv-valor').value) >= SEGURO_DESDE;
     const pais = $('pdv-pais').value;
     const bultos = leerBultos();
     // Primero lo que NO se puede despachar: se avisa apenas se tipea, aunque falte el país o
@@ -203,8 +239,8 @@
     // El valor de lo que manda es OBLIGATORIO en un paquete (va a la aduana y de ahí sale el
     // seguro). Hasta que no esté cargado no se muestra precio: si aparecía antes, el vendedor
     // podía dar por buena una cotización incompleta (03/12/2026). Los documentos no llevan valor.
-    $('pdv-valor').classList.toggle('pdv-falta', contenido !== 'documento' && !(parseFloat($('pdv-valor').value) > 0));
-    if (contenido !== 'documento' && !(parseFloat($('pdv-valor').value) > 0)) {
+    $('pdv-valor').classList.toggle('pdv-falta', contenido !== 'documento' && !(aNum($('pdv-valor').value) > 0));
+    if (contenido !== 'documento' && !(aNum($('pdv-valor').value) > 0)) {
       mostrar({ falta: 'Falta el valor de lo que manda (paso 4): es obligatorio para ver el precio.' });
       return;
     }
@@ -219,7 +255,7 @@
       chip.hidden = !b; if (b) chip.textContent = `Se cobra por ${num(b.pf)} kg${b.pv > b.pr ? ' (por tamaño)' : ''}`;
     });
     const pf = Math.round(bultosProc.reduce((s, b) => s + b.pf, 0) * 1000) / 1000;
-    const valor = parseFloat($('pdv-valor').value) || 0;
+    const valor = aNum($('pdv-valor').value);
 
     const r = cotizarServicio('UPS_EXP', {
       pais, tipo: 'export', pf, fob: valor, fuelPct: 0, profitPct: 0, bultosProc, contenido,
@@ -266,9 +302,9 @@
     const partes = [];
     if (avisoDoc) partes.push(avisoDoc);
     if (porVolumen) partes.push(bultos.length === 1
-      ? `La caja pesa ${num(pesoReal)} kg pero por su tamaño ocupa ${num(bultosProc[0].pv)} kg (${bultos[0].l} × ${bultos[0].a} × ${bultos[0].al}). Se cobra el mayor de los dos.`
+      ? `La caja pesa ${num(pesoReal)} kg pero por su tamaño ocupa ${num(bultosProc[0].pv)} kg (${num(bultos[0].l)} × ${num(bultos[0].a)} × ${num(bultos[0].al)} cm). Se cobra el mayor de los dos.`
       : `Las cajas pesan ${num(pesoReal)} kg en total, pero por su tamaño facturan ${num(pf)} kg. En cada caja se cobra el mayor entre el peso y el volumen.`);
-    else if (pf !== pesoReal) partes.push(`Pesa ${num(pesoReal)} kg y se factura ${num(pf)} kg (cada caja se redondea al medio kilo siguiente).`);
+    else if (pf !== pesoReal) partes.push(`Pesa ${num(pesoReal)} kg y se factura ${num(pf)} kg (cada ${contenido === 'documento' ? 'sobre' : 'caja'} se redondea al medio kilo siguiente).`);
     if (porKilo) partes.push(`Más de ${num(pk.desde_kg)} kg se cobra por kilo: ${porKilo.kilos} kg.`);
     else if (pf < escalon) partes.push(`Factura ${num(pf)} kg y paga el escalón de ${num(escalon)} kg.`);
 
@@ -341,8 +377,8 @@
     div.className = 'pdv-item';
     div.innerHTML = `
       <label class="i-desc">Qué es<input type="text" class="pdv-texto it-desc" maxlength="140" autocomplete="off" placeholder="Ej.: remera de algodón para adulto"></label>
-      <label>Cantidad<input type="number" class="it-cant" min="1" step="1" inputmode="numeric"></label>
-      <label>Valor de cada uno (US$)<input type="number" class="it-valor" min="0" step="0.01" inputmode="decimal"></label>
+      <label>Cantidad${campoNumero('it-cant', 0)}</label>
+      <label>Valor de cada uno (US$)${campoNumero('it-valor', 2)}</label>
       <div class="pdv-item-total"><span>Total</span><b class="it-total">US$ 0,00</b></div>
       <button type="button" class="pdv-quitar" aria-label="Quitar este producto" title="Quitar este producto">✕</button>`;
     div.querySelector('.pdv-quitar').addEventListener('click', () => { if (document.querySelectorAll('.pdv-item').length > 1) div.remove(); sumarItems(); });
@@ -354,14 +390,14 @@
     return [...document.querySelectorAll('.pdv-item')].map((d) => ({
       descripcion: d.querySelector('.it-desc').value.trim(),
       cantidad: parseInt(d.querySelector('.it-cant').value, 10) || 0,
-      valor_unitario: parseFloat(d.querySelector('.it-valor').value) || 0,
+      valor_unitario: aNum(d.querySelector('.it-valor').value),
     }));
   }
 
   function sumarItems() {
     let suma = 0;
     document.querySelectorAll('.pdv-item').forEach((d) => {
-      const t = (parseInt(d.querySelector('.it-cant').value, 10) || 0) * (parseFloat(d.querySelector('.it-valor').value) || 0);
+      const t = (parseInt(d.querySelector('.it-cant').value, 10) || 0) * aNum(d.querySelector('.it-valor').value);
       suma += t;
       d.querySelector('.it-total').textContent = usd(t);
     });
@@ -460,7 +496,7 @@
     return `<div class="pdv-detalle">
       <div><h4>Quién lo manda</h4>${linea('Nombre', r.nombre)}${linea('DNI o CUIT', r.documento)}${linea('Teléfono', r.telefono)}${linea('Mail', r.email)}${linea('Dirección', `${r.direccion}, ${r.localidad} (${r.cp})`)}</div>
       <div><h4>Quién lo recibe</h4>${linea('Nombre', d.nombre)}${linea('Teléfono', d.telefono)}${linea('Mail', d.email)}${linea('Dirección', `${d.direccion}, ${d.ciudad}${d.estado ? ', ' + d.estado : ''} (${d.cp}), ${d.pais}`)}</div>
-      <div><h4>El envío</h4>${linea('Tipo', c.contenido === 'documento' ? 'Documentos' : 'Paquete')}${linea('Cajas', (c.bultos || []).map((b) => `${num(b.peso)} kg${b.largo ? ` · ${b.largo}×${b.ancho}×${b.alto} cm` : ''}`).join(' | '))}${linea('Se cobra por', `${num(c.peso_facturable)} kg`)}${linea('Motivo', p.motivo)}${linea('Nota', p.nota)}${linea('Cargó', p.usuario)}</div>
+      <div><h4>El envío</h4>${linea('Tipo', c.contenido === 'documento' ? 'Documentos' : 'Paquete')}${linea('Cajas', (c.bultos || []).map((b) => `${num(b.peso)} kg${b.largo ? ` · ${num(b.largo)}×${num(b.ancho)}×${num(b.alto)} cm` : ''}`).join(' | '))}${linea('Se cobra por', `${num(c.peso_facturable)} kg`)}${linea('Motivo', p.motivo)}${linea('Nota', p.nota)}${linea('Cargó', p.usuario)}</div>
       <div><h4>Qué hay adentro</h4>${(p.items || []).length ? p.items.map((i) => `<div>${esc(i.cantidad)} × ${esc(i.descripcion)} — ${usd(i.valor_unitario)} c/u</div>`).join('') : '<div>Documentos</div>'}
         <h4 class="sep">Lo que se cobró</h4>${(c.lineas || []).map((l) => `<div><span>${esc(l.texto)}</span>${usd(l.monto)}</div>`).join('')}<div class="tot"><span>Total</span>${usd(p.total)}</div></div>
     </div>`;

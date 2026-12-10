@@ -64,6 +64,29 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.fill('#pdv-valor', '50'); await esperar(200);
   check('al cargar el valor aparece el precio y el campo deja de estar marcado', !(await page.$eval('#pdv-valor', (i) => i.classList.contains('pdv-falta'))) && (await page.isVisible('#pdv-seguir')));
   check('EE.UU., 4,2 kg en caja 40×30×25: cobra 197,59 (190,89 + 4,20 de recargo por demanda + 2,50 de procesamiento)', (await txt('pdv-total')).includes('197,59'), await txt('pdv-total'));
+
+  // 🔴 10/12/2026 — los decimales. Un interesado que probaba la demostración avisó que no lo
+  // dejaba ponerlos. Con <input type="number"> y el navegador en inglés, la coma se perdía:
+  // "12,5" kg quedaba como 125 y "120,50" de valor como 12050, sin ningún aviso. Ahora los
+  // campos de número los maneja la pantalla: coma o punto valen lo mismo y se ven con coma.
+  const tipear = async (sel, texto) => { const c = page.locator(sel).first(); await c.click(); await c.fill(''); await page.keyboard.type(texto); await esperar(120); return c.inputValue(); };
+  const factura = async () => (await page.textContent('.pdv-bulto-fact')).trim();
+  check('🔴 peso "12,5" con coma: queda 12,5 (no 125) y se cobra por 12,5 kg', (await tipear('.b-peso', '12,5')) === '12,5' && /por 12,5 kg/.test(await factura()), `${await page.inputValue('.b-peso')} · ${await factura()}`);
+  check('🔴 peso "12.5" con punto: lo mismo, y se muestra con coma', (await tipear('.b-peso', '12.5')) === '12,5' && /por 12,5 kg/.test(await factura()), `${await page.inputValue('.b-peso')} · ${await factura()}`);
+  check('peso con centésimos "12,55": se respeta y el detalle lo dice entero', (await tipear('.b-peso', '12,55')) === '12,55' && /Pesa 12,55 kg y se factura 13 kg/.test(await page.textContent('#pdv-lineas')), (await page.textContent('#pdv-lineas')).replace(/\s+/g, ' ').slice(0, 200));
+  check('un tercer decimal, un signo menos o letras no entran', (await tipear('.b-peso', '-12,559kg')) === '12,55', await page.inputValue('.b-peso'));
+  check('una segunda coma se ignora (no cambia el número)', (await tipear('.b-peso', '1,2,5')) === '1,25', await page.inputValue('.b-peso'));
+  check('🔴 medidas con decimales: largo "40,5" queda 40,5', (await tipear('.b-largo', '40,5')) === '40,5', await page.inputValue('.b-largo'));
+  check('🔴 valor "120,50": queda 120,50 (no 12050) y tilda el seguro', (await tipear('#pdv-valor', '120,50')) === '120,50' && (await page.isChecked('#pdv-asegurado')), await page.inputValue('#pdv-valor'));
+  await page.evaluate(() => { const i = document.getElementById('pdv-valor'); i.value = '1.234,56'; i.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' })); });
+  check('pegar "1.234,56" (con punto de miles) queda 1234,56', (await page.inputValue('#pdv-valor')) === '1234,56', await page.inputValue('#pdv-valor'));
+  await page.locator('#pdv-valor').fill('1234'); await page.locator('#pdv-valor').evaluate((i) => i.setSelectionRange(2, 2)); await page.keyboard.type('x9');
+  check('al corregir en el medio del número el cursor no salta al final', (await page.inputValue('#pdv-valor')) === '12934' && (await page.locator('#pdv-valor').evaluate((i) => i.selectionStart)) === 3, await page.inputValue('#pdv-valor'));
+  check('los campos de la caja abren el teclado con coma en el celular', await page.$$eval('.pdv-bulto input', (es) => es.every((i) => i.type === 'text' && i.inputMode === 'decimal')));
+  // Se deja todo como estaba para lo que sigue.
+  await page.locator('.pdv-bulto').nth(0).locator('.pdv-nro').evaluateAll((es) => es.forEach((i) => { i.value = ''; }));
+  await caja(0, 4.2, 40, 30, 25); await page.fill('#pdv-valor', '50'); await page.evaluate(() => { document.getElementById('pdv-asegurado').checked = false; }); await esperar(200);
+  check('y vuelve a dar el mismo precio de antes', (await txt('pdv-total')).includes('197,59'), await txt('pdv-total'));
   // Desglose como en las cotizaciones de la oficina (03/12/2026): flete y combustible juntos,
   // y abajo cada concepto en su renglón. El recargo por demanda lleva el fuel adentro
   // (3,00 × 1,40 = 4,20) y el % de fuel no se muestra en ningún lado.

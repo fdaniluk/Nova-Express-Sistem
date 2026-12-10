@@ -37,8 +37,8 @@
 .pdv-campo > label { font-size: 0.9rem; font-weight: 700; color: #2a3661; }
 .pdv-campo-check { justify-content: flex-end; }
 .pdv-opcional { font-weight: 400; color: #1f2937; }
-.pdv select, .pdv input[type="number"], .pdv .pdv-texto { height: 48px; padding: 0 0.8rem; border: 1.5px solid #bfc1c4; border-radius: 8px; font: 500 1.05rem 'DM Sans', Arial, sans-serif; color: #1f2937; background: #fff; box-sizing: border-box; width: 100%; min-width: 0; }
-.pdv input[type="number"] { text-align: right; }
+.pdv select, .pdv input[type="number"], .pdv .pdv-nro, .pdv .pdv-texto { height: 48px; padding: 0 0.8rem; border: 1.5px solid #bfc1c4; border-radius: 8px; font: 500 1.05rem 'DM Sans', Arial, sans-serif; color: #1f2937; background: #fff; box-sizing: border-box; width: 100%; min-width: 0; }
+.pdv input[type="number"], .pdv .pdv-nro { text-align: right; font-variant-numeric: tabular-nums; }
 .pdv select:focus, .pdv input:focus { outline: 3px solid #eaf1f8; border-color: #2a3661; }
 .pdv button:focus-visible, .pdv-ver-ganancia:focus-visible { outline: 3px solid #bfc1c4; outline-offset: 2px; }
 .pdv-ayuda { margin: 0; font-size: 0.86rem; color: #1f2937; opacity: 0.85; }
