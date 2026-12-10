@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/clientes.css?v=20261203a">
+  <link rel="stylesheet" href="../css/modules/clientes.css?v=20261210a">
   <!-- Las fuentes del cuadro de la cotización (el mismo que dibuja el cotizador). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500;600&display=swap">
 </head>
@@ -181,7 +181,7 @@
               <div class="per-card-acc">
                 <button class="btn btn-outline btn-sm" id="btn-armar-tarifario">Armar tarifario</button>
                 <button class="btn btn-outline btn-sm" id="btn-aumentar-tarifa" title="Sube (o baja) un % el precio de venta: el % general, las celdas de las matrices y los precios por kilo, de una sola vez">Aumentar tarifa</button>
-                <button class="btn btn-primary btn-sm" id="btn-editar-tarifas">Editar tarifas</button>
+                <button class="btn btn-outline btn-sm" id="btn-editar-tarifas">Editar tarifas</button>
               </div>
             </div>
             <div class="per-card-cuerpo">
@@ -286,15 +286,15 @@
           <div class="per-card" id="card-envios">
             <div class="per-card-cab">
               <div><h2>Historial de envíos</h2><p>Todos los envíos del cliente, del más nuevo al más viejo.</p></div>
-              <input type="search" id="buscador-envios" placeholder="Guía o país…" autocomplete="off" style="padding:.35rem .6rem;border:1px solid var(--color-border);border-radius:6px;font-size:.82rem">
+              <input type="search" id="buscador-envios" placeholder="Guía o país…" autocomplete="off">
             </div>
             <div class="per-card-cuerpo sin-pad">
               <div class="table-wrap">
                 <table class="per-tabla">
                   <thead>
                     <tr>
-                      <th>Fecha</th><th>Guía</th><th>País</th><th>Courier</th><th>Asegurado</th>
-                      <th class="n">Total cobrado</th><th class="n">Utilidad</th><th>Estado</th>
+                      <th>Fecha</th><th>Guía</th><th>País</th><th>Courier</th><th title="Si el envío fue asegurado">Seguro</th>
+                      <th class="n" title="Total cobrado al cliente">Cobrado</th><th class="n">Utilidad</th><th>Estado</th>
                     </tr>
                   </thead>
                   <tbody id="tabla-guias">
@@ -376,10 +376,10 @@
                     <option value="export">Solo exportación</option>
                     <option value="import">Solo importación</option>
                   </select></div>
-                <div><label for="link-dias">Validez (días)</label>
-                  <input type="number" id="link-dias" min="1" max="365" step="1" value="30" style="width:80px"></div>
                 <label class="lbl-check" title="Sin la tilde, el link ofrece la tarifa 'a secas': las tarjetas dicen Opción 1 / Opción 2 en vez del nombre del servicio">
                   <input type="checkbox" id="link-nombrar" checked> Decir qué servicio es</label>
+                <div><label for="link-dias">Validez (días)</label>
+                  <input type="number" id="link-dias" min="1" max="365" step="1" value="30"></div>
                 <button class="btn btn-outline btn-sm" id="btn-crear-link">+ Armar link</button>
               </div>
             </div>
@@ -411,7 +411,7 @@
   <div class="tarifario-caja aumento-caja">
     <header>
       <h2>Aumentar tarifa</h2>
-      <button class="btn btn-secondary btn-sm" id="aumento-cerrar">Cerrar</button>
+      <button class="btn btn-outline btn-sm" id="aumento-cerrar">Cerrar</button>
     </header>
     <div class="aumento-cuerpo">
       <div class="aumento-controles">
@@ -424,7 +424,7 @@
     </div>
     <footer class="aumento-pie">
       <span id="aumento-total" class="tarifas-hint"></span>
-      <button class="btn btn-primary" id="aumento-aplicar" disabled>Aplicar aumento</button>
+      <button class="btn btn-coral" id="aumento-aplicar" disabled>Aplicar aumento</button>
     </footer>
   </div>
 </div>
@@ -433,7 +433,7 @@
   <div class="tarifario-caja">
     <header>
       <h2>Armar tarifario</h2>
-      <button class="btn btn-secondary btn-sm" id="tarifario-cerrar">Cerrar</button>
+      <button class="btn btn-outline btn-sm" id="tarifario-cerrar">Cerrar</button>
     </header>
     <div class="tarifario-cuerpo">
       <aside class="tarifario-opciones">
@@ -536,7 +536,7 @@
         <div class="t-alerta hidden" id="t-alerta"></div>
 
         <div class="t-acciones">
-          <button class="btn btn-primary btn-sm" id="t-imprimir">Imprimir / PDF</button>
+          <button class="btn btn-coral btn-sm" id="t-imprimir">Imprimir / PDF</button>
           <button class="btn btn-secondary btn-sm" id="t-excel">Descargar Excel</button>
         </div>
       </aside>
@@ -553,6 +553,6 @@
 <script src="../js/vendor/chart.umd.js?v=20260915a"></script>
 <script src="/shared/cotizador/tramos.js?v=20261015a"></script>
 <script src="../js/cotizacion-imagen.js?v=20261204a"></script>
-<script src="../js/modules/clientes-perfil.js?v=20261203a"></script>
+<script src="../js/modules/clientes-perfil.js?v=20261210a"></script>
 </body>
 </html>

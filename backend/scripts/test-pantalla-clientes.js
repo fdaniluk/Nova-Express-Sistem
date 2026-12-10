@@ -186,7 +186,10 @@ async function main() {
     id: Number(tr.dataset.clienteId), nombre: tr.querySelector('.cli-nombre a')?.textContent.trim(),
     sub: tr.querySelector('.cli-sub')?.textContent.trim() || '', margen: tr.querySelector('td.n .cli-chip')?.textContent.trim(),
     estado: tr.querySelector('.cli-chip.activo, .cli-chip.inactivo')?.textContent.trim(),
-    acciones: [...tr.querySelectorAll('td.acciones .btn')].map((b) => b.textContent.trim()),
+    acciones: [...tr.querySelectorAll('td.acciones .btn')].map((b) => b.textContent.replace(/[^\p{L} ]/gu, '').trim()),
+    contacto: [...tr.querySelectorAll('.cli-contacto .cli-linea')].map((e) => e.textContent.trim()),
+    vacios: [...tr.querySelectorAll('td')].filter((td) => /^[—–-]$/.test(td.textContent.trim())).map((td) => td.innerHTML.trim()),
+    letraCuit: getComputedStyle(tr.querySelector('td.cuit')).fontFamily === getComputedStyle(tr.querySelector('td.cli-nombre')).fontFamily,
   })));
   const fila = (id) => filas.find((f) => f.id === id);
   const activosApi = (await J('GET', '/api/clientes')).body;
@@ -196,9 +199,48 @@ async function main() {
   check('"por kilo" para el que cobra por kilo', fila(porKilo.id).margen === 'por kilo', fila(porKilo.id).margen);
   check('"sin margen" para el que no tiene nada', fila(sinMargen.id).margen === 'sin margen', fila(sinMargen.id).margen);
   check('"60 %" pelado para el que solo tiene el general', fila(soloPct.id).margen === '60 %', fila(soloPct.id).margen);
-  // "Unir" existe desde las razones sociales (24/09/2026): unir dos fichas del mismo cliente.
-  check('los botones de la fila son Perfil · Cotizar · Editar · Unir · Desactivar (Eliminar no aparece en un activo)',
-    JSON.stringify(fila(conMatriz.id).acciones) === JSON.stringify(['Perfil', 'Cotizar', 'Editar', 'Unir', 'Desactivar']), JSON.stringify(fila(conMatriz.id).acciones));
+  // 10/12/2026 (auditoría estética): la fila deja a la vista Perfil y Cotizar; Editar, Unir y
+  // Desactivar van en el menú "Más". "Unir" existe desde las razones sociales (24/09/2026).
+  check('🔴 los botones de la fila son Perfil · Cotizar · Más', JSON.stringify(fila(conMatriz.id).acciones) === JSON.stringify(['Perfil', 'Cotizar', 'Más']), JSON.stringify(fila(conMatriz.id).acciones));
+  const abrirMas = async (id) => { await page.click(`#tabla-clientes tr[data-cliente-id="${id}"] .cli-mas`); await esperar(120); };
+  const itemsMenu = () => page.$$eval('#cli-menu [data-action]', (bs) => bs.map((b) => b.firstChild.textContent.trim()));
+  await abrirMas(conMatriz.id);
+  check('🔴 "Más" abre el menú con Editar · Unir · Desactivar (Eliminar no aparece en un activo)', JSON.stringify(await itemsMenu()) === JSON.stringify(['Editar', 'Unir', 'Desactivar']), JSON.stringify(await itemsMenu()));
+  check('el menú queda entero dentro de la pantalla y pegado a su botón', await page.evaluate((id) => {
+    const m = document.getElementById('cli-menu').getBoundingClientRect();
+    const b = document.querySelector(`#tabla-clientes tr[data-cliente-id="${id}"] .cli-mas`).getBoundingClientRect();
+    return m.left >= 0 && m.right <= window.innerWidth && m.top >= 0 && m.bottom <= window.innerHeight && Math.abs(m.right - b.right) <= 2 && (Math.abs(m.top - b.bottom) <= 6 || Math.abs(m.bottom - b.top) <= 6);
+  }, conMatriz.id));
+  await page.keyboard.press('Escape');
+  await esperar(80);
+  check('Escape lo cierra y el foco vuelve al botón', await page.evaluate(() => document.getElementById('cli-menu').classList.contains('hidden') && document.activeElement.classList.contains('cli-mas')));
+  await abrirMas(conMatriz.id);
+  await page.click('h1');
+  await esperar(80);
+  check('un clic afuera también lo cierra', await page.evaluate(() => document.getElementById('cli-menu').classList.contains('hidden')));
+  await page.evaluate(() => { window.__rol = window.currentUser.rol; window.currentUser.rol = 'operador'; });
+  await abrirMas(conMatriz.id);
+  check('a quien no es administrador el menú no le ofrece Unir', JSON.stringify(await itemsMenu()) === JSON.stringify(['Editar', 'Desactivar']), JSON.stringify(await itemsMenu()));
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { window.currentUser.rol = window.__rol; });
+
+  // Lo demás de la auditoría estética del 10/12/2026.
+  check('🔴 con el filtro "Activos" la columna Estado no se muestra', await page.evaluate(() =>
+    document.getElementById('th-estado').offsetParent === null && !document.querySelector('#tabla-clientes .cli-chip.activo')
+    && [...document.querySelectorAll('#tabla-clientes tr[data-cliente-id]')].every((tr) => tr.children.length === 7)));
+  check('Contacto sin nombre muestra el mail (no una raya) y el WhatsApp debajo, cada uno en un renglón',
+    JSON.stringify(fila(conMatriz.id).contacto) === JSON.stringify(['m@asaplast.com.ar', '+54 9 11 5555-1234']), JSON.stringify(fila(conMatriz.id).contacto));
+  check('los renglones de Contacto no se parten (una línea, con "…" si no entran)', await page.evaluate(() =>
+    [...document.querySelectorAll('#tabla-clientes .cli-linea')].every((e) => getComputedStyle(e).whiteSpace === 'nowrap' && getComputedStyle(e).textOverflow === 'ellipsis')));
+  const rayas = [...new Set(filas.flatMap((f) => f.vacios))];
+  check('"sin dato" es una sola raya, igual en todas las columnas', rayas.length === 1 && /cli-vacio/.test(rayas[0]), JSON.stringify(rayas));
+  check('el CUIT usa la misma letra que el resto (sin monoespaciada)', filas.every((f) => f.letraCuit));
+  check('el % pelado también va en pastilla, como los otros márgenes', await page.evaluate((id) =>
+    document.querySelector(`#tabla-clientes tr[data-cliente-id="${id}"] td.n .cli-chip`).classList.contains('pct'), soloPct.id));
+  check('sin filtros, la barra no repite la cantidad de clientes', (await page.$eval('#buscador-cuenta', (e) => e.textContent.trim())) === '');
+  const altosBarra = await page.$$eval('.cli-toolbar input, .cli-toolbar select, .cli-toolbar .cli-seg', (es) => [...new Set(es.map((e) => Math.round(e.getBoundingClientRect().height)))]);
+  const topesBarra = await page.$$eval('.cli-toolbar label', (es) => [...new Set(es.map((e) => Math.round(e.getBoundingClientRect().top)))]);
+  check('los controles de la barra de filtros miden lo mismo y las etiquetas están a la misma altura', altosBarra.length === 1 && topesBarra.length === 1, `altos ${altosBarra.join('/')} · etiquetas ${topesBarra.join('/')}`);
   const pill = await page.$eval('#cli-pill', (e) => e.textContent.trim());
   const sinMargenApi = activosApi.filter((c) => !(Number(c.tarifa_pct) > 0) && !c.matriz_celdas && !c.kg_celdas && c.modo_tarifa !== 'por_kg').length;
   check('la cabecera cuenta clientes y cuántos sin margen', pill === `${activosApi.length} clientes · ${sinMargenApi} sin margen`, `${pill} · esperado ${activosApi.length} / ${sinMargenApi}`);
@@ -212,18 +254,45 @@ async function main() {
   await page.selectOption('#filtro-cobro', '');
   await page.fill('#buscador-clientes', 'cueros');
   check('el buscador filtra por nombre', (await page.$$eval('#tabla-clientes tr[data-cliente-id]', (t) => t.length)) === 1);
+  check('con un filtro puesto la barra dice cuántos quedaron', /^1 de \d+$/.test(await page.$eval('#buscador-cuenta', (e) => e.textContent.trim())), await page.$eval('#buscador-cuenta', (e) => e.textContent.trim()));
   await page.fill('#buscador-clientes', '');
+
+  // 🔴 El pedido de Felipe del 10/12: la tabla entra entera, sin barra para moverse de costado.
+  for (const ancho of [1366, 1536, 1920]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await esperar(200);
+    const m = await page.evaluate(() => {
+      const t = document.getElementById('cli-tabla'); const w = t.parentElement;
+      const afuera = [...t.querySelectorAll('td.acciones .btn, td .cli-chip')].filter((e) => { const r = e.getBoundingClientRect(); const c = e.closest('td').getBoundingClientRect(); return r.right > c.right + 1 || r.left < c.left - 1; }).length;
+      return { sobra: t.scrollWidth - w.clientWidth, pagina: document.documentElement.scrollWidth - document.documentElement.clientWidth, afuera };
+    });
+    check(`🔴 a ${ancho} px la tabla entra entera (sin barra de costado, ningún botón ni pastilla cortados)`, m.sobra <= 0 && m.pagina <= 1 && m.afuera === 0, JSON.stringify(m));
+  }
+  await page.setViewportSize({ width: 1366, height: 240 });
+  await esperar(150);
+  const thArriba = await page.evaluate(() => document.querySelector('#cli-tabla thead th').getBoundingClientRect().top + window.scrollY);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await esperar(150);
+  const fijo = await page.evaluate(() => ({ y: window.scrollY, top: document.querySelector('#cli-tabla thead th').getBoundingClientRect().top }));
+  check('al bajar por la lista los encabezados quedan fijos arriba', fijo.y > thArriba + 20 && Math.abs(fijo.top) <= 1, `encabezado en ${thArriba}, bajé ${fijo.y}, quedó en ${fijo.top}`);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await esperar(150);
 
   // Desactivar desde la pantalla
   page.once('dialog', (d) => d.accept());
-  await page.click(`#tabla-clientes tr[data-cliente-id="${sinMargen.id}"] [data-action="desactivar"]`);
+  await abrirMas(sinMargen.id);
+  await page.click('#cli-menu [data-action="desactivar"]');
   await esperar(800);
   check('Desactivar lo saca de la lista de activos', !(await page.$(`#tabla-clientes tr[data-cliente-id="${sinMargen.id}"]`)));
   await page.click('#filtro-estado [data-estado="inactivos"]');
   await esperar(150);
-  const accInactivo = await page.$$eval(`#tabla-clientes tr[data-cliente-id="${sinMargen.id}"] td.acciones .btn`, (bs) => bs.map((b) => b.textContent.trim()));
-  check('en Inactivos aparece con Activar y Eliminar', accInactivo.includes('Activar') && accInactivo.includes('Eliminar'), accInactivo.join(','));
-  await page.click(`#tabla-clientes tr[data-cliente-id="${sinMargen.id}"] [data-action="activar"]`);
+  check('con "Inactivos" la columna Estado sí aparece, con su pastilla', await page.evaluate((id) =>
+    document.getElementById('th-estado').offsetParent !== null && !!document.querySelector(`#tabla-clientes tr[data-cliente-id="${id}"] .cli-chip.inactivo`), sinMargen.id));
+  await abrirMas(sinMargen.id);
+  const accInactivo = await itemsMenu();
+  check('en Inactivos el menú ofrece Activar y Eliminar', accInactivo.includes('Activar') && accInactivo.includes('Eliminar') && !accInactivo.includes('Desactivar'), accInactivo.join(','));
+  await page.click('#cli-menu [data-action="activar"]');
   await esperar(800);
   await page.click('#filtro-estado [data-estado="activos"]');
   await esperar(150);
@@ -247,7 +316,8 @@ async function main() {
   check('el alta desde la pantalla guarda todo (plazo 30, teléfono copiado, CUIT vacío)', creado && creado.plazo_pago_dias === 30 && creado.telefono === '+54 9 11 4444-0000' && creado.cuit === null, JSON.stringify(creado).slice(0, 200));
 
   // Editar y vaciar desde la pantalla
-  await page.click(`#tabla-clientes tr[data-cliente-id="${conMatriz.id}"] [data-action="editar"]`);
+  await abrirMas(conMatriz.id);
+  await page.click('#cli-menu [data-action="editar"]');
   await esperar(200);
   check('el formulario carga la razón social con comillas sin romperse', (await page.inputValue('#f-razon_social')) === 'ASAPLAST "PRUEBA" S.R.L.');
   await page.fill('#f-email', '');
@@ -313,6 +383,35 @@ async function main() {
   check('la tabla de envíos tiene las 8 columnas (el colspan viejo decía 7)', guiasTabla.length === 1 && guiasTabla[0] === 8, JSON.stringify(guiasTabla));
   check('el envío se ve con chip "sin liquidar"', /sin liquidar/.test(await page.$eval('#tabla-guias', (e) => e.textContent)));
 
+  // Auditoría estética del 10/12/2026, lo del perfil.
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await esperar(250);
+  const per = await page.evaluate(() => {
+    const w = document.querySelector('#card-envios .table-wrap'); const t = w.querySelector('table');
+    const kp = document.querySelector('.per-kpis').getBoundingClientRect(); const lay = document.querySelector('.per-layout').getBoundingClientRect();
+    const campos = [...document.querySelectorAll('#link-form select, #link-form input[type="number"]')].map((e) => e.getBoundingClientRect());
+    const cruz = document.querySelector('.btn-borrar-dir');
+    return {
+      enviosSobra: t.scrollWidth - w.clientWidth,
+      kpis: [...document.querySelectorAll('.per-kpi')].map((e) => Math.round(e.getBoundingClientRect().width)),
+      kpisHuecos: Math.round(lay.right - kp.right),
+      letraGuia: getComputedStyle(document.querySelector('#tabla-guias .guia-num')).fontFamily === getComputedStyle(document.querySelector('#tabla-guias td')).fontFamily,
+      linkAnchos: [...new Set(campos.map((r) => Math.round(r.width)))], linkAltos: [...new Set(campos.map((r) => Math.round(r.height)))],
+      cruz: cruz ? { ancho: Math.round(cruz.getBoundingClientRect().width), borde: getComputedStyle(cruz).borderTopWidth } : null,
+      botones: Object.fromEntries(['btn-editar-tarifas', 'aumento-aplicar', 'aumento-cerrar', 'tarifario-cerrar', 't-imprimir'].map((id) => [id, document.getElementById(id).className])),
+    };
+  });
+  check('🔴 el historial de envíos entra entero a 1366 px (antes la columna Estado quedaba cortada)', per.enviosSobra <= 0, `${per.enviosSobra} px de más`);
+  check('las cuatro tarjetas de resumen miden lo mismo y llegan hasta el borde', new Set(per.kpis).size === 1 && per.kpisHuecos <= 1, `${per.kpis.join('/')} · hueco ${per.kpisHuecos}`);
+  check('el número de guía usa la letra del sistema (sin monoespaciada)', per.letraGuia);
+  check('los campos de "Links de cotización" miden todos lo mismo', per.linkAnchos.length === 1 && per.linkAltos.length === 1, `${per.linkAnchos.join('/')} × ${per.linkAltos.join('/')}`);
+  check('la cruz para borrar una dirección es un botón con borde', per.cruz && per.cruz.ancho >= 24 && per.cruz.borde === '1px', JSON.stringify(per.cruz));
+  check('"Cerrar" es el mismo botón en las ventanas del perfil', /btn-outline/.test(per.botones['aumento-cerrar']) && /btn-outline/.test(per.botones['tarifario-cerrar']), JSON.stringify(per.botones));
+  check('el botón que confirma va en naranja (Aplicar aumento, Imprimir) y "Editar tarifas" con borde, como "Editar datos"',
+    /btn-coral/.test(per.botones['aumento-aplicar']) && /btn-coral/.test(per.botones['t-imprimir']) && /btn-outline/.test(per.botones['btn-editar-tarifas']), JSON.stringify(per.botones));
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await esperar(150);
+
   // Los ids que usa el resto del JS (matriz, tarifario, cotizaciones, links) siguen
   const ids = ['btn-editar', 'btn-guardar', 'btn-cancelar-edit', 'info-grid', 'card-tarifas', 'btn-armar-tarifario', 'btn-editar-tarifas',
     'tarifas-panel', 'tarifas-fuel-input', 'btn-guardar-fuel', 'btn-borrar-fuel', 'tarifas-seguro-pct', 'tarifas-seguro-min', 'btn-guardar-seguro',
@@ -327,6 +426,14 @@ async function main() {
   await page.click('#btn-editar-tarifas');
   await page.waitForSelector('#tarifas-grid table', { timeout: 15000 });
   check('"Editar tarifas" abre la grilla de siempre', (await page.$$('#tarifas-grid table')).length >= 1);
+  // La barra de fuel / seguro / paso / cortes: ningún texto de ayuda cortado (antes "courier" se leía "couri").
+  const cortados = await page.evaluate(() => [...document.querySelectorAll('.tarifas-barra input[placeholder]')].filter((i) => {
+    const c = document.createElement('canvas').getContext('2d'); const s = getComputedStyle(i); c.font = `${s.fontSize} ${s.fontFamily}`;
+    return c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  }).map((i) => i.id));
+  check('en la barra de fuel / seguro / paso / cortes ningún texto de ayuda queda cortado', cortados.length === 0, cortados.join(', '));
+  const altosBarraTar = await page.$$eval('.tarifas-barra input, .tarifas-barra .btn, .tarifas-barra .paso-seg', (es) => [...new Set(es.filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height)))]);
+  check('y todos sus controles miden lo mismo de alto', altosBarraTar.length === 1, altosBarraTar.join('/'));
 
   // ── D. Teléfono ──────────────────────────────────────────────────────────────────
   console.log('\nD. Teléfono (390 px)\n');

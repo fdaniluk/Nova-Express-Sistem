@@ -39,6 +39,7 @@
     bindForm();
     bindBuscador();
     bindFiltros();
+    bindMenu();
     bindCopiarGuia();
     bindUnir();
   }
@@ -64,7 +65,7 @@
     if (celdas > 0) {
       return { texto: `${pct} % + matriz`, clase: 'matriz', sin: false, titulo: `${pct} % general y ${celdas} celda(s) propia(s) por servicio / zona / peso` };
     }
-    if (pct > 0) return { texto: `${pct} %`, clase: '', sin: false, titulo: 'Un solo % para todo' };
+    if (pct > 0) return { texto: `${pct} %`, clase: 'pct', sin: false, titulo: 'Un solo % para todo' };
     return { texto: 'sin margen', clase: 'sin-margen', sin: true, titulo: 'Sin % general, sin matriz y sin precio por kilo: cotiza al costo' };
   }
 
@@ -133,68 +134,141 @@
     const lista = clientesFiltrados();
     const cuenta = document.getElementById('buscador-cuenta');
     renderPill();
+    cerrarMenu();
+    // La cantidad total ya está en la píldora de arriba: acá solo se dice cuántos quedaron
+    // cuando hay un filtro puesto (10/12/2026, antes el número aparecía dos veces).
     if (cuenta) {
       const filtrado = busqueda.trim() || filtroCobro || filtroEstado !== 'activos' || filtroMargen !== 'todos';
-      cuenta.textContent = filtrado ? `${lista.length} de ${clientes.length}` : `${lista.length} clientes`;
+      cuenta.textContent = filtrado ? `${lista.length} de ${clientes.length}` : '';
     }
+    // La columna Estado solo sirve cuando el filtro deja ver inactivos: con "Activos" diría
+    // "Activo" en todas las filas.
+    const conEstado = filtroEstado !== 'activos';
+    const cols = conEstado ? 8 : 7;
+    document.getElementById('th-estado').classList.toggle('hidden', !conEstado);
+    document.getElementById('cli-tabla').classList.toggle('con-estado', conEstado);
     if (!clientes.length) {
-      tabla.innerHTML = '<tr><td colspan="8" class="empty">No hay clientes registrados.</td></tr>';
+      tabla.innerHTML = `<tr><td colspan="${cols}" class="empty">No hay clientes registrados.</td></tr>`;
       return;
     }
     if (!lista.length) {
-      tabla.innerHTML = '<tr><td colspan="8" class="empty">Ningún cliente coincide con la búsqueda.</td></tr>';
+      tabla.innerHTML = `<tr><td colspan="${cols}" class="empty">Ningún cliente coincide con la búsqueda.</td></tr>`;
       return;
     }
     tabla.innerHTML = lista.map((c) => {
       const m = margenDe(c);
-      const contacto = [c.email, c.whatsapp].filter(Boolean).map(esc).join(' · ');
+      const nombre = c.nombre_nova || c.nombre;
+      // Contacto: se muestra lo que haya (nombre, mail, WhatsApp), cada renglón entero en una
+      // línea. Lo que no entra se corta con "…" y se lee completo al pasar el mouse.
+      const datos = [c.contacto, c.email, c.whatsapp].map((x) => String(x ?? '').trim()).filter(Boolean);
+      const resto = datos.slice(1).join(' · ');
       return `
       <tr class="${c.activo ? '' : 'inactivo'}" data-cliente-id="${c.id}">
         <td class="cli-nombre">
-          <a href="clientes-perfil.html?id=${c.id}">${esc(c.nombre_nova || c.nombre)}</a>
+          <a href="clientes-perfil.html?id=${c.id}">${esc(nombre)}</a>
           ${c.nombre_nova ? `<span class="cli-sub">${esc(c.nombre)}</span>` : ''}
         </td>
-        <td class="cuit">${esc(c.cuit || '—')}</td>
-        <td class="cli-contacto">${esc(c.contacto || '—')}${contacto ? `<small>${contacto}</small>` : ''}</td>
-        <td>${esc(c.localidad || '—')}</td>
+        <td class="cuit"${c.cuit ? ` title="${esc(c.cuit)}"` : ''}>${c.cuit ? esc(c.cuit) : VACIO}</td>
+        <td class="cli-contacto"${datos.length ? ` title="${esc(datos.join(' · '))}"` : ''}>${datos.length
+          ? `<span class="cli-linea">${esc(datos[0])}</span>${resto ? `<small class="cli-linea">${esc(resto)}</small>` : ''}`
+          : VACIO}</td>
+        <td class="cli-localidad"${c.localidad ? ` title="${esc(c.localidad)}"` : ''}>${c.localidad ? `<span class="cli-linea">${esc(c.localidad)}</span>` : VACIO}</td>
         <td><span class="cli-chip cobro">${esc(NovaUtils.tipoCobroLabel(c.tipo_cobro))}</span></td>
         <td class="n"><span class="cli-chip ${m.clase}" title="${esc(m.titulo)}">${esc(m.texto)}</span></td>
-        <td>${c.activo ? '<span class="cli-chip activo">Activo</span>' : '<span class="cli-chip inactivo">Inactivo</span>'}</td>
+        ${conEstado ? `<td>${c.activo ? '<span class="cli-chip activo">Activo</span>' : '<span class="cli-chip inactivo">Inactivo</span>'}</td>` : ''}
         <td class="acciones">
           <a class="btn btn-sm btn-outline" href="clientes-perfil.html?id=${c.id}">Perfil</a>
           <a class="btn btn-sm btn-outline" href="cotizador.html?cliente=${c.id}" title="Abre el cotizador con este cliente elegido">Cotizar</a>
-          <button type="button" class="btn btn-sm btn-outline" data-id="${c.id}" data-action="editar">Editar</button>
-          <button type="button" class="btn btn-sm btn-outline" data-id="${c.id}" data-action="unir" data-perm="solo_admin" title="Fundir esta ficha en otra del mismo cliente">Unir</button>
-          ${c.activo
-            ? `<button type="button" class="btn btn-sm btn-peligro" data-id="${c.id}" data-action="desactivar" title="Lo saca de los selectores; conserva todo su historial">Desactivar</button>`
-            : `<button type="button" class="btn btn-sm btn-outline" data-id="${c.id}" data-action="activar">Activar</button>
-               <button type="button" class="btn btn-sm btn-peligro" data-id="${c.id}" data-action="eliminar" title="Solo si no tiene envíos, guías ni liquidaciones">Eliminar</button>`}
+          <button type="button" class="btn btn-sm btn-outline cli-mas" data-id="${c.id}" aria-haspopup="menu" aria-expanded="false" title="Editar, unir, desactivar…" aria-label="Más acciones de ${esc(nombre)}">Más <span class="cli-mas-flecha" aria-hidden="true">▾</span></button>
         </td>
       </tr>`;
     }).join('');
 
-    tabla.querySelectorAll('button[data-action]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = Number(btn.dataset.id);
-        const a = btn.dataset.action;
-        if (a === 'editar') abrirEdicion(id);
-        else if (a === 'eliminar') confirmarEliminar(id);
-        else if (a === 'desactivar') cambiarActivo(id, false);
-        else if (a === 'activar') cambiarActivo(id, true);
-        else if (a === 'unir') abrirUnir(id);
+    tabla.querySelectorAll('.cli-mas').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (menu.boton === btn) cerrarMenu(); else abrirMenu(btn);
       });
     });
-    // Los botones con data-perm que se dibujan después de auth-guard: aplicar la regla acá.
-    aplicarPermisosTabla();
   }
 
-  // auth-guard esconde los [data-perm] que existen al cargar; la tabla se dibuja después
-  // (y se redibuja con cada filtro), así que la regla se aplica acá también. Si el usuario
-  // todavía no llegó, se vuelve a aplicar cuando llegue.
-  function aplicarPermisosTabla() {
-    const u = window.currentUser;
-    if (!u) { window.addEventListener('nova:usuario', aplicarPermisosTabla, { once: true }); return; }
-    if (u.rol !== 'admin') tabla.querySelectorAll('[data-perm]').forEach((el) => { el.style.display = 'none'; });
+  // ── Menú "Más" de la fila (10/12/2026) ──────────────────────────────────────────
+  // Editar, Unir, Desactivar / Activar y Eliminar se usan poco y ocupaban media tabla: van
+  // en un menú. Es uno solo para toda la lista, flotante, y se arma al abrirlo con lo que
+  // corresponde a ESE cliente. "Unir" es solo para administradores, como antes.
+  const VACIO = '<span class="cli-vacio">—</span>';
+  const menu = { el: document.getElementById('cli-menu'), boton: null };
+
+  function ejecutarAccion(a, id) {
+    if (a === 'editar') abrirEdicion(id);
+    else if (a === 'eliminar') confirmarEliminar(id);
+    else if (a === 'desactivar') cambiarActivo(id, false);
+    else if (a === 'activar') cambiarActivo(id, true);
+    else if (a === 'unir') abrirUnir(id);
+  }
+
+  function abrirMenu(btn) {
+    cerrarMenu();
+    const id = Number(btn.dataset.id);
+    const c = clientes.find((x) => x.id === id);
+    if (!c || !menu.el) return;
+    const esAdmin = !!(window.currentUser && window.currentUser.rol === 'admin');
+    const item = (a, texto, ayuda, clase = '') => `<button type="button" role="menuitem" class="cli-menu-item ${clase}" data-action="${a}">${texto}${ayuda ? `<small>${ayuda}</small>` : ''}</button>`;
+    menu.el.innerHTML = [
+      item('editar', 'Editar', 'Cambiar los datos de la ficha'),
+      esAdmin ? item('unir', 'Unir', 'Fundir esta ficha en otra del mismo cliente') : '',
+      c.activo
+        ? item('desactivar', 'Desactivar', 'Lo saca de los selectores; conserva su historial', 'peligro')
+        : item('activar', 'Activar', 'Vuelve a aparecer en los selectores')
+          + item('eliminar', 'Eliminar', 'Solo si no tiene envíos, guías ni liquidaciones', 'peligro'),
+    ].join('');
+    menu.el.querySelectorAll('[data-action]').forEach((b) => b.addEventListener('click', () => {
+      const a = b.dataset.action;
+      cerrarMenu();
+      ejecutarAccion(a, id);
+    }));
+    menu.boton = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    btn.closest('tr')?.classList.add('menu-abierto');
+    menu.el.classList.remove('hidden');
+    // Debajo del botón y alineado a su borde derecho; si no entra abajo, se abre hacia arriba.
+    const r = btn.getBoundingClientRect();
+    const alto = menu.el.offsetHeight;
+    const ancho = menu.el.offsetWidth;
+    const abajo = r.bottom + 4 + alto <= window.innerHeight - 8;
+    menu.el.style.top = `${Math.max(8, abajo ? r.bottom + 4 : r.top - 4 - alto)}px`;
+    menu.el.style.left = `${Math.max(8, Math.min(r.right - ancho, window.innerWidth - ancho - 8))}px`;
+    menu.el.querySelector('[data-action]')?.focus({ preventScroll: true });
+  }
+
+  function cerrarMenu(devolverFoco = false) {
+    if (!menu.el || !menu.boton) return;
+    const btn = menu.boton;
+    menu.boton = null;
+    menu.el.classList.add('hidden');
+    menu.el.innerHTML = '';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.closest('tr')?.classList.remove('menu-abierto');
+    if (devolverFoco && document.contains(btn)) btn.focus();
+  }
+
+  function bindMenu() {
+    if (!menu.el) return;
+    document.addEventListener('click', (e) => { if (menu.boton && !menu.el.contains(e.target)) cerrarMenu(); });
+    // Si la página se mueve, el menú quedaría flotando lejos de su fila: se cierra.
+    window.addEventListener('scroll', () => cerrarMenu(), true);
+    window.addEventListener('resize', () => cerrarMenu());
+    document.addEventListener('keydown', (e) => {
+      if (!menu.boton) return;
+      if (e.key === 'Escape') { e.preventDefault(); cerrarMenu(true); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Tab') return;
+      const items = [...menu.el.querySelectorAll('[data-action]')];
+      if (e.key === 'Tab') { cerrarMenu(); return; }
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement);
+      const sig = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+      items[sig]?.focus();
+    });
   }
 
   // ── Unir clientes duplicados (admin) ────────────────────────────────────────────

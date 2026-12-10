@@ -2333,13 +2333,13 @@
           <div class="ctz-cuadro-head">
             <b id="ctz-cuadro-tit"></b>
             <span id="ctz-cuadro-sub" class="ctz-cuadro-sub"></span>
-            <button type="button" class="ctz-cuadro-x" id="ctz-cuadro-cerrar" title="Cerrar">×</button>
+            <button type="button" class="btn btn-outline btn-sm ctz-cuadro-x" id="ctz-cuadro-cerrar">Cerrar</button>
           </div>
           <div class="ctz-cuadro-img"><img id="ctz-cuadro-img" alt="Cuadro de la cotización"></div>
           <div class="ctz-cuadro-pie">
             <span class="ctz-cuadro-nota">Es el mismo cuadro que copia el cotizador, con los números guardados.</span>
             <button type="button" class="btn btn-secondary" id="ctz-cuadro-bajar">Descargar PNG</button>
-            <button type="button" class="btn btn-primary" id="ctz-cuadro-copiar">Copiar imagen</button>
+            <button type="button" class="btn btn-coral" id="ctz-cuadro-copiar">Copiar imagen</button>
           </div>
         </div>`;
       document.body.appendChild(overlay);

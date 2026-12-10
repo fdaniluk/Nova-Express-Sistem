@@ -34,13 +34,16 @@
 .cli-chip.kg { background:var(--cli-violeta-suave); color:var(--cli-violeta); }
 .cli-chip.matriz { background:var(--cli-azul-suave); color:var(--color-primary); }
 .cli-chip.sin-margen { background:var(--cli-ambar-suave); color:var(--cli-ambar); }
+.cli-chip.pct { background:#f1f5f9; color:var(--color-text); }
 .cli-chip.courier-DHL { background:#fdf3c4; color:#7a5a00; }
 .cli-chip.courier-UPS { background:#efe6e2; color:#5a3a2c; }
 .cli-chip.liquidado { background:var(--cli-verde-suave); color:var(--cli-verde); }
 .cli-chip.pendiente { background:var(--cli-ambar-suave); color:var(--cli-ambar); }
 .cli-chip.no_volo { background:#8c2f26; color:#fff; }
-.guia-num { font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:600; color:var(--color-primary); }
-.cuit { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.84rem; color:var(--color-muted); white-space:nowrap; }
+/* Sin letra de máquina de escribir (manual de marca v1.3): la misma letra del sistema, con
+   los números de ancho parejo para que las columnas queden alineadas. */
+.guia-num { font-variant-numeric:tabular-nums; font-weight:600; color:var(--color-primary); white-space:nowrap; }
+.cuit { font-variant-numeric:tabular-nums; font-size:.84rem; color:var(--color-muted); white-space:nowrap; }
 
 /* ── Cabecera de pagina: pildora + boton ───────────────────────────────────────── */
 .cli-cab-acciones { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
@@ -51,38 +54,100 @@
 /* ── Barra de filtros ──────────────────────────────────────────────────────────── */
 .cli-toolbar { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:flex-end; padding:.9rem 1.1rem; background:#fbfcfe;
   border:1px solid var(--color-border); border-radius:10px; margin-bottom:1rem; }
-.cli-toolbar .form-group { min-width:130px; margin:0; }
+/* Todos los controles de la barra miden lo mismo de alto (10/12/2026): así las etiquetas
+   quedan a la misma altura y nada baila. */
+.cli-toolbar .form-group { min-width:130px; margin:0; gap:.3rem; }
 .cli-toolbar .form-group.ancho { flex:1 1 320px; max-width:460px; }
-.cli-toolbar label { font-size:.7rem; letter-spacing:.4px; }
-.cli-toolbar input, .cli-toolbar select { padding:.45rem .6rem; border-radius:6px; font-size:.9rem; background:#fff; }
+.cli-toolbar label { font-size:.7rem; letter-spacing:.4px; line-height:1.2; }
+.cli-toolbar input, .cli-toolbar select { height:36px; padding:0 .6rem; border:1px solid var(--color-border); border-radius:6px; font:inherit; font-size:.9rem; background:#fff; }
 .cli-toolbar input:focus, .cli-toolbar select:focus { outline:none; border-color:var(--color-primary); box-shadow:0 0 0 3px rgba(42,54,97,.12); }
-.cli-toolbar .cuenta { font-size:.78rem; color:var(--color-muted); white-space:nowrap; align-self:center; margin-left:auto; }
+.cli-toolbar .cuenta { font-size:.78rem; color:var(--color-muted); white-space:nowrap; margin-left:auto; height:36px; display:flex; align-items:center; }
+.cli-toolbar .cuenta:empty { display:none; }
 .cli-segmentos { display:flex; gap:.35rem; flex-wrap:wrap; }
-.cli-seg { padding:.35rem .7rem; border-radius:999px; border:1px solid var(--color-border); background:#fff; font:inherit; font-size:.8rem;
+.cli-seg { height:36px; display:inline-flex; align-items:center; padding:0 .8rem; border-radius:999px; border:1px solid var(--color-border); background:#fff; font:inherit; font-size:.8rem;
   color:var(--color-muted); cursor:pointer; }
 .cli-seg:hover { border-color:#b9c2d0; }
 .cli-seg.on { background:var(--color-primary); color:#fff; border-color:var(--color-primary); }
 
 /* ── Lista ─────────────────────────────────────────────────────────────────────── */
-.cli-lista { background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
-.cli-tabla { width:100%; border-collapse:separate; border-spacing:0; font-size:.88rem; }
+/* 10/12/2026 — la tabla entra entera desde 1366 px de pantalla (antes hacían falta 1.384 px
+   solo para la tabla y la barra para moverse quedaba al final de las 231 filas). Los anchos
+   son fijos: las columnas de datos cortos miden lo justo y el nombre se queda con el resto.
+   Con la columna Estado a la vista (filtro Inactivos / Todos), Contacto y Localidad ceden. */
+.cli-lista { background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px; box-shadow:var(--shadow); }
+.cli-lista .table-wrap { overflow-x:auto; border-radius:12px; }
+.cli-tabla { width:100%; min-width:960px; table-layout:fixed; border-collapse:separate; border-spacing:0; font-size:.88rem;
+  --w-contacto:22%; --w-localidad:16%; }
+.cli-tabla.con-estado { --w-contacto:20%; --w-localidad:15%; }
 .cli-tabla th { text-align:left; font-weight:600; color:var(--color-muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.3px;
-  padding:.55rem .75rem; background:#f8fafc; border-bottom:1px solid var(--color-border); white-space:nowrap; }
-.cli-tabla td { padding:.6rem .75rem; vertical-align:middle; border-bottom:1px solid #eef2f7; }
-.cli-tabla tbody tr:hover td { background:#fafbfd; }
+  padding:.55rem .6rem; background:#f8fafc; border-bottom:1px solid var(--color-border); white-space:nowrap; }
+.cli-tabla th:first-child, .cli-tabla td:first-child { padding-left:.9rem; }
+.cli-tabla th:last-child, .cli-tabla td:last-child { padding-right:.9rem; }
+.cli-tabla th.col-cuit { width:138px; }
+.cli-tabla th.col-contacto { width:var(--w-contacto); }
+.cli-tabla th.col-localidad { width:var(--w-localidad); }
+.cli-tabla th.col-cobro { width:134px; }
+.cli-tabla th.col-margen { width:134px; }
+.cli-tabla th.col-estado { width:84px; }
+.cli-tabla th.col-acciones { width:212px; }
+.cli-tabla td { padding:.6rem .6rem; vertical-align:middle; border-bottom:1px solid #eef2f7; overflow-wrap:break-word; }
+.cli-tabla tbody tr:hover td, .cli-tabla tbody tr.menu-abierto td { background:#fafbfd; }
 .cli-tabla tbody tr:last-child td { border-bottom:0; }
 .cli-tabla tbody tr.inactivo td { opacity:.6; }
 .cli-tabla td.n, .cli-tabla th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .cli-tabla .empty { padding:2rem; }
-.cli-nombre { font-weight:700; color:var(--color-primary); min-width:180px; }
+.cli-nombre { font-weight:700; color:var(--color-primary); line-height:1.3; }
 .cli-nombre a { color:inherit; text-decoration:none; }
 .cli-nombre a:hover { text-decoration:underline; }
 .cli-sub { display:block; font-size:.78rem; color:var(--color-muted); font-weight:400; margin-top:1px; }
-.cli-contacto small { display:block; color:var(--color-muted); }
+.cli-tabla td.cuit { overflow:hidden; text-overflow:ellipsis; }
+/* Un solo guion para "sin dato", igual en todas las columnas. */
+.cli-vacio { color:#b9c2d0; }
+/* Contacto y localidad: cada renglón entero en una línea; lo que no entra termina en "…"
+   y se lee completo al pasar el mouse. */
+.cli-linea { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cli-contacto small.cli-linea { color:var(--color-muted); font-size:.78rem; }
 .cli-tabla td.acciones { white-space:nowrap; text-align:right; }
-.cli-tabla td.acciones .btn { margin-left:.35rem; }
+.cli-tabla td.acciones .btn { margin-left:.3rem; }
+.cli-tabla td.acciones .btn:first-child { margin-left:0; }
 .cli-tabla .btn-sm { padding:.28rem .55rem; font-size:.8rem; border-radius:6px; }
+.cli-mas-flecha { font-size:.7rem; line-height:1; }
+.cli-mas[aria-expanded="true"] { background:var(--cli-azul-suave); }
 a.btn, a.btn:hover { text-decoration:none; }
+@media (max-width:1699px) {
+  .cli-tabla { --w-contacto:20%; --w-localidad:12%; }
+  .cli-tabla.con-estado { --w-contacto:17%; --w-localidad:11%; }
+}
+@media (max-width:1499px) {
+  .cli-tabla { --w-contacto:15%; --w-localidad:10%; }
+  .cli-tabla.con-estado { --w-contacto:12.5%; --w-localidad:9%; }
+}
+@media (max-width:1330px) {
+  .cli-tabla { --w-contacto:12.5%; --w-localidad:9.5%; }
+  .cli-tabla.con-estado { --w-contacto:11%; --w-localidad:8.5%; }
+}
+/* Encabezados fijos al bajar por la lista. Solo cuando la tabla entra en el ancho de la
+   pantalla: si hay que moverla de costado, la tarjeta necesita su propia barra y ahí el
+   encabezado no se puede fijar. */
+@media (min-width:1250px) {
+  .cli-lista .table-wrap { overflow:visible; }
+  .cli-tabla thead th { position:sticky; top:0; z-index:5; box-shadow:0 1px 0 var(--color-border); }
+  .cli-tabla thead th:first-child { border-top-left-radius:11px; }
+  .cli-tabla thead th:last-child { border-top-right-radius:11px; }
+  .cli-tabla tbody tr:last-child td:first-child { border-bottom-left-radius:11px; }
+  .cli-tabla tbody tr:last-child td:last-child { border-bottom-right-radius:11px; }
+}
+
+/* Menú "Más" de la fila: flota por encima de todo (position: fixed), así la tarjeta de la
+   lista no lo recorta. */
+.cli-menu { position:fixed; z-index:950; min-width:230px; max-width:290px; padding:.3rem; background:#fff; border:1px solid var(--color-border);
+  border-radius:10px; box-shadow:0 10px 30px rgba(20,26,36,.18); }
+.cli-menu-item { display:block; width:100%; text-align:left; padding:.45rem .65rem; border:0; border-radius:6px; background:none; font:inherit;
+  font-size:.88rem; font-weight:600; color:var(--color-primary); cursor:pointer; }
+.cli-menu-item small { display:block; font-size:.74rem; font-weight:400; color:var(--color-muted); margin-top:1px; }
+.cli-menu-item:hover, .cli-menu-item:focus-visible { background:var(--cli-azul-suave); outline:none; }
+.cli-menu-item.peligro { color:var(--color-danger); }
+.cli-menu-item.peligro:hover, .cli-menu-item.peligro:focus-visible { background:#fef2f2; }
 
 /* ── Formulario nuevo / editar (en la lista) ───────────────────────────────────── */
 .cli-form { background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; margin-bottom:1rem; }
@@ -123,7 +188,9 @@ a.btn, a.btn:hover { text-decoration:none; }
 .per-nav a:hover { border-color:var(--color-primary); color:var(--color-primary); }
 
 /* ── Perfil: tarjetas de numeros ───────────────────────────────────────────────── */
-.per-kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:.9rem; margin-bottom:1.1rem; }
+/* Las cuatro ocupan todo el ancho (10/12/2026: antes llenaban dos tercios y dejaban un hueco). */
+.per-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.9rem; margin-bottom:1.1rem; }
+@media (max-width:760px) { .per-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .per-kpi { background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px; box-shadow:var(--shadow); padding:.85rem 1rem; }
 .per-kpi .k { font-size:.7rem; text-transform:uppercase; letter-spacing:.4px; color:var(--color-muted); font-weight:700; }
 .per-kpi .v { font-size:1.35rem; font-weight:800; color:var(--color-primary); margin-top:.15rem; font-variant-numeric:tabular-nums; }
@@ -133,6 +200,7 @@ a.btn, a.btn:hover { text-decoration:none; }
 
 /* ── Perfil: layout y tarjetas ─────────────────────────────────────────────────── */
 .per-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:1.1rem; align-items:start; }
+@media (max-width:1440px) { .per-layout { grid-template-columns:minmax(0,1fr) 300px; } }
 @media (max-width:1000px) { .per-layout { grid-template-columns:minmax(0,1fr); } }
 .per-col { display:flex; flex-direction:column; gap:1.1rem; min-width:0; }
 .per-card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; scroll-margin-top:1rem; }
@@ -142,7 +210,9 @@ a.btn, a.btn:hover { text-decoration:none; }
 .per-card-cab h2, .per-card-cab h3 { margin:0; font-size:.95rem; color:var(--color-primary); }
 .per-card-cab p { margin:.1rem 0 0; font-size:.78rem; color:var(--color-muted); }
 .per-card-cab .btn { border-radius:6px; }
-.per-card-cab select { font-size:.8rem; padding:.3rem .5rem; width:auto; border-radius:6px; }
+.per-card-cab select { font-size:.8rem; padding:.3rem .5rem; width:auto; border-radius:6px; background:#fff; border:1px solid var(--color-border); }
+.per-card-cab input[type="search"] { padding:.35rem .6rem; border:1px solid var(--color-border); border-radius:6px; font:inherit; font-size:.82rem; background:#fff; }
+.per-card-cab input[type="search"]:focus { outline:none; border-color:var(--color-primary); box-shadow:0 0 0 3px rgba(42,54,97,.12); }
 .per-card-cuerpo { padding:.9rem 1.1rem 1.1rem; }
 .per-card-cuerpo.sin-pad { padding:0; }
 
@@ -176,17 +246,27 @@ a.btn, a.btn:hover { text-decoration:none; }
 .per-tabla td.n, .per-tabla th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .per-tabla td.util { color:var(--cli-verde); font-weight:600; }
 .per-tabla .empty { padding:1.5rem; }
+/* Historial de envíos: ocho columnas en la columna principal del perfil. Con menos aire entre
+   columnas y las cifras sin partir entra entero en una notebook (10/12/2026: la columna
+   Estado quedaba cortada por la mitad). */
+#card-envios .per-tabla th, #card-envios .per-tabla td { padding-left:.45rem; padding-right:.45rem; }
+#card-envios .per-tabla th:first-child, #card-envios .per-tabla td:first-child { padding-left:1.1rem; }
+#card-envios .per-tabla th:last-child, #card-envios .per-tabla td:last-child { padding-right:1.1rem; }
+#card-envios .per-tabla td:first-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
 
 /* Listas (direcciones, libretas, links) */
 .per-lista { list-style:none; margin:0; padding:0; display:grid; gap:.45rem; }
 .per-lista li { display:flex; align-items:center; gap:.6rem; padding:.55rem .7rem; border:1px solid var(--color-border); border-radius:8px; font-size:.86rem; background:#fff; }
 .per-lista li .txt { flex:1; min-width:0; overflow-wrap:anywhere; }
 .per-lista li small { display:block; color:var(--color-muted); font-size:.74rem; }
-.per-lista li .code { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.78rem; color:var(--color-primary); }
+.per-lista li .code { font-size:.78rem; color:var(--color-primary); }
 .per-lista li.vacio { border-style:dashed; color:var(--color-muted); justify-content:center; }
-.btn-borrar-dir { background:none; border:none; padding:.2rem .4rem; cursor:pointer; color:#cbd5e1; font-size:.9rem; border-radius:4px; line-height:1; }
-.btn-borrar-dir:hover:not(:disabled) { color:var(--color-danger); background:#fef2f2; }
-.btn-borrar-dir:disabled { opacity:.3; cursor:default; }
+/* La cruz para borrar una dirección: gris medio y con borde, que se vea que es un botón
+   (10/12/2026: con el gris claro de antes casi no se veía). */
+.btn-borrar-dir { flex-shrink:0; width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; background:#fff;
+  border:1px solid var(--color-border); padding:0; cursor:pointer; color:var(--color-muted); font-size:.8rem; border-radius:6px; line-height:1; }
+.btn-borrar-dir:hover:not(:disabled) { color:var(--color-danger); background:#fef2f2; border-color:#fca5a5; }
+.btn-borrar-dir:disabled { opacity:.35; cursor:not-allowed; }
 .badge-principal { display:inline-block; padding:.1rem .45rem; border-radius:999px; font-size:.68rem; font-weight:700; background:var(--cli-azul-suave); color:var(--color-primary); }
 .per-add { display:flex; align-items:center; justify-content:center; gap:.4rem; width:100%; margin-top:.6rem; background:none; border:1px dashed #b9c2d0;
   border-radius:6px; color:var(--color-muted); cursor:pointer; padding:.5rem .9rem; font:inherit; font-size:.86rem; }
@@ -195,10 +275,20 @@ a.btn, a.btn:hover { text-decoration:none; }
 #add-dir-form.visible { display:flex; gap:.5rem; align-items:center; }
 #add-dir-form input { flex:1; padding:.45rem .6rem; border:1px solid var(--color-border); border-radius:6px; font:inherit; }
 .links-list { list-style:none; margin:0; padding:0; }
-#link-form { display:flex; gap:.5rem; align-items:end; flex-wrap:wrap; margin-top:.75rem; }
-#link-form label { font-size:.68rem; text-transform:uppercase; letter-spacing:.4px; color:var(--color-muted); }
-#link-form select, #link-form input[type="number"] { padding:.4rem .5rem; border:1px solid var(--color-border); border-radius:6px; font:inherit; font-size:.86rem; }
-#link-form .lbl-check { font-size:.82rem; display:flex; align-items:center; gap:5px; padding-bottom:.45rem; text-transform:none; letter-spacing:0; color:var(--color-text); }
+/* Formulario de links: dos columnas parejas, cada etiqueta arriba de su campo y el botón a
+   todo el ancho (10/12/2026: cada campo tenía un ancho distinto). */
+#link-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem .7rem; align-items:end; margin-top:.75rem; }
+#link-form > div { min-width:0; }
+#link-form label { display:block; margin-bottom:.2rem; font-size:.68rem; text-transform:uppercase; letter-spacing:.4px; color:var(--color-muted); }
+#link-form select, #link-form input[type="number"] { width:100%; height:34px; padding:0 .5rem; border:1px solid var(--color-border); border-radius:6px; font:inherit; font-size:.86rem; background:#fff; }
+#link-form select:focus, #link-form input[type="number"]:focus { outline:none; border-color:var(--color-primary); box-shadow:0 0 0 3px rgba(42,54,97,.12); }
+#link-form .lbl-check { grid-column:1 / -1; font-size:.82rem; display:flex; align-items:center; gap:6px; margin:0; text-transform:none; letter-spacing:0; color:var(--color-text); font-weight:500; line-height:1.2; }
+#link-form .lbl-check input { margin:0; flex-shrink:0; }
+#link-form > .btn { justify-content:center; height:34px; white-space:nowrap; }
+/* Cada link: la dirección arriba, entera, y sus botones debajo a la derecha. */
+.links-list li { flex-wrap:wrap; }
+.links-list li .txt { flex:1 1 100%; }
+.links-list li > div:last-child { margin-left:auto; }
 
 /* Resumen de la matriz (lo que se cobra), arriba de la grilla de edicion */
 /* Tarjetas de resumen de Tarifas (rediseño 27/10): general, matriz, fuel, seguro. */
@@ -212,13 +302,18 @@ a.btn, a.btn:hover { text-decoration:none; }
 .tarifas-serv .cli-chip { margin:0 0 0 .2rem; vertical-align:middle; }
 .per-card-acc { display:flex; gap:.35rem; flex-wrap:nowrap; }
 .per-card-acc .btn { white-space:nowrap; padding:.3rem .6rem; }
-/* La barra de fuel + seguro + paso, una sola línea. */
-.tarifas-barra { display:flex; align-items:center; gap:.45rem 1rem; flex-wrap:wrap; padding:.45rem .65rem; margin:.2rem 0 .3rem; background:#f8fafc; border:1px solid var(--color-border); border-radius:8px; }
-.tarifas-campo { display:flex; align-items:center; gap:.3rem; font-size:.78rem; white-space:nowrap; }
-.tarifas-campo label { font-weight:600; color:var(--color-text); white-space:nowrap; text-transform:none; font-size:.78rem; letter-spacing:0; margin:0; }
+/* La barra de fuel + seguro + paso + cortes (10/12/2026). Cada grupo lleva su título arriba
+   y sus controles debajo, todos del mismo alto; los campos tienen el ancho que necesita su
+   texto de ayuda (antes medían 58 px y "courier" se leía "couri"). */
+.tarifas-barra { display:flex; align-items:flex-start; gap:.7rem 1.6rem; flex-wrap:wrap; padding:.65rem .8rem .7rem; margin:.2rem 0 .4rem; background:#f8fafc; border:1px solid var(--color-border); border-radius:8px; }
+.tarifas-campo { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .4rem; font-size:.8rem; white-space:nowrap; }
+.tarifas-campo label { font-weight:600; color:var(--color-text); white-space:nowrap; text-transform:none; font-size:.8rem; letter-spacing:0; margin:0; }
+.tarifas-campo > label:first-child { flex:0 0 100%; font-size:.68rem; text-transform:uppercase; letter-spacing:.4px; color:var(--color-muted); font-weight:700; }
 .tarifas-campo label.sub { font-weight:500; color:var(--color-muted); }
-.tarifas-campo input { width:58px !important; font-size:.78rem; padding:.2rem .35rem; }
-.tarifas-campo .uni { color:var(--color-muted); font-size:.76rem; }
+.tarifas-campo input { width:74px !important; height:30px; font-size:.82rem; padding:0 .45rem; border:1px solid var(--color-border); border-radius:6px; background:#fff; }
+.tarifas-campo input:focus { outline:none; border-color:var(--color-primary); box-shadow:0 0 0 3px rgba(42,54,97,.12); }
+.tarifas-campo .uni { color:var(--color-muted); font-size:.78rem; }
+.tarifas-campo .btn.btn-xs { height:30px; padding:0 .7rem; font-size:.76rem; border-radius:6px; }
 .btn.btn-xs { padding:.2rem .55rem; font-size:.72rem; }
 .tarifas-hints { display:flex; gap:1.2rem; flex-wrap:wrap; margin-bottom:.4rem; }
 .tarifas-hints .tarifas-hint { flex-basis:auto; }
@@ -236,7 +331,6 @@ a.btn, a.btn:hover { text-decoration:none; }
   .cli-toolbar { padding:.75rem .8rem; }
   .cli-toolbar .form-group { min-width:0; flex:1 1 45%; }
   .cli-toolbar .cuenta { margin-left:0; width:100%; }
-  .cli-lista .table-wrap { overflow-x:auto; }
   .cli-form-cuerpo { padding:.8rem .8rem 1rem; }
   .per-cab { padding:.9rem 1rem; gap:.8rem; }
   .per-acciones { width:100%; }
@@ -401,7 +495,7 @@ td.tarifa-cell.cero .cell-val { color: #d03b3b; font-weight: 650; }
 .ctz-desglose-op { min-width: 220px; font-size: 12px; }
 .ctz-desglose-op .dg-tit { font-weight: 700; margin-bottom: 4px; color: #2A3661; }
 .ctz-desglose-op .dg-row { display: flex; justify-content: space-between; gap: 14px;
-  padding: 2px 0; font-family: 'Courier New', monospace; }
+  padding: 2px 0; font-variant-numeric: tabular-nums; }
 .ctz-desglose-op .dg-row.dg-total { border-top: 1px solid #2A3661; font-weight: 700; margin-top: 3px; padding-top: 4px; }
 /* Opciones guardadas / no guardadas (10/09) y el botón Aceptada directo. */
 .ctz-op-enviada { color: #166534; font-weight: 600; }
@@ -420,7 +514,9 @@ td.tarifa-cell.cero .cell-val { color: #d03b3b; font-weight: 650; }
 .ctz-cuadro-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px;
   border-bottom: 1px solid #e6e3ec; font-size: 13px; }
 .ctz-cuadro-sub { color: #8a8494; font-size: 12px; }
-.ctz-cuadro-x { margin-left: auto; background: none; border: none; font-size: 20px; cursor: pointer; color: #8a8494; }
+/* "Cerrar" es el mismo botón en todas las ventanas de Clientes (10/12/2026). */
+.ctz-cuadro-x { margin-left: auto; }
+.tarifario-caja > header .btn, .unir-caja > header .btn, .ctz-cuadro-head .btn { border-radius: 6px; flex-shrink: 0; }
 .ctz-cuadro-img { padding: 16px; overflow: auto; background: #f3f4f6; text-align: center; }
 .ctz-cuadro-img img { max-width: 100%; height: auto; box-shadow: 0 2px 10px rgba(0,0,0,.12); background: #fff; }
 .ctz-cuadro-pie { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid #e6e3ec; }
@@ -446,7 +542,8 @@ td.tarifa-cell.cero .cell-val { color: #d03b3b; font-weight: 650; }
 .unir-sug .vacio { font-size:.85rem; color:var(--color-muted); }
 .unir-elige { display:grid; grid-template-columns:1fr auto 1fr; gap:.75rem; align-items:end; }
 .unir-elige label { display:block; font-size:.75rem; color:var(--color-muted); margin-bottom:.25rem; }
-.unir-elige select { width:100%; padding:.5rem .6rem; border:1px solid var(--color-border); border-radius:6px; font:inherit; }
+.unir-elige select { width:100%; padding:.5rem .6rem; border:1px solid var(--color-border); border-radius:6px; font:inherit; background:#fff; color:var(--color-text); }
+.unir-elige select:focus { outline:none; border-color:var(--color-primary); box-shadow:0 0 0 3px rgba(42,54,97,.12); }
 .unir-elige .flecha { font-size:1.4rem; color:var(--color-muted); padding-bottom:.35rem; }
 .unir-lados { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
 .unir-lado { border:1px solid var(--color-border); border-radius:10px; padding:.7rem .9rem; }
@@ -490,13 +587,14 @@ td.tarifa-cell.cero .cell-val { color: #d03b3b; font-weight: 650; }
 
 /* ── Paso de la tarifa (29/09/2026) ─────────────────────────────────────────────── */
 .tarifas-paso { align-items: center; }
-.tarifas-paso .paso-seg button { padding: .25rem .6rem; font-size: .76rem; }
-.tarifas-cortes input[type=text] { width: 170px; }
+.tarifas-paso .paso-seg { height: 30px; }
+.tarifas-paso .paso-seg button { padding: 0 .7rem; font-size: .78rem; }
+.tarifas-cortes input[type=text] { width: 200px !important; }
 .paso-seg { display: inline-flex; border: 1.5px solid var(--color-border); border-radius: 999px; overflow: hidden; }
 .paso-seg button { border: none; background: #fff; padding: .35rem .8rem; font: inherit; font-size: .82rem; font-weight: 600; color: var(--color-muted); cursor: pointer; }
 .paso-seg button + button { border-left: 1.5px solid var(--color-border); }
 .paso-seg button.on { background: var(--color-primary); color: #fff; }
-#paso-hasta { width: 70px; }
+#paso-hasta { width: 64px !important; }
 #paso-hasta.hidden, #paso-hasta-lbl.hidden { display: none; }
 /* Juegos largos (1 kg / 0,5 kg): la tabla tiene scroll propio con la cabecera y la columna del
    tramo fijas, y un buscador de peso arriba. */
@@ -537,6 +635,7 @@ td.tarifa-cell.salto { background: #fee2e2 !important; color: #b91c1c !important
 .aumento-preview td.baja { color: #b71c1c; }
 .aumento-preview h4 { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; color: #2A3661; }
 .aumento-pie .btn { white-space: nowrap; }
+.aumento-pie .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .aumento-pie { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 1.1rem; border-top: 1px solid #e5e8ee; }
 .tarifas-ultimo-aumento { font-size: 0.8rem; color: #555; margin: 0 0 .4rem; }
 .tarifas-ultimo-aumento .aum-linea { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
