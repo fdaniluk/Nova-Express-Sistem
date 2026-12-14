@@ -1602,6 +1602,14 @@ async function initSchema() {
       ultimo_ok   TEXT
     )`);
   await dbApi.exec('CREATE INDEX IF NOT EXISTS idx_push_suscripciones_usuario ON push_suscripciones(usuario_id)');
+  // Una sola vez: el usuario que se llama como un chofer (juanqui, marcelo...) queda como
+  // ese chofer, y ricardo recibe los pickups nuevos. Después se cambia desde Usuarios.
+  await unaVez('app_celular_choferes', async () => {
+    for (const nombre of ['Juanqui', 'Felipe', 'Ricardo', 'Marcelo']) {
+      await dbApi.prepare('UPDATE usuarios SET chofer = ? WHERE chofer IS NULL AND LOWER(usuario) = LOWER(?)').run(nombre, nombre);
+    }
+    await dbApi.prepare("UPDATE usuarios SET aviso_pickups_nuevos = 1 WHERE LOWER(usuario) = 'ricardo'").run();
+  });
   await migrateProfitOverrides();
   await migrateTarifaKg();
   await migrateClienteTramos();
