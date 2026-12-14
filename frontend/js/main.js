@@ -392,7 +392,7 @@ window.NovaUtils = {
   const barra = document.createElement('div');
   barra.className = 'mobile-bar';
   barra.innerHTML = `
-    <a class="mobile-bar-logo" href="/index.html"><img src="/assets/logos/nova-sobre-azul.svg" alt="Nova Express"></a>
+    <a class="mobile-bar-logo" href="/index.html" aria-label="Nova Express, inicio"><svg viewBox="0 0 4200 1784" role="img" aria-label="Nova Express"><use href="/assets/logos/nova-sobre-azul.svg?v=20261214h#logo"/></svg></a>
     <button type="button" class="mobile-bar-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="nova-menu">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       <span class="mobile-bar-dot" hidden></span>

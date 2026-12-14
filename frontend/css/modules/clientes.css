@@ -656,4 +656,4 @@ body.rellenando td.tarifa-cell:not(.fill-origen) .cell-fill { display: none; }
 .aum-nota { color: #5B6472; cursor: help; }
 
 /* En el celular la barra de la matriz queda debajo de la barra del menú (14/12/2026). */
-@media (max-width: 700px) { .tarifas-bar { top: calc(54px + env(safe-area-inset-top)); } }
+@media (max-width: 700px) { .tarifas-bar { top: calc(62px + env(safe-area-inset-top)); } }

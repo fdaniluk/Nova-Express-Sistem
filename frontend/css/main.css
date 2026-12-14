@@ -395,7 +395,9 @@ tr:hover td {
 
 /* Logo real de la marca arriba del menú (manual v1.3: nunca el nombre escrito en texto).
    Menú abierto: logo sobre azul. Menú plegado o celular: solo el isotipo. */
-.sidebar-wordmark { display: block; width: 148px; height: auto; margin: 0.15rem 0 0.1rem 0.2rem; }
+/* SVG en línea (<use>) y no <img>: se dibuja como vector, nítido con cualquier escala de
+   Windows (125 %, 150 %). 170 px de ancho para que "express" se lea (14/12/2026). */
+.sidebar-wordmark { display: block; width: 170px; height: auto; aspect-ratio: 4200 / 1784; margin: 0.1rem 0 0 0.1rem; }
 .sidebar-brand .sidebar-logo { display: none; }
 .app-layout.sb-colapsado .sidebar-wordmark { display: none; }
 .app-layout.sb-colapsado .sidebar-brand .sidebar-logo { display: flex; }
@@ -779,10 +781,10 @@ html.nova-aviso-abierto { overflow: hidden; }
   .mobile-bar {
     position: sticky; top: 0; z-index: 900;
     display: flex; align-items: center; justify-content: space-between;
-    height: calc(54px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0 14px;
+    height: calc(62px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0 14px;
     background: var(--color-primary);
   }
-  .mobile-bar-logo img { display: block; height: 32px; width: auto; }
+  .mobile-bar-logo svg { display: block; width: 120px; height: auto; aspect-ratio: 4200 / 1784; } /* 120 px: mínimo del manual */
   .mobile-bar-btn {
     position: relative; width: 46px; height: 46px; display: grid; place-items: center;
     border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.1); color: #fff; cursor: pointer;
@@ -813,7 +815,7 @@ html.nova-aviso-abierto { overflow: hidden; }
   .app-layout .sidebar .sidebar-brand,
   .app-layout.sb-colapsado .sidebar .sidebar-brand { justify-content: space-between; padding: 0.9rem 0.6rem 0.9rem 1rem; }
   .app-layout .sidebar .sidebar-wordmark,
-  .app-layout.sb-colapsado .sidebar .sidebar-wordmark { display: block; width: 132px; }
+  .app-layout.sb-colapsado .sidebar .sidebar-wordmark { display: block; width: 150px; }
   .app-layout .sidebar .sidebar-brand .sidebar-logo,
   .app-layout.sb-colapsado .sidebar .sidebar-brand .sidebar-logo { display: none; }
   .mobile-menu-cerrar {
