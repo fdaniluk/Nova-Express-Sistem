@@ -57,7 +57,10 @@ CREATE TABLE IF NOT EXISTS clientes (
   -- Código de agenda del GECOM en cada punto de venta (0003 = CF, 1900 = SF), para
   -- cruzar la migración del histórico.
   gecom_agenda_cf      TEXT,
-  gecom_agenda_sf      TEXT
+  gecom_agenda_sf      TEXT,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  liquidacion_formato TEXT NOT NULL DEFAULT 'estandar',
+  tarifa_pct_desde TEXT
 );
 
 -- Configuración por courier (fuel y umbrales de negocio)
@@ -94,7 +97,9 @@ CREATE TABLE IF NOT EXISTS configuracion_nova (
   margen_objetivo_pct  REAL,
   -- Ganancia (%) con la que cotiza la web pública (11/12/2026). NULL = sin definir: el
   -- cotizador de la web responde "no disponible" hasta que alguien la cargue.
-  web_ganancia_pct     REAL
+  web_ganancia_pct     REAL,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  recargos_revisados TEXT
 );
 
 CREATE TABLE IF NOT EXISTS configuracion_nova_historial (
@@ -139,6 +144,10 @@ CREATE TABLE IF NOT EXISTS liquidaciones (
   fecha_confirmacion TEXT,
   -- 16/10/2026: formato del Excel ('estandar' | 'detallado').
   formato            TEXT NOT NULL DEFAULT 'estandar',
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  anulada_at TEXT,
+  anulada_por TEXT,
+  anulada_motivo TEXT,
   FOREIGN KEY (cliente_id) REFERENCES clientes(id)
 );
 
@@ -274,6 +283,14 @@ CREATE TABLE IF NOT EXISTS envios (
   remitente_id         INTEGER,
   -- 16/10/2026: destinatario tipeado a mano en Cargar envío (opcional); si hay destinatario_id, manda la libreta.
   destinatario_nombre  TEXT,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  residencial INTEGER DEFAULT 0,
+  cp_destino TEXT,
+  descuento_venta_pct REAL,
+  venta_json TEXT,
+  fuel_pct_venta REAL,
+  revision_atrasada INTEGER DEFAULT 0,
+  orden_salida REAL,
   FOREIGN KEY (cliente_id) REFERENCES clientes(id),
   FOREIGN KEY (liquidacion_id) REFERENCES liquidaciones(id)
 );
@@ -311,6 +328,8 @@ CREATE TABLE IF NOT EXISTS liquidacion_items (
   profit_pct       REAL,
   utilidad_usd     REAL,
   servicio_cotizado TEXT,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  adicional_detalle_json TEXT,
   FOREIGN KEY (liquidacion_id) REFERENCES liquidaciones(id) ON DELETE CASCADE,
   FOREIGN KEY (envio_id) REFERENCES envios(id),
   UNIQUE (liquidacion_id, envio_id)
@@ -405,7 +424,9 @@ CREATE TABLE IF NOT EXISTS guias (
   created_at       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
   updated_at       TEXT,
   anulada_at       TEXT,
-  remitente_id     INTEGER
+  remitente_id     INTEGER,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  proforma_pdf BLOB
 );
 CREATE INDEX IF NOT EXISTS idx_guias_estado ON guias(estado, fecha);
 CREATE INDEX IF NOT EXISTS idx_guias_numero ON guias(numero_guia);
@@ -521,7 +542,9 @@ CREATE TABLE IF NOT EXISTS facturas_cargadas (
   subtotal_factura      REAL,
   percepciones          REAL,
   -- 'flete' (costo del envio) o 'impuestos' (DDP: impuestos de destino, 03/09/2026).
-  tipo                  TEXT NOT NULL DEFAULT 'flete'
+  tipo                  TEXT NOT NULL DEFAULT 'flete',
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  iva REAL
 );
 
 -- Detalle por guía de cada factura cargada (módulo Control de Facturas).
@@ -541,7 +564,11 @@ CREATE TABLE IF NOT EXISTS factura_guias (
   costo_total     REAL,
   cargos_json     TEXT,   -- [{ "nombre": ..., "monto": ... }, ...] desglose de recargos UPS
   encontrada      INTEGER NOT NULL DEFAULT 0,
-  created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+  created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  flete_facturado REAL,
+  fuel_facturado REAL,
+  fuel_no_cobrado REAL
 );
 
 CREATE INDEX IF NOT EXISTS idx_factura_guias_factura ON factura_guias(factura_id);
@@ -613,6 +640,8 @@ CREATE TABLE IF NOT EXISTS profit_overrides (
   peso_min   REAL,
   peso_max   REAL,
   profit_pct REAL NOT NULL,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  vigente_desde TEXT,
   UNIQUE (cliente_id, servicio, tipo, zona, peso_min)
 );
 
@@ -643,6 +672,8 @@ CREATE TABLE IF NOT EXISTS tarifa_kg_overrides (
   peso_min   REAL,
   peso_max   REAL,
   precio_kg  REAL NOT NULL,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  vigente_desde TEXT,
   UNIQUE (cliente_id, servicio, tipo, zona, peso_min)
 );
 
@@ -843,7 +874,9 @@ CREATE TABLE IF NOT EXISTS cotizador_links (
   usuario_id      INTEGER REFERENCES usuarios(id),
   usuario         TEXT,
   creado_en       TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-  baja_en         TEXT
+  baja_en         TEXT,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  sentido TEXT NOT NULL DEFAULT 'ambos'
 );
 
 CREATE INDEX IF NOT EXISTS idx_cotizador_links_cliente ON cotizador_links(cliente_id, activo);
@@ -1230,6 +1263,147 @@ CREATE TABLE IF NOT EXISTS tarifa_aumentos (
   detalle       TEXT NOT NULL,
   creado_en     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   revertido_en  TEXT,
-  revertido_por TEXT
+  revertido_por TEXT,
+  -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
+  revertido_nota TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_tarifa_aumentos_cliente ON tarifa_aumentos(cliente_id, id);
+
+
+-- ════════════════════════════════════════════════════════════════════════════════
+-- Tablas e índices que las migraciones ya creaban y faltaban acá (14/12/2026).
+-- Copiados tal cual de la base (sqlite_master). Ver backend/scripts/check-schema.js.
+-- ════════════════════════════════════════════════════════════════════════════════
+
+CREATE TABLE IF NOT EXISTS cliente_cuentas (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id     INTEGER NOT NULL REFERENCES clientes(id),
+      cuit           TEXT NOT NULL UNIQUE,
+      nombre         TEXT,
+      origen         TEXT,
+      vinculada_por  TEXT,
+      creado_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+
+CREATE TABLE IF NOT EXISTS "envio_cargos" (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      envio_id       INTEGER REFERENCES envios(id) ON DELETE CASCADE,
+      cliente_id     INTEGER REFERENCES clientes(id) ON DELETE CASCADE,
+      guia_texto     TEXT,
+      adjunto_nombre TEXT,
+      adjunto        BLOB,
+      tipo           TEXT NOT NULL,
+      label          TEXT NOT NULL,
+      monto          REAL NOT NULL,
+      origen         TEXT NOT NULL DEFAULT 'manual' CHECK (origen IN ('manual','impuestos_ddp')),
+      fecha          TEXT NOT NULL,
+      creado_por     TEXT,
+      creado_at      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      liquidacion_id INTEGER REFERENCES liquidaciones(id) ON DELETE SET NULL,
+      anulado_at     TEXT,
+      anulado_por    TEXT, externo INTEGER NOT NULL DEFAULT 0, solo_costo INTEGER NOT NULL DEFAULT 0,
+      CHECK (envio_id IS NOT NULL OR cliente_id IS NOT NULL)
+    );
+
+CREATE TABLE IF NOT EXISTS envios_historicos (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id       INTEGER NOT NULL REFERENCES clientes(id),
+      fecha            TEXT NOT NULL,
+      courier          TEXT NOT NULL,
+      tipo_envio       TEXT NOT NULL DEFAULT 'exportacion',
+      numero_guia      TEXT,
+      pais_destino     TEXT,
+      tipo_cobro       TEXT,
+      cantidad_bultos  INTEGER NOT NULL DEFAULT 1,
+      peso_real        REAL,
+      peso_volumetrico REAL,
+      peso_facturable  REAL,
+      total_cobrado    REAL NOT NULL DEFAULT 0,
+      flete            REAL, descuento REAL, seguro REAL, fuel REAL, derechos REAL, adicionales REAL, otros REAL,
+      cargos_post      REAL NOT NULL DEFAULT 0,
+      cliente_excel    TEXT,
+      hoja             TEXT,
+      importado_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      UNIQUE (numero_guia, fecha)
+    );
+
+CREATE TABLE IF NOT EXISTS integraciones_estado (
+      clave          TEXT PRIMARY KEY,
+      valor          TEXT,
+      actualizado_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+
+CREATE TABLE IF NOT EXISTS liquidacion_conceptos (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      liquidacion_id INTEGER NOT NULL REFERENCES liquidaciones(id) ON DELETE CASCADE,
+      concepto       TEXT NOT NULL,
+      monto          REAL NOT NULL,
+      created_at     TEXT DEFAULT (datetime('now','localtime'))
+    );
+
+CREATE TABLE IF NOT EXISTS migraciones_una_vez (
+    clave TEXT PRIMARY KEY, hecho_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+
+CREATE TABLE IF NOT EXISTS pagos_entrantes (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      fuente             TEXT NOT NULL CHECK (fuente IN ('mercadopago','galicia','extracto')),
+      id_externo         TEXT NOT NULL,
+      fecha              TEXT NOT NULL,
+      importe            REAL NOT NULL,
+      moneda             TEXT NOT NULL DEFAULT 'ARS' CHECK (moneda IN ('ARS','USD')),
+      cuit_emisor        TEXT,
+      nombre_emisor      TEXT,
+      email_emisor       TEXT,
+      referencia         TEXT,
+      medio_detalle      TEXT,
+      crudo              TEXT,
+      estado             TEXT NOT NULL DEFAULT 'nuevo' CHECK (estado IN ('nuevo','revisado','descartado')),
+      cliente_id         INTEGER REFERENCES clientes(id),
+      recibo_id          INTEGER REFERENCES cc_recibos(id),
+      descartado_por     TEXT,
+      descartado_motivo  TEXT,
+      descartado_at      TEXT,
+      creado_at          TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      UNIQUE (fuente, id_externo)
+    );
+
+CREATE TABLE IF NOT EXISTS pdv_pedidos (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      estado        TEXT NOT NULL DEFAULT 'enviado',
+      usuario_id    INTEGER REFERENCES usuarios(id),
+      usuario       TEXT,
+      pais          TEXT NOT NULL,
+      total         REAL NOT NULL DEFAULT 0,
+      ganancia      REAL NOT NULL DEFAULT 0,
+      cotizacion    TEXT NOT NULL,
+      remitente     TEXT NOT NULL,
+      destinatario  TEXT NOT NULL,
+      items         TEXT NOT NULL,
+      motivo        TEXT,
+      nota          TEXT,
+      creado_en     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+
+CREATE TABLE IF NOT EXISTS salud_corridas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    corrida_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    rojo INTEGER NOT NULL DEFAULT 0,
+    ambar INTEGER NOT NULL DEFAULT 0,
+    error INTEGER NOT NULL DEFAULT 0,
+    rojos_json TEXT
+  );
+
+CREATE TABLE IF NOT EXISTS clientes_uniones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, origen_id INTEGER NOT NULL, origen_nombre TEXT, origen_cuit TEXT,
+    destino_id INTEGER NOT NULL, detalle TEXT, usuario TEXT, fecha TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+
+CREATE INDEX IF NOT EXISTS idx_cc_comprobantes_rs ON cc_comprobantes(razon_social_id);
+CREATE INDEX IF NOT EXISTS idx_envio_cargos_cliente ON envio_cargos(cliente_id);
+CREATE INDEX IF NOT EXISTS idx_envio_cargos_envio ON envio_cargos(envio_id);
+CREATE INDEX IF NOT EXISTS idx_envio_cargos_liq ON envio_cargos(liquidacion_id);
+CREATE INDEX IF NOT EXISTS idx_facturas_numero        ON facturas_cargadas(numero_factura);
+CREATE INDEX IF NOT EXISTS idx_hist_cliente ON envios_historicos(cliente_id);
+CREATE INDEX IF NOT EXISTS idx_hist_fecha ON envios_historicos(fecha);
+CREATE INDEX IF NOT EXISTS idx_liquidacion_conceptos_liq ON liquidacion_conceptos(liquidacion_id);
+CREATE INDEX IF NOT EXISTS idx_pagos_entrantes_estado ON pagos_entrantes(estado, fecha);
+CREATE INDEX IF NOT EXISTS idx_pdv_pedidos_creado ON pdv_pedidos(creado_en);
