@@ -82,6 +82,12 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
   check('cartel "Activar avisos"', /Activar avisos/.test(txtAnd), txtAnd);
   check('service worker registrado', await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => !!r)));
   if (CAPTURAS) await page.screenshot({ path: path.join(CAPTURAS, 'android-activar.png') });
+  // Lo mismo que mira Chrome para ofrecer "Instalar" (y no solo "Crear acceso directo").
+  const cdp = await ctx.newCDPSession(page);
+  const inst = await cdp.send('Page.getInstallabilityErrors');
+  const errInst = inst.installabilityErrors.filter((e) => e.errorId !== 'in-incognito'); // las pruebas corren en modo incógnito
+  check('Chrome la considera instalable', errInst.length === 0, JSON.stringify(errInst));
+  check('página "sin conexión"', (await fetch(BASE + '/offline.html')).status === 200);
 
   console.log('Tocar el aviso');
   await page.goto(BASE + `/pages/pickups.html?pickup=${p.id}&visto=1`);

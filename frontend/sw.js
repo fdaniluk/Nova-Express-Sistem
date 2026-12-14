@@ -3,10 +3,31 @@
  * Solo hace dos cosas: mostrar los avisos que manda el servidor (Web Push) y abrir la
  * pantalla correcta cuando se toca uno. NO guarda páginas en caché a propósito: el sistema
  * siempre tiene que mostrar los datos y el código del último deploy, y una caché vieja
- * sería peor que no tener conexión. Ver backend/src/services/push.service.js.
+ * sería peor que no tener conexión. Lo único guardado es la página "sin conexión". Ver backend/src/services/push.service.js.
  */
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// Solo se guarda la página "sin conexión" (y su isotipo), para mostrarla si se abre la app
+// sin señal. Todo lo demás va siempre a la red.
+const OFFLINE = 'nova-offline-v1';
+const ARCHIVOS_OFFLINE = ['/offline.html', '/assets/logos/isotipo.svg'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(OFFLINE).then((c) => c.addAll(ARCHIVOS_OFFLINE)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== OFFLINE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+// Abrir una pantalla: siempre de la red. Si no hay conexión, la página "sin conexión".
+// (Chrome en Android, además, pide un manejador de fetch para ofrecer "Instalar".)
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.mode !== 'navigate') return;
+  event.respondWith(fetch(req).catch(async () => {
+    const c = await caches.open(OFFLINE);
+    return (await c.match('/offline.html')) || Response.error();
+  }));
+});
 
 self.addEventListener('push', (event) => {
   let d = {};
