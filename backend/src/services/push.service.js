@@ -6,7 +6,8 @@
  *     (Ricardo confirma y elige chofer), cuando se lo pasan a otro o se lo sacan, y cuando
  *     cambian los datos de un pickup que ya tiene asignado (dirección, día, horario, notas).
  *   - A quien tenga usuarios.aviso_pickups_nuevos = 1 (Ricardo): cada pickup nuevo que entra,
- *     lo cargue el bot o cualquier persona, para que lo confirme.
+ *     lo cargue el bot o cualquier persona, para que lo confirme; y cada pickup que alguien
+ *     marca "en camioneta" (pedido de Felipe, 14/12/2026).
  *   Nunca se le avisa a quien hizo el cambio (si Ricardo se asigna un pickup a sí mismo,
  *   no le suena el celular).
  *
@@ -197,6 +198,19 @@ async function avisosDePickup(antes, despues, actorId) {
     ).all();
     const ids = rows.map((r) => r.id).filter((x) => x !== actorId);
     if (ids.length) salida.push({ usuarios: ids, aviso: base('Pickup nuevo para confirmar', despues) });
+  }
+
+  // Pickup "en camioneta" (el chofer, o cualquiera, marca que lo levantó) → a quien confirma
+  // (Ricardo), para que sepa que ya está en viaje al depósito. Pedido de Felipe, 14/12/2026.
+  if (antes && despues && !antes.confirmado_juanqui && despues.confirmado_juanqui) {
+    const rows = await getDb().prepare(
+      'SELECT id FROM usuarios WHERE activo = 1 AND aviso_pickups_nuevos = 1'
+    ).all();
+    const ids = rows.map((r) => r.id).filter((x) => x !== actorId);
+    const quien = despues.recolector ? ` (${despues.recolector})` : '';
+    if (ids.length) {
+      salida.push({ usuarios: ids, aviso: base(`Pickup en la camioneta${quien}`, despues, { tag: `pickup-${id}-camioneta` }) });
+    }
   }
 
   const choferAntes = choferAsignado(antes);

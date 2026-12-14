@@ -71,8 +71,14 @@ const push = require('../src/services/push.service');
   assert.deepEqual(a(enviados), ['j:Cambió un pickup tuyo']);
   enviados = []; await push.avisosDePickup(asignado, { ...asignado, orden_manual: 3 }, oficina);
   assert.deepEqual(enviados, []);
-  // Ya en la camioneta, los cambios no le suenan.
+  // Juanqui lo marca en la camioneta → a Ricardo "Pickup en la camioneta (Juanqui)".
   const enCamioneta = { ...asignado, confirmado_juanqui: '2026-12-14 11:00:00' };
+  enviados = []; await push.avisosDePickup(asignado, enCamioneta, juanqui);
+  assert.deepEqual(a(enviados), ['r:Pickup en la camioneta (Juanqui)']);
+  // Si lo marca Ricardo mismo, no se avisa a sí mismo.
+  enviados = []; await push.avisosDePickup(asignado, enCamioneta, ricardo);
+  assert.deepEqual(enviados, []);
+  // Ya en la camioneta, los cambios no le suenan.
   enviados = []; await push.avisosDePickup(enCamioneta, { ...enCamioneta, notas: 'x' }, oficina);
   assert.deepEqual(enviados, []);
 

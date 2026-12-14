@@ -32,7 +32,7 @@
     const cel = Number(u.celulares_con_avisos || 0);
     return `<div class="usr-avisos">
       <select class="inline-select" data-id="${u.id}" data-action="chofer" title="Si es chofer, le llegan al celular los pickups que le asignan">${ops.join('')}</select>
-      <button type="button" class="usr-mini ${u.aviso_pickups_nuevos ? 'on' : ''}" data-id="${u.id}" data-permiso="aviso_pickups_nuevos" title="Le llega al celular cada pickup nuevo para confirmar">Pickups nuevos</button>
+      <button type="button" class="usr-mini ${u.aviso_pickups_nuevos ? 'on' : ''}" data-id="${u.id}" data-permiso="aviso_pickups_nuevos" title="Le llega al celular cada pickup nuevo para confirmar y cada pickup que pasa a la camioneta">Pickups nuevos y camioneta</button>
       <span class="usr-celulares">${cel ? `avisos en ${cel} ${cel === 1 ? 'dispositivo' : 'dispositivos'}` : 'sin avisos activados'}</span>
     </div>`;
   }
