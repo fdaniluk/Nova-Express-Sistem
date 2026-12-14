@@ -32,6 +32,7 @@
 
 .cliente-row select {
   flex: 1;
+  min-width: 0;
 }
 
 .hint {
@@ -174,4 +175,10 @@
 @media (max-width: 560px) {
   .env-grid, .env-grid-4 { grid-template-columns: minmax(0, 1fr); }
   .env-col-2, .env-col-3 { grid-column: span 1; }
+}
+
+/* Celular: el cuadro de precio calculado tampoco puede ser más ancho que la pantalla. */
+.env-precio > * { min-width: 0; }
+@media (max-width: 560px) {
+  .env-precio-calc .cot-header > span { min-width: 0; overflow-wrap: anywhere; }
 }

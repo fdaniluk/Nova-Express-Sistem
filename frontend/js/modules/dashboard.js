@@ -23,7 +23,7 @@
       if (rojos.length) partes.push(rojos.map((x) => `${x.titulo}${x.cantidad ? ` (${x.cantidad})` : ''}`).join(' · '));
       if (errores.length) partes.push(`${errores.length} chequeo(s) no pudieron correr: ${errores.map((x) => x.titulo).join(', ')}`);
       const total = rojos.length + errores.length;
-      el.innerHTML = `<strong>${total} ${total === 1 ? 'cosa necesita' : 'cosas necesitan'} atencion.</strong> Ver el panel de salud →`
+      el.innerHTML = `<strong>${total} ${total === 1 ? 'cosa necesita' : 'cosas necesitan'} atención.</strong> Ver el panel de salud →`
         + `<div class="franja-detalle">${partes.join(' · ')}</div>`;
       el.hidden = false;
     } catch (err) {
