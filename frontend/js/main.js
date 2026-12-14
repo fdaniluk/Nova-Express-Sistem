@@ -256,3 +256,173 @@ window.NovaUtils = {
     }
   });
 })();
+
+// ── Avisos propios en vez de los cuadros grises de Chrome (14/12/2026) ─────────
+// NovaUtils.confirmar / aviso / pedir reemplazan a confirm() / alert() / prompt(): mismo
+// texto, pero con la marca y devolviendo una promesa (hay que usarlos con await).
+// · El primer renglón que termina en "?" pasa a ser el título; el resto, el cuerpo.
+// · El botón dice lo que hace ("Eliminar", "Aprobar"…) tomando el verbo de la pregunta,
+//   y es rojo cuando la acción borra o anula algo; naranja para lo demás.
+// · Enter confirma, Escape cancela, el foco queda adentro del aviso.
+(function avisosNova() {
+  const PELIGRO = /^(eliminar|borrar|anular|quitar|sacar|vaciar|desactivar|dar de baja|desvincular|pisar)/i;
+  const ICONO = {
+    peligro: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+    pregunta: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/>',
+  };
+
+  function partir(msg) {
+    const txt = String(msg == null ? '' : msg).trim();
+    const lineas = txt.split('\n');
+    const primera = lineas[0].trim();
+    // Pregunta corta arriba de todo = título.
+    const m = primera.match(/^(.{3,140}?\?)\s*(.*)$/);
+    if (m) {
+      const resto = [m[2], ...lineas.slice(1)].join('\n').trim();
+      return { titulo: m[1], cuerpo: resto };
+    }
+    return { titulo: '', cuerpo: txt };
+  }
+
+  function verbo(titulo) {
+    const m = String(titulo || '').match(/^¿\s*((?:dar de baja)|[A-Za-zÁÉÍÓÚáéíóúñÑ]+(?:ar|er|ir|arla|arlo|arlas|arlos))\b/i);
+    if (!m) return '';
+    let v = m[1].replace(/(la|lo|las|los)$/i, (x) => (/(ar|er|ir)$/i.test(m[1].slice(0, -x.length)) ? '' : x));
+    return v.charAt(0).toUpperCase() + v.slice(1).toLowerCase();
+  }
+
+  function abrir({ tipo, titulo, cuerpo, ok, cancelar, peligro, campo, valor }) {
+    return new Promise((resolve) => {
+      const previo = document.activeElement;
+      const ov = document.createElement('div');
+      ov.className = 'nova-aviso-fondo';
+      const icono = peligro ? 'peligro' : (tipo === 'aviso' ? 'info' : 'pregunta');
+      ov.innerHTML = `
+        <div class="nova-aviso" role="${tipo === 'aviso' ? 'alertdialog' : 'dialog'}" aria-modal="true" aria-labelledby="nova-aviso-t">
+          <div class="nova-aviso-cab">
+            <span class="nova-aviso-ico ${peligro ? 'rojo' : 'naranja'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONO[icono]}</svg></span>
+            <h3 id="nova-aviso-t"></h3>
+          </div>
+          <div class="nova-aviso-cuerpo"></div>
+          ${campo ? '<input class="nova-aviso-campo" type="text" autocomplete="off">' : ''}
+          <div class="nova-aviso-pie">
+            ${cancelar ? '<button type="button" class="btn btn-outline nova-aviso-no"></button>' : ''}
+            <button type="button" class="btn ${peligro ? 'btn-danger' : 'btn-coral'} nova-aviso-si"></button>
+          </div>
+        </div>`;
+      const caja = ov.querySelector('.nova-aviso');
+      const h = ov.querySelector('h3');
+      const c = ov.querySelector('.nova-aviso-cuerpo');
+      h.textContent = titulo || (tipo === 'aviso' ? 'Aviso' : 'Confirmar');
+      c.textContent = cuerpo || '';
+      if (!cuerpo) c.remove();
+      const si = ov.querySelector('.nova-aviso-si');
+      const no = ov.querySelector('.nova-aviso-no');
+      const inp = ov.querySelector('.nova-aviso-campo');
+      si.textContent = ok;
+      if (no) no.textContent = cancelar;
+      if (inp) inp.value = valor == null ? '' : String(valor);
+
+      const cerrar = (res) => {
+        document.removeEventListener('keydown', teclas, true);
+        ov.classList.add('saliendo');
+        setTimeout(() => ov.remove(), 120);
+        document.documentElement.classList.remove('nova-aviso-abierto');
+        if (previo && previo.focus) { try { previo.focus({ preventScroll: true }); } catch {} }
+        resolve(res);
+      };
+      const aceptar = () => cerrar(tipo === 'pedir' ? inp.value : (tipo === 'confirmar' ? true : undefined));
+      const negar = () => cerrar(tipo === 'pedir' ? null : (tipo === 'confirmar' ? false : undefined));
+      function teclas(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); negar(); }
+        else if (e.key === 'Enter' && !e.shiftKey && (e.target === inp || !caja.contains(e.target) || e.target === si || e.target === caja)) { e.preventDefault(); e.stopPropagation(); aceptar(); }
+        else if (e.key === 'Tab') {
+          const f = [...caja.querySelectorAll('button, input')];
+          const i = f.indexOf(document.activeElement);
+          e.preventDefault();
+          f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+        }
+      }
+      si.addEventListener('click', aceptar);
+      if (no) no.addEventListener('click', negar);
+      ov.addEventListener('mousedown', (e) => { if (e.target === ov) ov.dataset.afuera = '1'; });
+      ov.addEventListener('click', (e) => { if (e.target === ov && ov.dataset.afuera) negar(); delete ov.dataset.afuera; });
+      document.addEventListener('keydown', teclas, true);
+      document.body.appendChild(ov);
+      document.documentElement.classList.add('nova-aviso-abierto');
+      requestAnimationFrame(() => {
+        if (inp) { inp.focus(); inp.select(); }
+        else if (peligro && no) no.focus();   // en lo que borra, el foco arranca en Cancelar
+        else si.focus();
+      });
+    });
+  }
+
+  function confirmar(msg, op = {}) {
+    const { titulo, cuerpo } = partir(msg);
+    const t = op.titulo || titulo;
+    const v = op.ok || verbo(t) || 'Aceptar';
+    const peligro = op.peligro != null ? op.peligro : PELIGRO.test(v);
+    return abrir({ tipo: 'confirmar', titulo: t, cuerpo: op.titulo ? String(msg) : cuerpo, ok: v, cancelar: op.cancelar || 'Cancelar', peligro });
+  }
+  function aviso(msg, op = {}) {
+    const { titulo, cuerpo } = partir(msg);
+    return abrir({ tipo: 'aviso', titulo: op.titulo || titulo, cuerpo: op.titulo ? String(msg) : cuerpo, ok: op.ok || 'Entendido', cancelar: '', peligro: !!op.peligro });
+  }
+  function pedir(msg, valor, op = {}) {
+    const { titulo, cuerpo } = partir(msg);
+    return abrir({ tipo: 'pedir', titulo: op.titulo || titulo || String(msg), cuerpo: titulo ? cuerpo : '', ok: op.ok || 'Aceptar', cancelar: 'Cancelar', peligro: !!op.peligro, campo: true, valor });
+  }
+  Object.assign(window.NovaUtils, { confirmar, aviso, pedir });
+})();
+
+// ── Menú en el celular (14/12/2026) ──────────────────────────────────────────
+// En pantallas chicas la columna de íconos sin nombre se reemplaza por una barra arriba
+// con el logo y un botón que abre el menú completo (con nombres) de costado. El menú es
+// el mismo .sidebar de siempre: en celular main.css lo convierte en panel deslizable.
+// En la compu no cambia nada.
+(function menuCelular() {
+  const layout = document.querySelector('.app-layout');
+  const sidebar = layout && layout.querySelector('.sidebar');
+  const contenido = layout && layout.querySelector('.page-content');
+  if (!sidebar || !contenido) return;
+  // El Asistente ya tiene su propia cabecera de teléfono con botón de menú.
+  if (document.body.classList.contains('pagina-asistente')) return;
+  const barra = document.createElement('div');
+  barra.className = 'mobile-bar';
+  barra.innerHTML = `
+    <a class="mobile-bar-logo" href="/index.html"><img src="/assets/logos/nova-sobre-azul.svg" alt="Nova Express"></a>
+    <button type="button" class="mobile-bar-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="nova-menu">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <span class="mobile-bar-dot" hidden></span>
+    </button>`;
+  contenido.prepend(barra);
+  const fondo = document.createElement('div');
+  fondo.className = 'mobile-menu-fondo';
+  layout.appendChild(fondo);
+  sidebar.id = sidebar.id || 'nova-menu';
+  const cerrarBtn = document.createElement('button');
+  cerrarBtn.type = 'button'; cerrarBtn.className = 'mobile-menu-cerrar'; cerrarBtn.setAttribute('aria-label', 'Cerrar menú');
+  cerrarBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const brand = sidebar.querySelector('.sidebar-brand');
+  if (brand) brand.appendChild(cerrarBtn);
+  const btn = barra.querySelector('.mobile-bar-btn');
+  const poner = (abierto) => {
+    layout.classList.toggle('menu-abierto', abierto);
+    document.documentElement.classList.toggle('menu-celular-abierto', abierto);
+    btn.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+    if (abierto) { const act = sidebar.querySelector('.nav-item.active') || sidebar.querySelector('.nav-item'); if (act) act.focus({ preventScroll: true }); act && act.scrollIntoView({ block: 'nearest' }); }
+  };
+  btn.addEventListener('click', () => poner(true));
+  fondo.addEventListener('click', () => poner(false));
+  cerrarBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); poner(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && layout.classList.contains('menu-abierto')) poner(false); });
+  // Al volver con "atrás" (bfcache) el menú no tiene que quedar abierto.
+  window.addEventListener('pageshow', () => poner(false));
+  // Punto naranja en el botón cuando algún ítem del menú tiene globito (Salud, Consultas).
+  const dot = barra.querySelector('.mobile-bar-dot');
+  const revisar = () => { dot.hidden = ![...sidebar.querySelectorAll('.nav-badge')].some((b) => !b.hidden && b.textContent.trim()); };
+  new MutationObserver(revisar).observe(sidebar, { subtree: true, childList: true, attributes: true, characterData: true });
+  revisar();
+})();

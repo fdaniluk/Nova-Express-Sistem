@@ -249,7 +249,7 @@
     $('modal-rem-guardar').addEventListener('click', guardarRem);
     $('modal-rem-borrar').addEventListener('click', async () => {
       if (!remEditando) return;
-      if (!window.confirm(`¿Sacar el remitente "${remEditando.nombre}" de la libreta? Las guías ya emitidas lo siguen viendo.`)) return;
+      if (!await NovaUtils.confirmar(`¿Sacar el remitente "${remEditando.nombre}" de la libreta? Las guías ya emitidas lo siguen viendo.`)) return;
       try {
         await NovaAPI.clientes.remitentes.borrar(clienteActual.id, remEditando.id);
         cerrarModalRem();
@@ -349,7 +349,7 @@
     $('d-pais').addEventListener('change', () => { armarListaEstados(); pintarEstadoHint(); });
     $('modal-dest-borrar').addEventListener('click', async () => {
       if (!destEditando) return;
-      if (!window.confirm(`¿Sacar a "${destEditando.nombre}" de la libreta? Las guías ya emitidas lo siguen viendo.`)) return;
+      if (!await NovaUtils.confirmar(`¿Sacar a "${destEditando.nombre}" de la libreta? Las guías ya emitidas lo siguen viendo.`)) return;
       try {
         await NovaAPI.clientes.destinatarios.borrar(clienteActual.id, destEditando.id);
         cerrarModalDest();
@@ -883,7 +883,7 @@
       window.scrollTo({ top: 0 });
     }));
     tb.querySelectorAll('[data-borrar]').forEach((btn) => btn.addEventListener('click', async () => {
-      if (!window.confirm('¿Borrar esta guía en espera? No se puede recuperar.')) return;
+      if (!await NovaUtils.confirmar('¿Borrar esta guía en espera? No se puede recuperar.')) return;
       await NovaAPI.guias.borradores.borrar(Number(btn.dataset.borrar));
       if (borradorActual === Number(btn.dataset.borrar)) soltarBorrador();
       loadBorradores();
@@ -1021,7 +1021,7 @@
   }
 
   async function anular(id) {
-    const nota = window.prompt('¿Anular la guía en UPS? Escribí el motivo (opcional):');
+    const nota = await NovaUtils.pedir('¿Anular la guía en UPS? Escribí el motivo (opcional):');
     if (nota === null) return;
     try {
       const g = await NovaAPI.guias.anular(id, nota);
@@ -1032,7 +1032,7 @@
       /* UPS no la acepta (ya se despachó, ya se anuló desde ups.com, muy vieja…): se
          ofrece darla de baja acá igual. Eso NO anula nada en UPS; si la guía es real y
          viaja, se factura igual — por eso se avisa (16/09/2026). */
-      if (e.puede_forzar && window.confirm(`UPS no aceptó la anulación${detalle}.\n\n¿Anularla SOLO en el sistema? Desaparece de la lista, pero en UPS no cambia nada: si la guía es real y se despachó, UPS la va a facturar igual.`)) {
+      if (e.puede_forzar && await NovaUtils.confirmar(`UPS no aceptó la anulación${detalle}.\n\n¿Anularla SOLO en el sistema? Desaparece de la lista, pero en UPS no cambia nada: si la guía es real y se despachó, UPS la va a facturar igual.`)) {
         try {
           await NovaAPI.guias.anular(id, nota, true);
           NovaUtils.showAlert(alertBox, 'Guía anulada solo en el sistema (en UPS no se tocó nada)', 'success');

@@ -141,12 +141,12 @@
     if (!c) return;
     if (que === 'editar') return abrirEdicion(c);
     if (que === 'eliminar') {
-      if (!confirm(`¿Borrar "${c.detalle}" (${plata(c.monto, c.moneda)})?`)) return;
+      if (!await NovaUtils.confirmar(`¿Borrar "${c.detalle}" (${plata(c.monto, c.moneda)})?`)) return;
       try { await NovaAPI.costos.eliminar(id); NovaUtils.showAlert(alertBox, 'Costo borrado.', 'success'); await cargar(); } catch (err) { NovaUtils.showAlert(alertBox, err.message); }
       return;
     }
     if (que === 'confirmar') {
-      const v = prompt(`Confirmar "${c.detalle}". Monto real en ${c.moneda} (Enter deja ${c.monto}):`, String(c.monto));
+      const v = await NovaUtils.pedir(`Confirmar "${c.detalle}". Monto real en ${c.moneda} (Enter deja ${c.monto}):`, String(c.monto));
       if (v === null) return;
       const monto = v.trim() === '' ? undefined : Number(String(v).replace(/\./g, '').replace(',', '.'));
       if (monto !== undefined && !(monto > 0)) { NovaUtils.showAlert(alertBox, 'El monto tiene que ser mayor a 0.'); return; }

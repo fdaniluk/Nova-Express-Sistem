@@ -284,7 +284,7 @@
   async function confirmarEliminar(id) {
     const c = cobranzas.find((x) => x.id === id);
     if (!c) return;
-    if (!confirm(`¿Eliminar la cobranza de ${c.cliente_nombre || 'cliente'} por ${formatMonto(c.monto, c.moneda)}? Esta acción no se puede deshacer.`)) return;
+    if (!await NovaUtils.confirmar(`¿Eliminar la cobranza de ${c.cliente_nombre || 'cliente'} por ${formatMonto(c.monto, c.moneda)}? Esta acción no se puede deshacer.`)) return;
     try {
       await NovaAPI.cobrosPickup.eliminar(id);
       NovaUtils.showAlert(alertBox, 'Cobranza eliminada', 'success');

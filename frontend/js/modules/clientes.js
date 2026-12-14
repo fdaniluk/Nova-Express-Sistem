@@ -441,7 +441,7 @@
       const btn = document.getElementById('btn-guardar-cliente');
       // Cambiar el % general pisa toda la matriz del cliente (27/10: manda lo último que se
       // cargó). Se avisa antes, con lo que tiene cargado.
-      if (modoEdicion && !confirmarCambioGeneral(clientes.find((x) => x.id === Number(clienteIdInput.value)), data.tarifa_pct)) return;
+      if (modoEdicion && !(await confirmarCambioGeneral(clientes.find((x) => x.id === Number(clienteIdInput.value)), data.tarifa_pct))) return;
       btn.disabled = true;
       try {
         if (modoEdicion) {
@@ -492,7 +492,7 @@
     const c = clientes.find((x) => x.id === id);
     if (!c) return;
     const nombre = c.nombre_nova || c.nombre;
-    if (!activo && !confirm(`¿Desactivar a "${nombre}"?\n\nDeja de aparecer en los selectores del sistema (Cargar envío, Liquidaciones, Cotizador). Su historial se conserva y se puede volver a activar desde el filtro "Inactivos".`)) return;
+    if (!activo && !await NovaUtils.confirmar(`¿Desactivar a "${nombre}"?\n\nDeja de aparecer en los selectores del sistema (Cargar envío, Liquidaciones, Cotizador). Su historial se conserva y se puede volver a activar desde el filtro "Inactivos".`)) return;
     try {
       await NovaAPI.clientes.activar(id, activo);
       NovaUtils.showAlert(alertBox, activo ? `"${esc(nombre)}" vuelve a estar activo.` : `"${esc(nombre)}" quedó inactivo.`, 'success');
@@ -505,7 +505,7 @@
   async function confirmarEliminar(id) {
     const c = clientes.find((x) => x.id === id);
     if (!c) return;
-    if (!confirm(`¿Eliminar el cliente "${c.nombre}"? Esta acción no se puede deshacer.`)) return;
+    if (!await NovaUtils.confirmar(`¿Eliminar el cliente "${c.nombre}"? Esta acción no se puede deshacer.`)) return;
     try {
       await NovaAPI.clientes.eliminar(id);
       NovaUtils.showAlert(alertBox, 'Cliente eliminado', 'success');
@@ -542,7 +542,7 @@
   // Aviso al cambiar el % general de un cliente con matriz (27/10): desde ese momento el %
   // nuevo manda sobre TODAS las celdas y precios por kilo cargados antes. Devuelve false si
   // la persona se arrepiente.
-  function confirmarCambioGeneral(c, nuevoPct) {
+  async function confirmarCambioGeneral(c, nuevoPct) {
     if (!c) return true;
     const actual = Number(c.tarifa_pct) || 0;
     if (Number(nuevoPct) === actual) return true;
@@ -550,7 +550,7 @@
     const kg = Number(c.kg_celdas) || 0;
     if (!celdas && !kg) return true;
     const que = [celdas ? `${window.NovaUtils.plural(celdas, 'celda', 'celdas')} de %` : null, kg ? `${window.NovaUtils.plural(kg, 'precio', 'precios')} por kilo` : null].filter(Boolean).join(' y ');
-    return window.confirm(`OJO: vas a cambiar el % general de ${c.nombre} de ${actual} % a ${nuevoPct} %.\n\nEste cliente tiene ${que} cargados. Desde ahora manda lo último que se carga: el ${nuevoPct} % va a pisar TODAS esas tarifas (se cobra ${nuevoPct} % en todo) hasta que vuelvas a cargar una celda o un precio por kilo, que ahí vuelve a mandar esa celda.\n\nLas celdas no se borran. ¿Seguir?`);
+    return await NovaUtils.confirmar(`OJO: vas a cambiar el % general de ${c.nombre} de ${actual} % a ${nuevoPct} %.\n\nEste cliente tiene ${que} cargados. Desde ahora manda lo último que se carga: el ${nuevoPct} % va a pisar TODAS esas tarifas (se cobra ${nuevoPct} % en todo) hasta que vuelvas a cargar una celda o un precio por kilo, que ahí vuelve a mandar esa celda.\n\nLas celdas no se borran. ¿Seguir?`);
   }
   window.NovaConfirmarCambioGeneral = confirmarCambioGeneral;
 

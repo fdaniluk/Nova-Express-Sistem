@@ -471,7 +471,7 @@
   function bindSueltos() {
     opsList.querySelectorAll('[data-borrar-suelto]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (!confirm('¿Quitar este envío de operaciones? No afecta nada más: solo existe acá.')) return;
+        if (!await NovaUtils.confirmar('¿Quitar este envío de operaciones? No afecta nada más: solo existe acá.')) return;
         try {
           await NovaAPI.operaciones.borrarSuelto(Number(btn.dataset.borrarSuelto));
           await cargarDia(fechaActual);

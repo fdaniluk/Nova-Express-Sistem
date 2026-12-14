@@ -3602,7 +3602,7 @@
       btn.addEventListener('click', async () => {
         const id = Number(btn.dataset.cargoId);
         const c = (editEnvio.cargos || []).find((x) => x.id === id);
-        if (!c || !confirm(c.solo_costo ? `¿Anular el gasto "${c.label}" de USD ${Number(c.monto).toFixed(2)}? Deja de contar como costo del envío.` : `¿Anular el cargo "${c.label}" de USD ${Number(c.monto).toFixed(2)}? No se le va a cobrar al cliente.`)) return;
+        if (!c || !await NovaUtils.confirmar(c.solo_costo ? `¿Anular el gasto "${c.label}" de USD ${Number(c.monto).toFixed(2)}? Deja de contar como costo del envío.` : `¿Anular el cargo "${c.label}" de USD ${Number(c.monto).toFixed(2)}? No se le va a cobrar al cliente.`)) return;
         try {
           const upd = await NovaAPI.salidas.anularCargo(editEnvio.id, id);
           editEnvio.cargos = (editEnvio.cargos || []).map((x) => (x.id === id ? upd : x));
@@ -3611,7 +3611,7 @@
           recalcProfit();
           if (editEnvio.costo_facturado != null) { await refrescarAnomalias(editEnvio.id); renderPage(); }
         } catch (err) {
-          alert(err.message || 'No se pudo anular el cargo.');
+          NovaUtils.aviso(err.message || 'No se pudo anular el cargo.');
         }
       });
     });
@@ -4302,7 +4302,7 @@
     // recalcular antes de guardar; si dice que no, se guarda tal cual (hay casos
     // legítimos), pero no en silencio.
     if (fotoPesos && fotoDePesos() !== fotoPesos) {
-      const rec = window.confirm(
+      const rec = await NovaUtils.confirmar(
         'Cambiaste el peso o las medidas pero no tocaste "Recalcular": el peso facturable ya '
         + 'está actualizado, pero el COSTO que se va a guardar es el de ANTES del cambio.\n\n'
         + 'Aceptar = recalcular ahora y guardar.\nCancelar = guardar tal cual, sin recalcular.');
@@ -4320,7 +4320,7 @@
     if (ventaDesfasada) {
       const { sugerido, cargado } = ventaDesfasada;
       const dif = sugerido - cargado;
-      const ok = window.confirm(
+      const ok = await NovaUtils.confirmar(
         'El precio de venta no corresponde a este peso.\n\n'
         + `Cargado:  US$ ${cargado.toFixed(2)}\n`
         + `Deberia ser:  US$ ${sugerido.toFixed(2)}\n`
@@ -4350,7 +4350,7 @@
         if (inp.validity && inp.validity.badInput) malos.push(ETIQUETAS_NUM[inp.id] || inp.id);
       });
       if (malos.length) {
-        alert('Hay campos con un número mal escrito y no se puede guardar:\n\n  · '
+        NovaUtils.aviso('Hay campos con un número mal escrito y no se puede guardar:\n\n  · '
           + malos.join('\n  · ')
           + '\n\nLos decimales van con PUNTO (1250.50), no con coma.');
         return;
@@ -4667,7 +4667,7 @@
         + `¿Confirmás?`
       : `Devolver el envío de guía ${envio.numero_guia} a la normalidad.\n\n`
         + `Vuelve a contar en todas las estadísticas con los valores que ya tenía.\n\n¿Confirmás?`;
-    if (!confirm(msg)) return;
+    if (!await NovaUtils.confirmar(msg)) return;
 
     const btn = document.getElementById('sal-modal-no-volo');
     const textoPrevio = btn.textContent;
@@ -4709,7 +4709,7 @@
       msg += `\n\nATENCIÓN: este envío está liquidado. Al borrarlo se ajustará su liquidación.`;
     }
     msg += `\n\n¿Confirmás?`;
-    if (!confirm(msg)) return;
+    if (!await NovaUtils.confirmar(msg)) return;
 
     const deleteBtn = document.getElementById('sal-modal-delete');
     deleteBtn.disabled = true;

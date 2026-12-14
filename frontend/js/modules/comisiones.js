@@ -207,13 +207,13 @@
     try {
       if (!nuevo) {
         if (!c.vendedor_id) return;
-        if (!confirm(`¿Sacar el vendedor de "${c.cliente}"? Vuelve a quedar la asignación anterior, si había.`)) { tr.querySelector('select').value = c.vendedor_id; return; }
+        if (!await NovaUtils.confirmar(`¿Sacar el vendedor de "${c.cliente}"? Vuelve a quedar la asignación anterior, si había.`)) { tr.querySelector('select').value = c.vendedor_id; return; }
         await api.comisiones.deshacer(id);
       } else {
         let desde = null;
         if (c.vendedor_id) {
           const sug = hoyLocal().slice(0, 7) + '-01';
-          const d = prompt(`¿Desde qué fecha cuenta el nuevo vendedor para "${c.cliente}"?\nLos envíos anteriores siguen con ${c.vendedor}.\n(AAAA-MM-DD; sugerido: principio de este mes)`, sug);
+          const d = await NovaUtils.pedir(`¿Desde qué fecha cuenta el nuevo vendedor para "${c.cliente}"?\nLos envíos anteriores siguen con ${c.vendedor}.\n(AAAA-MM-DD; sugerido: principio de este mes)`, sug);
           if (d === null) { tr.querySelector('select').value = c.vendedor_id; return; }
           desde = d.trim();
         }

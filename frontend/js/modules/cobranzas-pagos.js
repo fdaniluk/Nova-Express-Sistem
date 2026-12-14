@@ -103,7 +103,7 @@
         btn.disabled = true;
         await api.cobranzas.confirmarPago(bc.dataset.pgConfirmar);
       } else {
-        const motivo = prompt('¿Por qué se elimina este pago? (la deuda vuelve a quedar abierta)');
+        const motivo = await NovaUtils.pedir('¿Por qué se elimina este pago? (la deuda vuelve a quedar abierta)');
         if (motivo === null) return;
         btn.disabled = true;
         await api.cobranzas.eliminarPago(be.dataset.pgEliminar, motivo);
@@ -241,7 +241,7 @@
         bRev.disabled = false;
         abrirModal({ clienteId: e.cliente_sugerido.id, nombre: e.cliente_sugerido.nombre, pend, entrante: e, sugerencia: e.sugerencia });
       } else if (bDes) {
-        const motivo = prompt('¿Qué es este movimiento? (ej.: reintegro, plata nuestra, cobro de UPS)');
+        const motivo = await NovaUtils.pedir('¿Qué es este movimiento? (ej.: reintegro, plata nuestra, cobro de UPS)');
         if (motivo === null) return;
         await api.cobranzas.descartarEntrante(bDes.dataset.peDescartar, motivo);
         cargarEntrantes();

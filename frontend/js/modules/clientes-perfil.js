@@ -92,7 +92,7 @@
   // número de arriba no mienta cuando la matriz dice otra cosa).
   // Aviso al cambiar el % general de un cliente con matriz (27/10). Mismo texto que en
   // Clientes (clientes.js confirmarCambioGeneral).
-  function confirmarCambioGeneral(c, nuevoPct) {
+  async function confirmarCambioGeneral(c, nuevoPct) {
     if (!c) return true;
     const actual = Number(c.tarifa_pct) || 0;
     if (Number(nuevoPct) === actual) return true;
@@ -100,7 +100,7 @@
     const kg = Number(c.kg_celdas) || 0;
     if (!celdas && !kg) return true;
     const que = [celdas ? `${window.NovaUtils.plural(celdas, 'celda', 'celdas')} de %` : null, kg ? `${window.NovaUtils.plural(kg, 'precio', 'precios')} por kilo` : null].filter(Boolean).join(' y ');
-    return window.confirm(`OJO: vas a cambiar el % general de ${c.nombre} de ${actual} % a ${nuevoPct} %.\n\nEste cliente tiene ${que} cargados. Desde ahora manda lo último que se carga: el ${nuevoPct} % va a pisar TODAS esas tarifas (se cobra ${nuevoPct} % en todo) hasta que vuelvas a cargar una celda o un precio por kilo, que ahí vuelve a mandar esa celda.\n\nLas celdas no se borran. ¿Seguir?`);
+    return await NovaUtils.confirmar(`OJO: vas a cambiar el % general de ${c.nombre} de ${actual} % a ${nuevoPct} %.\n\nEste cliente tiene ${que} cargados. Desde ahora manda lo último que se carga: el ${nuevoPct} % va a pisar TODAS esas tarifas (se cobra ${nuevoPct} % en todo) hasta que vuelvas a cargar una celda o un precio por kilo, que ahí vuelve a mandar esa celda.\n\nLas celdas no se borran. ¿Seguir?`);
   }
 
   function renderResumenTarifas(c) {
@@ -398,7 +398,7 @@
         });
 
         // Cambiar el % general pisa toda la matriz (27/10: manda lo último que se cargó).
-        if (!confirmarCambioGeneral(clienteData, data.tarifa_pct)) return;
+        if (!(await confirmarCambioGeneral(clienteData, data.tarifa_pct))) return;
         const updated = await NovaAPI.clientes.actualizar(clienteId, data);
         clienteData = updated;
         NovaUtils.showAlert(alertBox, 'Datos actualizados correctamente', 'success');
@@ -523,7 +523,7 @@
     ok.addEventListener('click', async () => {
       const dest = cs.find((c) => String(c.id) === sel.value);
       if (!dest) { sel.focus(); return; }
-      if (!confirm(`¿Mover "${r.razon_social}" y sus ${r.comprobantes || 0} comprobantes a "${dest.nombre_nova || dest.nombre}"?`)) return;
+      if (!await NovaUtils.confirmar(`¿Mover "${r.razon_social}" y sus ${r.comprobantes || 0} comprobantes a "${dest.nombre_nova || dest.nombre}"?`)) return;
       try {
         const res = await NovaAPI.clientes.razonesSociales.mover(r.id, dest.id);
         NovaUtils.showAlert(alertBox, `Movida a ${dest.nombre_nova || dest.nombre} (${res.movidos} comprobantes).`, 'success');
@@ -582,7 +582,7 @@
     list.querySelectorAll('.btn-borrar-dir:not(:disabled)').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const dirId = btn.dataset.dirId;
-        if (!confirm('¿Eliminar esta dirección?')) return;
+        if (!await NovaUtils.confirmar('¿Eliminar esta dirección?')) return;
         try {
           await NovaAPI.clientes.direcciones.borrar(clienteId, dirId);
           await cargarDirecciones();
@@ -957,7 +957,7 @@
     const msg = cortes.length
       ? `¿Partir los kilos altos en estos tramos?\n\n${altos.map(etiqueta).join('  ·  ')}\n\nLos tramos nuevos arrancan sin % propio: cobran el % general del cliente hasta que les cargues uno con Editar %.`
       : `¿Sacar los cortes y volver a un solo tramo de ${fmtKgCorte(pc.tope)} kg en adelante?`;
-    if (!confirm(msg)) { renderPaso(); return; }
+    if (!await NovaUtils.confirmar(msg)) { renderPaso(); return; }
     try {
       await NovaAPI.clientes.tramos.guardar(clienteId, [...pc.base.map((x) => ({ min: x.min, max: x.max })), ...altos]);
       NovaUtils.showAlert(alertBox, cortes.length ? `Listo: tramos ${altos.map(etiqueta).join(', ')} kg. Ahora cargales el % con Editar %.` : 'Listo: se sacaron los cortes de kilos altos.', 'success');
@@ -978,7 +978,7 @@
     const msg = aFino
       ? `¿Pasar la tarifa a tramos de ${paso === 0.5 ? '0,5' : paso} kg hasta ${hasta} kg? No se mueve ningún precio: cada tramo nuevo hereda el valor del tramo actual que lo contiene. Después podés afinar celda por celda.`
       : `¿Pasar la tarifa a tramos de ${paso === 0.5 ? '0,5' : paso} kg${paso === 5 ? ' (los generales)' : ` hasta ${hasta} kg`}? OJO: al agrandar los tramos, cada tramo nuevo se queda con el PROMEDIO de los tramos que abarca. Donde hoy hay valores distintos dentro de un mismo tramo nuevo, el precio cambia.`;
-    if (!confirm(msg)) { renderPaso(); return; }
+    if (!await NovaUtils.confirmar(msg)) { renderPaso(); return; }
     try {
       const r = await NovaAPI.clientes.tramos.paso(clienteId, paso, hasta);
       buscarPeso = '';
@@ -1269,7 +1269,7 @@
   async function vaciarMatriz(serv, tipo) {
     const que = editando === 'kg' ? 'precios por kilo' : 'porcentajes';
     const nombre = `${serv === 'DHL' ? 'DHL' : serv === 'UPS_EXP' ? 'UPS Expedited' : 'UPS Saver'} ${tipo === 'import' ? 'importación' : 'exportación'}`;
-    if (!confirm(`¿Vaciar la tabla de ${que} de ${nombre}?\n\nSe borran TODAS sus celdas, rangos, zonas y el general de tabla. No se puede deshacer. Las otras tablas y la tarifa general del cliente quedan como están.`)) return;
+    if (!await NovaUtils.confirmar(`¿Vaciar la tabla de ${que} de ${nombre}?\n\nSe borran TODAS sus celdas, rangos, zonas y el general de tabla. No se puede deshacer. Las otras tablas y la tarifa general del cliente quedan como están.`)) return;
     try {
       const r = await NovaAPI.clientes.profit.vaciar(clienteId, { servicio: serv, tipo, tabla: editando === 'kg' ? 'kg' : 'profit' });
       await cargarMatriz();
@@ -1467,7 +1467,7 @@
     if (!destinos.length) { pintarRelleno(); return; }
     const unidad = editando;
     const pisa = destinos.filter((td) => td.classList.contains('propio') && td.dataset.val !== '' && Number(td.dataset.val) !== r.valor).length;
-    if (pisa && !window.confirm(`${pisa === 1 ? 'Una de esas celdas ya tiene' : `${pisa} de esas celdas ya tienen`} otro valor cargado. ¿Pisar con ${formatoValor(r.valor, unidad)}?`)) {
+    if (pisa && !await NovaUtils.confirmar(`${pisa === 1 ? 'Una de esas celdas ya tiene' : `${pisa} de esas celdas ya tienen`} otro valor cargado. ¿Pisar con ${formatoValor(r.valor, unidad)}?`)) {
       pintarRelleno();
       return;
     }
@@ -1784,7 +1784,7 @@
                 + (r.nuevas ? `· ${r.nuevas} celda(s) son nuevas (no eran parte del aumento): no se tocan.\n` : '')
                 + '\n¿Deshacer lo que se puede?';
             }
-            if (!window.confirm(pregunta)) { btnDes.disabled = false; return; }
+            if (!await NovaUtils.confirmar(pregunta)) { btnDes.disabled = false; return; }
             const out = await NovaAPI.clientes.aumento.revertir(clienteId, vivo.id, !plan.completo);
             avisoAumento = { tipo: 'ok', texto: out.parcial
               ? `Aumento deshecho en parte: ${out.resumen.restaurar} valor(es) volvieron a lo de antes${out.resumen.cambiadas ? `; ${out.resumen.cambiadas} no se tocaron porque se habían cambiado después` : ''}.`
@@ -1914,7 +1914,7 @@
     btnAplicar.addEventListener('click', async () => {
       if (!preview || !preview.total_cambios) return;
       const pct = preview.pct;
-      if (!window.confirm(`¿Aplicar ${pct > 0 ? '+' : ''}${pct} % a ${preview.total_cambios} valor(es) de ${preview.cliente.nombre}? El precio de venta ${pct > 0 ? 'sube' : 'baja'} ${Math.abs(pct)} %. Se puede deshacer desde la tarjeta de tarifas.`)) return;
+      if (!await NovaUtils.confirmar(`¿Aplicar ${pct > 0 ? '+' : ''}${pct} % a ${preview.total_cambios} valor(es) de ${preview.cliente.nombre}? El precio de venta ${pct > 0 ? 'sube' : 'baja'} ${Math.abs(pct)} %. Se puede deshacer desde la tarjeta de tarifas.`)) return;
       btnAplicar.disabled = true;
       try {
         const out = await NovaAPI.clientes.aumento.aplicar(clienteId, pedidoActual());
@@ -2124,7 +2124,7 @@
     });
     $('t-preset-guardar').addEventListener('click', async () => {
       const elegido = presetsCache.find((x) => String(x.id) === $('t-preset').value);
-      const nombre = prompt('Nombre del preset (el mismo nombre lo pisa):', elegido ? elegido.nombre : '');
+      const nombre = await NovaUtils.pedir('Nombre del preset (el mismo nombre lo pisa):', elegido ? elegido.nombre : '');
       if (!nombre || !nombre.trim()) return;
       try {
         await NovaAPI.tarifario.guardarPreset(nombre.trim(), opcionesObj());
@@ -2137,7 +2137,7 @@
     });
     $('t-preset-borrar').addEventListener('click', async () => {
       const p = presetsCache.find((x) => String(x.id) === $('t-preset').value);
-      if (!p || !confirm(`¿Borrar el preset "${p.nombre}"?`)) return;
+      if (!p || !await NovaUtils.confirmar(`¿Borrar el preset "${p.nombre}"?`)) return;
       await NovaAPI.tarifario.borrarPreset(p.id);
       $('t-preset').value = '';
       $('t-preset-borrar').classList.add('hidden');
@@ -2319,7 +2319,7 @@
     let ops = [];
     try { ops = JSON.parse(q.opciones || '[]'); } catch { ops = []; }
     const op = ops.find((o) => o.servicio === servicio) || ops[0];
-    if (!op) { alert('Esta cotización no tiene esa opción.'); return; }
+    if (!op) { NovaUtils.aviso('Esta cotización no tiene esa opción.'); return; }
     await CotizacionImagen.esperarFuentes();
     const canvas = await CotizacionImagen.dibujar(CotizacionImagen.datosDeGuardada(q, op));
 
@@ -2374,7 +2374,7 @@
       const b = e.target.closest('.ctz-ver-cuadro');
       if (!b) return;
       e.preventDefault();
-      verCuadro(Number(b.dataset.id), b.dataset.servicio).catch((err) => alert('No se pudo armar el cuadro: ' + (err.message || err)));
+      verCuadro(Number(b.dataset.id), b.dataset.servicio).catch((err) => NovaUtils.aviso('No se pudo armar el cuadro: ' + (err.message || err)));
     });
     document.getElementById('ctz-filtro-estado').addEventListener('change', cargarCotizacionesCliente);
     document.getElementById('btn-ctz-actualizar').addEventListener('click', cargarCotizacionesCliente);
@@ -2392,7 +2392,7 @@
         }
         await cargarCotizacionesCliente();
       } catch (err) {
-        alert('No se pudo: ' + (err.message || err));
+        NovaUtils.aviso('No se pudo: ' + (err.message || err));
       }
     });
   }
@@ -2425,11 +2425,11 @@
       }).join('');
       ul.querySelectorAll('[data-copiar]').forEach((b) => b.addEventListener('click', async () => {
         try { await navigator.clipboard.writeText(b.dataset.copiar); b.textContent = '¡Copiado!'; }
-        catch { window.prompt('Copialo a mano:', b.dataset.copiar); }
+        catch { await NovaUtils.pedir('Copialo a mano:', b.dataset.copiar); }
         setTimeout(() => { b.textContent = 'Copiar'; }, 1800);
       }));
       ul.querySelectorAll('[data-baja]').forEach((b) => b.addEventListener('click', async () => {
-        if (!window.confirm('¿Dar de baja este link? El cliente deja de poder cotizar con él.')) return;
+        if (!await NovaUtils.confirmar('¿Dar de baja este link? El cliente deja de poder cotizar con él.')) return;
         try { await NovaAPI.cotizadorLinks.darDeBaja(b.dataset.baja); await cargarLinks(); }
         catch (e) { NovaUtils.showAlert(alertBox, 'No se pudo dar de baja: ' + e.message); }
       }));

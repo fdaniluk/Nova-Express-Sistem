@@ -945,7 +945,7 @@
   async function eliminarPickup() {
     if (!pickupEditandoId) return;
     const p = pickups.find(x => x.id === pickupEditandoId);
-    if (!confirm(`¿Eliminar el pickup de ${p ? p.cliente_nombre : 'este cliente'}?`)) return;
+    if (!await NovaUtils.confirmar(`¿Eliminar el pickup de ${p ? p.cliente_nombre : 'este cliente'}?`)) return;
     try {
       await NovaAPI.pickups.borrar(pickupEditandoId);
       cerrarModal();

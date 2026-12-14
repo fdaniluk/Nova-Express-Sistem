@@ -23,7 +23,7 @@
     // Anular un cargo sin envío (30/10): solo mientras está pendiente.
     box.querySelectorAll('[data-anular-suelto]').forEach((b) => b.addEventListener('click', async () => {
       const c = lista.find((x) => Number(x.id) === Number(b.dataset.anularSuelto));
-      if (!c || !confirm(`¿Anular el cargo "${c.label}" de USD ${NovaUtils.formatMoney(c.monto)}? No va a entrar en ninguna liquidación.`)) return;
+      if (!c || !await NovaUtils.confirmar(`¿Anular el cargo "${c.label}" de USD ${NovaUtils.formatMoney(c.monto)}? No va a entrar en ninguna liquidación.`)) return;
       try {
         await NovaAPI.clientes.anularCargo(c.cliente_id, c.id);
         await cargarEnviosCliente();
@@ -95,7 +95,7 @@
     box.querySelectorAll('[data-anular-cargo]').forEach((b) => b.addEventListener('click', async () => {
       const g = conCargos.find((x) => Number(x.cliente_id) === Number(b.dataset.cliente));
       const c = g && g.cargos_anteriores.find((x) => Number(x.id) === Number(b.dataset.anularCargo));
-      if (!c || !confirm(`¿Anular el cargo "${c.label}" de USD ${NovaUtils.formatMoney(c.monto)} de ${g.cliente_nombre}? No va a entrar en ninguna liquidación.`)) return;
+      if (!c || !await NovaUtils.confirmar(`¿Anular el cargo "${c.label}" de USD ${NovaUtils.formatMoney(c.monto)} de ${g.cliente_nombre}? No va a entrar en ninguna liquidación.`)) return;
       try {
         if (c.envio_id) await NovaAPI.salidas.anularCargo(c.envio_id, c.id);
         else await NovaAPI.clientes.anularCargo(g.cliente_id, c.id);
@@ -522,7 +522,7 @@
     box.querySelectorAll('[data-borrar-previo]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.borrarPrevio;
-        if (!confirm(`¿Borrar el borrador #${id}? Sus envíos siguen pendientes; no se pierde nada.`)) return;
+        if (!await NovaUtils.confirmar(`¿Borrar el borrador #${id}? Sus envíos siguen pendientes; no se pierde nada.`)) return;
         try {
           await NovaAPI.liquidaciones.eliminarBorrador(id);
           NovaUtils.showAlert(alertBox, `Borrador #${id} borrado.`, 'success');
@@ -542,7 +542,7 @@
     } catch (err) {
       if (err.status !== 409 || !Array.isArray(err.borradores) || !err.borradores.length) throw err;
       const detalle = err.borradores.map((b) => `• #${b.id} del ${NovaUtils.formatDate(b.fecha)}: ${b.guias.join(', ')}`).join('\n');
-      const ok = confirm(`Estos envíos ya están en otro borrador:\n${detalle}\n\n¿Borrar ${err.borradores.length === 1 ? 'ese borrador' : 'esos borradores'} y seguir con este? (Sus otros envíos siguen pendientes; no se pierde nada.)`);
+      const ok = await NovaUtils.confirmar(`Estos envíos ya están en otro borrador:\n${detalle}\n\n¿Borrar ${err.borradores.length === 1 ? 'ese borrador' : 'esos borradores'} y seguir con este? (Sus otros envíos siguen pendientes; no se pierde nada.)`);
       if (!ok) throw new Error('No se creó la liquidación: los envíos siguen en el borrador anterior.');
       return NovaAPI.liquidaciones.crear({ ...datos, reemplazar_borradores: err.borradores.map((b) => b.id) });
     }
@@ -909,7 +909,7 @@
       tbody.querySelectorAll('[data-anular]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const id = btn.dataset.anular;
-          const motivo = prompt(
+          const motivo = await NovaUtils.pedir(
             `Anular la liquidación #${id} de ${btn.dataset.cliente} (USD ${NovaUtils.formatMoney(btn.dataset.total)}).\n\n`
             + 'Queda en el historial como anulada. Sus envíos y cargos vuelven a pendientes para corregirlos y liquidarlos de nuevo, '
             + 'y en la cuenta corriente se asienta la nota de crédito.\n\nMotivo de la anulación:'
@@ -931,7 +931,7 @@
       // Borrar borradores muertos (los #12 y #30 del limitador L1 se sacan por acá).
       tbody.querySelectorAll('[data-borrar]').forEach((btn) => {
         btn.addEventListener('click', async () => {
-          if (!confirm(`¿Borrar el borrador #${btn.dataset.borrar}? Sus envíos siguen pendientes; no se pierde nada.`)) return;
+          if (!await NovaUtils.confirmar(`¿Borrar el borrador #${btn.dataset.borrar}? Sus envíos siguen pendientes; no se pierde nada.`)) return;
           try {
             await NovaAPI.liquidaciones.eliminarBorrador(btn.dataset.borrar);
             loadHistorial();

@@ -153,7 +153,7 @@
   async function cambiarEstado(estado) {
     if (!actual) return;
     let motivo;
-    if (estado === 'cerrada') { motivo = prompt('¿Por qué se cierra? (opcional)') || ''; }
+    if (estado === 'cerrada') { motivo = await NovaUtils.pedir('¿Por qué se cierra? (opcional)') || ''; }
     try {
       await NovaAPI.consultas.estado(actual.id, estado, motivo);
       await abrir(actual.id);

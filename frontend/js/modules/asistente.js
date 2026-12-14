@@ -220,9 +220,9 @@
         const baja = document.createElement('button');
         baja.type = 'button'; baja.className = 'v-baja'; baja.title = 'Dar de baja'; baja.textContent = '✕';
         baja.addEventListener('click', async () => {
-          if (!confirm('¿Dar de baja este teléfono? Desde ese número el asistente deja de contestar.')) return;
+          if (!await NovaUtils.confirmar('¿Dar de baja este teléfono? Desde ese número el asistente deja de contestar.')) return;
           try { await NovaAPI.bot.desvincular(v.id); cargarVinculos(); }
-          catch (err) { alert(err.message || err); }
+          catch (err) { NovaUtils.aviso(err.message || err); }
         });
         li.appendChild(baja);
         vinculosEl.appendChild(li);
@@ -250,10 +250,10 @@
   $('asi-vincular').addEventListener('click', async () => {
     const canal = $('asi-canal').value;
     if (canal !== 'prueba' && !canalesDisponibles[canal]) {
-      alert(`El canal ${canal} todavía no está configurado en el servidor. Se puede vincular igual, pero recién va a contestar cuando esté.`);
+      NovaUtils.aviso(`El canal ${canal} todavía no está configurado en el servidor. Se puede vincular igual, pero recién va a contestar cuando esté.`);
     }
     try { await sacarCodigo(canal, $('asi-etiqueta').value); }
-    catch (err) { alert(err.message || err); }
+    catch (err) { NovaUtils.aviso(err.message || err); }
   });
 
   /* ── Desde dónde se escribe ───────────────────────────────────────────────────── */

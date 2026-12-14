@@ -196,7 +196,7 @@
     if (!btn) return;
     const c = (ultimoReporte && ultimoReporte.chequeos || []).find((x) => x.id === btn.dataset.accion);
     if (!c || !c.accion) return;
-    if (c.accion.confirmar && !window.confirm(c.accion.confirmar)) return;
+    if (c.accion.confirmar && !await NovaUtils.confirmar(c.accion.confirmar)) return;
     btn.disabled = true;
     try {
       if (c.id === 'recargos_couriers') await NovaAPI.salud.marcarRecargosRevisados();
