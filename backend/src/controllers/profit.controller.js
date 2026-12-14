@@ -114,6 +114,10 @@ async function resolve(req, res, next) {
     if (resultado === null) {
       return res.status(404).json({ error: 'Cliente no encontrado' });
     }
+    // Mismo freno que /liquidaciones/cotizar (14/12/2026): el cotizador no muestra un precio a costo.
+    if (resultado.a_costo) {
+      return res.status(409).json({ error: resultado.advertencia, codigo: 'venta_a_costo' });
+    }
     const fuelPctPropio = await profitService.resolverFuelPropio(id);
     // Seguro negociado del cliente ({pct, min} o null). El cotizador lo necesita para
     // pasárselo al motor: sin esto cotizaría con la escala de lista y el envío se cargaría

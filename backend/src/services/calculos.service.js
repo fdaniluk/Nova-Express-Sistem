@@ -174,7 +174,10 @@ function mkBultosProc(bultos) {
     return {
       dims: [Number(b.largo) || 0, Number(b.ancho) || 0, Number(b.alto) || 0].sort((x, y) => y - x),
       pr,
-      pf: Math.max(pr, vol),
+      // Redondeado al medio kilo, como el cotizador de pantalla, la web y los links (14/12/2026):
+      // crudo, el mínimo de 40 kg del Paquete de Mayor Tamaño salía medio kilo más alto que en
+      // la cotización (37,8 → 38 + 2,2 = 40,2 → 40,5 kg en vez de 40) y el cliente pagaba de más.
+      pf: redondearBulto(Math.max(pr, vol)),
     };
   });
 }

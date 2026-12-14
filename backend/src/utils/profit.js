@@ -104,13 +104,18 @@ function deriveProfit(row) {
 
   // RAMA ESTIMADA (histórica, sin cambios de número): costo derivado del desglose.
   const costo = costoEstimado(row);
-  if (costo === 0 || row.total == null || row.total === 0) {
+  // Venta propia del envío: la que quedó en la liquidación confirmada si la hay (venta_liq),
+  // si no total_cobrado. Antes era siempre total_cobrado y un envío liquidado con otro monto
+  // (#239 Casablanca: 288,57 en el envío, 271,96 liquidado) daba un número en Salidas y otro
+  // en el Dashboard (14/12/2026). Sin diferencia entre los dos, nada cambia.
+  const ventaBase = row.venta_liq != null ? Number(row.venta_liq) : row.total;
+  if (costo === 0 || ventaBase == null || ventaBase === 0) {
     return { compra_total: costo, profit: row.profit ?? null, porcentaje: row.porcentaje ?? null, profit_real: false };
   }
   // La venta estimada también lleva los cargos posteriores (al costo: se anulan con los
   // que ya están dentro de `costo` y la utilidad queda igual que sin ellos). Los gastos
   // externos "solo costo" están en `costo` y NO en la venta: bajan la utilidad.
-  const profit = Math.round((row.total + cargosPost(row) - costo) * 100) / 100;
+  const profit = Math.round((ventaBase + cargosPost(row) - costo) * 100) / 100;
   const porcentaje = Math.round((profit / costo) * 10000) / 100;
   return { compra_total: costo, profit, porcentaje, profit_real: false };
 }

@@ -235,6 +235,36 @@ check('la escala celda → banda → zona → tabla → cliente se resuelve en u
   resolutores.map(rel).join('\n      '));
 console.log(`      vive en: ${resolutores.map(rel).join(', ') || '(no encontrado)'}`);
 
+// ── 6. Caso canónico y mismo número en pantalla y en el backend (14/12/2026) ──────
+// El canónico viejo (DHL 570,85 / Exp 522,40 / Saver 542,53) era de junio y ya no aplica:
+// cambiaron recargos aprobados (IPF a costo, mayor tamaño 120,10, DHL +50, demanda DHL desde
+// el 01/10 y bultos irregulares UPS desde el 27/11). Se fija con FECHA para que no se mueva
+// solo con el calendario. Estados Unidos, expo, 38 kg reales, 75×48×84, FOB 2000, fuel 39,5,
+// profit 0, fecha 2026-12-14.
+console.log('\n6. Caso canónico\n');
+const calc = require(path.join(RAIZ, 'backend', 'src', 'services', 'calculos.service.js'));
+const BULTO_CAN = [{ peso_real: 38, largo: 75, ancho: 48, alto: 84 }];
+const pfCan = calc.calcularPesos(38, BULTO_CAN).pesoFacturable;
+for (const [svc, esperado] of [['DHL', 588.89], ['UPS_EXP', 511.87], ['UPS_SAV', 531.99]]) {
+  const r = calc.cotizarEnvio({ pais: 'Estados Unidos', tipo: 'export', servicio: svc, pesoFacturable: pfCan,
+    fob: 2000, fuelPct: 39.5, profitPct: 0, bultos: BULTO_CAN, fecha: '2026-12-14' });
+  check(`canónico ${svc} = ${esperado}`, r && r.precioFinal === esperado, `dio ${r && r.precioFinal}`);
+}
+// Bulto de mayor tamaño de menos de 40 kg: el backend tiene que dar lo mismo que el cotizador
+// de pantalla (que le pasa al motor el peso del bulto redondeado). Antes el backend usaba el
+// peso crudo y cobraba 40,5 kg en vez de 40 (462,66 → 470,37).
+const BULTO_MT = [{ peso_real: 20, largo: 180, ancho: 35, alto: 30 }];
+const pfMt = calc.calcularPesos(20, BULTO_MT).pesoFacturable;
+const pvMt = 180 * 35 * 30 / 5000;
+const back = calc.cotizarEnvio({ pais: 'Estados Unidos', tipo: 'export', servicio: 'UPS_EXP', pesoFacturable: pfMt,
+  fob: 0, fuelPct: 39.5, profitPct: 50, bultos: BULTO_MT, fecha: '2026-12-10' });
+const front = core.cotizarServicio('UPS_EXP', { pais: 'Estados Unidos', tipo: 'export', pf: pfMt, fob: 0, fuelPct: 39.5,
+  profitPct: 50, fecha: '2026-12-10',
+  bultosProc: [{ pr: 20, pv: pvMt, pf: Math.ceil(Math.max(20, pvMt) * 2) / 2, dims: [180, 35, 30] }] });
+check('mayor tamaño < 40 kg: backend = cotizador de pantalla',
+  back && front && back.precioFinal === Math.round(front.total * 100) / 100,
+  `backend ${back && back.precioFinal} · pantalla ${front && front.total.toFixed(2)}`);
+
 console.log('\n' + '─'.repeat(60));
 console.log(`${ok} pasaron · ${fail} fallaron`);
 process.exit(fail === 0 ? 0 : 1);

@@ -3,7 +3,7 @@ const { numerarPorMes, claveParaNumero } = require('../../../shared/salidas/nume
 const { getDb } = require('../db');
 const { buildPesos, calcularDesgloseAlCosto, calcularSeguroVenta, fuelVentaDe, normalizarProteccionDoc } = require('../models/envio.model');
 const { pesoVolumetricoBulto } = require('../services/calculos.service');
-const { deriveProfit, profitDoble, cargosPost, cargosCosto, cargosExternos, SUBQUERY_LIQUIDACION, SUBQUERY_CARGOS } = require('../utils/profit');
+const { deriveProfit, profitDoble, ventaEnvio, cargosPost, cargosCosto, cargosExternos, SUBQUERY_LIQUIDACION, SUBQUERY_CARGOS } = require('../utils/profit');
 const { descomponerVenta, ventaManualDe } = require('../utils/desgloseVenta');
 const configuracionModel = require('../models/configuracion.model');
 const cierreService = require('../services/cierre.service');
@@ -378,7 +378,8 @@ async function listarSalidas({ desde, hasta } = {}) {
     cargos_costo: cargosCosto(row),
     // Todo lo externo (cobrado o no): no viene en la factura del courier.
     cargos_externos: cargosExternos(row),
-    venta_total: r2((Number(row.total) || 0) + cargosPost(row)),
+    // Con la venta de la liquidación confirmada si la hay (14/12/2026): la misma que el Dashboard.
+    venta_total: ventaEnvio(row),
     venta_desglose: ventaDesgloseDe(row),
     venta_manual: ventaManualDeRow(row),
     // El reparto automático aunque haya ajuste a mano: para el botón "Volver al automático".

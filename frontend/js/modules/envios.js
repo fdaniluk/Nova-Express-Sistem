@@ -872,7 +872,11 @@
 
     } catch (err) {
       panel.classList.remove('hidden');
-      resultado.innerHTML = `<p class="cot-aviso">⚠ No se encontró tarifa para "${pais}" en ${courier}. Ingresá el precio manualmente.</p>`;
+      // 409 venta_a_costo (14/12/2026): cliente por kilo sin precio en esa zona y con % 0.
+      // Se muestra el motivo real, no el "no se encontró tarifa" genérico.
+      resultado.innerHTML = err && err.status === 409
+        ? `<p class="cot-aviso">⚠ ${String(err.message || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`
+        : `<p class="cot-aviso">⚠ No se encontró tarifa para "${pais}" en ${courier}. Ingresá el precio manualmente.</p>`;
     }
   }
 

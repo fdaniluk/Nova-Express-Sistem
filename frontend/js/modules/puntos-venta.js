@@ -267,23 +267,27 @@
       return;
     }
 
+    // Paquete de Mayor Tamaño (contorno > 300 cm): UPS factura 40 kg como mínimo por bulto y
+    // el motor ya lo suma en r.pf. El escalón se busca con ESE peso (14/12/2026): antes una
+    // caja de 151×69×10 se cobraba por 21 kg y UPS la factura por 40.
+    const pfCobro = Math.max(pf, Number(r.pf) || 0);
     let tabla = cfg.tarifa[contenido];
     let avisoDoc = '';
     if (contenido === 'documento' && pf > 0.5) { tabla = cfg.tarifa.paquete; avisoDoc = 'Los documentos van hasta 0,5 kg. Como pesa más, se cobra como paquete.'; }
     const zona = zonaDeVenta(pais);
-    let escalon = cfg.escalones.find((e) => e >= pf && tabla[e]);
+    let escalon = cfg.escalones.find((e) => e >= pfCobro && tabla[e]);
     let base = escalon ? tabla[escalon][zona - 1] : null;
     // Más pesado que el último escalón: por kilo, como en los tarifarios de Nova (kilos
     // facturables redondeados para arriba × valor por kilo de la zona, con el último escalón
     // como mínimo). Hoy esos valores son un RELLENO DE PRUEBA (ver pdv.service.js).
     let porKilo = null;
     const pk = cfg.por_kilo;
-    if (!escalon && pk && pf > pk.desde_kg && tabla[pk.desde_kg]) {
-      porKilo = { kilos: Math.ceil(pf), valor: pk.valores[zona - 1] };
+    if (!escalon && pk && pfCobro > pk.desde_kg && tabla[pk.desde_kg]) {
+      porKilo = { kilos: Math.ceil(pfCobro), valor: pk.valores[zona - 1] };
       base = Math.max(tabla[pk.desde_kg][zona - 1], Math.round(porKilo.kilos * porKilo.valor * 100) / 100);
       escalon = porKilo.kilos;
     }
-    if (!escalon) { mostrar({ consultar: `Este envío factura ${num(pf)} kg. Los puntos de venta cotizan hasta ${num(cfg.escalones[cfg.escalones.length - 1])} kg: para envíos más pesados, consultá a la oficina.` }); return; }
+    if (!escalon) { mostrar({ consultar: `Este envío factura ${num(pfCobro)} kg. Los puntos de venta cotizan hasta ${num(cfg.escalones[cfg.escalones.length - 1])} kg: para envíos más pesados, consultá a la oficina.` }); return; }
     // El fuel vive en segundo plano (03/12/2026): es el de Nova, de Configuración. A una tabla
     // solo por flete se le suma; a la de trabajo, que ya lo trae, no. Y va sobre el recargo
     // por demanda, igual que en el cotizador de la oficina.
@@ -306,7 +310,8 @@
       : `Las cajas pesan ${num(pesoReal)} kg en total, pero por su tamaño facturan ${num(pf)} kg. En cada caja se cobra el mayor entre el peso y el volumen.`);
     else if (pf !== pesoReal) partes.push(`Pesa ${num(pesoReal)} kg y se factura ${num(pf)} kg (cada ${contenido === 'documento' ? 'sobre' : 'caja'} se redondea al medio kilo siguiente).`);
     if (porKilo) partes.push(`Más de ${num(pk.desde_kg)} kg se cobra por kilo: ${porKilo.kilos} kg.`);
-    else if (pf < escalon) partes.push(`Factura ${num(pf)} kg y paga el escalón de ${num(escalon)} kg.`);
+    else if (pfCobro < escalon) partes.push(`Factura ${num(pfCobro)} kg y paga el escalón de ${num(escalon)} kg.`);
+    if (pfCobro > pf) partes.push(`Por su tamaño (más de 300 cm de largo + contorno) UPS la factura como mínimo por ${num(pfCobro)} kg.`);
 
     const lineas = [{
       texto: `Flete y combustible · ${contenido === 'documento' && !avisoDoc ? 'documentos' : 'envío'} a ${pais}, ${porKilo ? `${porKilo.kilos} kg (por kilo)` : `hasta ${num(escalon)} kg`}`,

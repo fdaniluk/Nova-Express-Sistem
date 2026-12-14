@@ -175,6 +175,12 @@ async function cotizar(req, res, next) {
     if (!entrada.servicio || !entrada.pesoFacturable) {
       return res.status(400).json({ error: 'servicio y pesoFacturable son obligatorios' });
     }
+    // Freno (14/12/2026): cliente por kilo sin precio en esta zona y con % general 0 → la
+    // venta saldría a costo. No se cotiza hasta que se cargue el precio o se ponga la
+    // ganancia a mano (profitManual), que siempre se respeta.
+    if (entrada.a_costo) {
+      return res.status(409).json({ error: entrada.advertencia, codigo: 'venta_a_costo' });
+    }
 
     const resultado = cotizarEnvio({
       pais: entrada.pais,
@@ -210,14 +216,19 @@ async function cotizar(req, res, next) {
     // fuel, así que acá se rehace con el de la compra: si no, a un cliente "sin fuel" le
     // figuraría una compra sin fuel y una utilidad inflada en lo que cuesta ese fuel.
     // Para todo cliente sin fuel propio los dos fuels son el mismo y no se toca nada.
-    if (Number(entrada.fuelPctCosto) !== Number(entrada.fuelPct)) {
+    // Desde el 14/12/2026 se rehace SIEMPRE, no solo con fuel propio: con seguro propio del
+    // cliente la cuenta del motor (ganancia = solo flete) dejaba el seguro de venta adentro
+    // del costo y la pantalla mostraba una ganancia más chica que la real (FOB 5.000 al 3 %:
+    // costo 252,44 + 46,48 en vez de 177,44 + 121,48). La compra es la que se congela al alta.
+    {
+      const fuelCompra = entrada.fuelPctCosto != null ? entrada.fuelPctCosto : entrada.fuelPct;
       const costo = desglosarCosto({
         pais: entrada.pais,
         tipo: entrada.tipo,
         servicio: entrada.servicio,
         pesoFacturable: entrada.pesoFacturable,
         fob: entrada.fob,
-        fuelPct: entrada.fuelPctCosto,
+        fuelPct: fuelCompra,
         zonaOverride: entrada.zona,
         bultos: entrada.bultos,
         remota: false,

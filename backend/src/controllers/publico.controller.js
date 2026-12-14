@@ -156,6 +156,9 @@ async function cotizar(req, res, next) {
         bultos: limpios,
         contenido: 'paquete',
       });
+      // Cliente por kilo sin precio en esta zona y con % 0 (14/12/2026): ese servicio saldría a
+      // costo. Al cliente no se le muestra; la oficina lo ve en Cargar envío y en Salud.
+      if (entrada.a_costo) continue;
       const r = cotizarServicio(servicio, {
         pais: canonizarPais(pais) || pais,
         tipo,

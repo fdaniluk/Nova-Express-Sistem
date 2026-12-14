@@ -300,6 +300,8 @@ async function normalizarEntrada(crudo = {}) {
   let precioKgVenta = null;
   let modoVenta = 'porcentaje';
   let advertencia = null;
+  // Cliente por kilo sin precio en esta zona y con % general 0 (ver resolverTarifaVenta).
+  let aCosto = false;
 
   if (c.profitManual === true) {
     profitOrigen = 'manual';
@@ -317,6 +319,7 @@ async function normalizarEntrada(crudo = {}) {
       precioKgVenta = resuelto.precioKg;
       modoVenta = resuelto.modo;
       advertencia = resuelto.advertencia;
+      aCosto = resuelto.a_costo === true;
     } else {
       console.warn(`[cotizacion] cliente_id=${clienteId} inexistente; se usa el profitPct del body`);
     }
@@ -353,6 +356,7 @@ async function normalizarEntrada(crudo = {}) {
     modo_venta: modoVenta,
     precio_kg_aplicado: precioKgVenta,
     advertencia,
+    a_costo: aCosto,
   };
 }
 

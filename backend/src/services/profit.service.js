@@ -725,12 +725,24 @@ async function resolverTarifaVenta({
       `${servicio} ${tipo} para ${pesoFacturable} kg: se cotizó con el porcentaje de ` +
       `ganancia (${porcentaje.profitPct}%).`;
     if (avisar) console.warn(`[resolverTarifaVenta] cliente_id=${clienteId}: ${aviso}`);
+    // A COSTO (14/12/2026, auditoría de números): si además ese porcentaje es 0, el envío se
+    // vendería a precio de compra sin que nadie lo note (pasaba con el cliente 36 en DHL zona 3
+    // y UPS zona 2). Se marca `a_costo` y el cotizador, Cargar envío y "Calcular venta" frenan
+    // con este aviso hasta que se cargue el precio de esa zona o se ponga la ganancia a mano.
+    // El tarifario y el resto de los lectores reciben lo mismo de siempre más la marca.
+    const aCosto = !(Number(porcentaje.profitPct) > 0);
     return {
       modo: 'porcentaje',
       profitPct: porcentaje.profitPct,
       precioKg: null,
       origen: porcentaje.origen,
-      advertencia: aviso,
+      advertencia: aCosto
+        ? `${zona ? `La zona ${zona}` : 'Este envío'} no tiene precio por kilo cargado en ` +
+          `${servicio} ${tipo} para ${pesoFacturable} kg y el % general del cliente es 0: se ` +
+          'cotizaría A COSTO. Cargá el precio por kilo de esa zona en la tarifa del cliente, o ' +
+          'escribí la ganancia a mano.'
+        : aviso,
+      a_costo: aCosto,
     };
   }
 
