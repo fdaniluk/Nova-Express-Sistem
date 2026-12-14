@@ -29,6 +29,7 @@ const usuariosRoutes = require('./usuarios.routes');
 const botRoutes = require('./bot');
 const botWebhookRoutes = require('./bot-webhook');
 const consultasRoutes = require('./consultas.routes');
+const pushRoutes = require('./push.routes');
 const { requireAuth, requireDashboard, requireSalud, requireAdmin } = require('../middleware/auth');
 
 const router = Router();
@@ -69,6 +70,8 @@ router.use('/consultas', consultasRoutes);
 router.use('/liquidaciones', liquidacionesRoutes);
 router.use('/configuracion', configuracionRoutes);
 router.use('/pickups', pickupsRoutes);
+// Avisos al celular (app instalable, 14/12/2026).
+router.use('/push', pushRoutes);
 router.use('/operaciones', operacionesRoutes);
 router.use('/tracking', trackingRoutes);
 router.use('/facturas', facturasRoutes);

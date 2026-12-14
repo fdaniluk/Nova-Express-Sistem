@@ -815,6 +815,13 @@ async function migrateUsuarios() {
     // resultado neto) y confirmar lo que cargan los empleados. Regla admin OR ver_costos.
     // Sin el permiso se entra igual, pero solo a los gastos del día a día.
     ['ver_costos', 'INTEGER NOT NULL DEFAULT 0'],
+    // App del celular (14/12/2026): qué chofer es este usuario (uno de los RECOLECTORES de
+    // pickups.service: 'Juanqui', 'Felipe'...). Cuando a ese chofer le asignan, cambian o
+    // sacan un pickup, le llega el aviso a los celulares de este usuario. NULL = no es chofer.
+    ['chofer', 'TEXT'],
+    // Recibe en el celular un aviso por cada pickup nuevo que entra (cargado por el bot o
+    // por otra persona), para confirmarlo y asignar chofer. Pensado para Ricardo.
+    ['aviso_pickups_nuevos', 'INTEGER NOT NULL DEFAULT 0'],
   ];
   for (const [col, def] of toAdd) {
     if (!cols.includes(col)) {
@@ -1580,6 +1587,21 @@ async function initSchema() {
   await migrateCuadrantes();
   await migrateConfiguracion();
   await migrateUsuarios();
+  // Avisos al celular (14/12/2026): cada celular o navegador donde un usuario activó los
+  // avisos. endpoint/p256dh/auth son los datos que da el navegador (Web Push); se borran
+  // solos cuando el servicio de avisos contesta que ya no existen (404/410).
+  await dbApi.exec(`
+    CREATE TABLE IF NOT EXISTS push_suscripciones (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id  INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+      endpoint    TEXT NOT NULL UNIQUE,
+      p256dh      TEXT NOT NULL,
+      auth        TEXT NOT NULL,
+      dispositivo TEXT,
+      creado_en   TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      ultimo_ok   TEXT
+    )`);
+  await dbApi.exec('CREATE INDEX IF NOT EXISTS idx_push_suscripciones_usuario ON push_suscripciones(usuario_id)');
   await migrateProfitOverrides();
   await migrateTarifaKg();
   await migrateClienteTramos();

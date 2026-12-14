@@ -5,10 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Consultas – Nova Express</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logos/isotipo.svg">
+  <!-- App del celular (14/12/2026): instalable con el ícono de Nova y a pantalla completa. -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2A3661">
+  <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nova">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <!-- Cambio de módulo sin salto (03/11/2026): el opt-in a las view transitions va acá,
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
-  <link rel="stylesheet" href="../css/main.css?v=20261214g">
+  <link rel="stylesheet" href="../css/main.css?v=20261214h">
   <link rel="stylesheet" href="../css/modules/consultas.css?v=20261014a">
 </head>
 <body class="pagina-asistente pagina-consultas">
@@ -194,6 +202,7 @@
 <script src="/js/auth-guard.js?v=20261201a"></script>
 <script src="../js/api.js?v=20261110a"></script>
 <script src="../js/main.js?v=20261214g"></script>
+<script src="/js/app-celular.js?v=20261214a"></script>
 <script src="../js/modules/consultas.js?v=20261214g"></script>
 </body>
 </html>

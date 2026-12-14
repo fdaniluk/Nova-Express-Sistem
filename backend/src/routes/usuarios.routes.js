@@ -1,4 +1,5 @@
 const { Router } = require('express');
+const { RECOLECTORES } = require('../services/pickups.service');
 const bcrypt = require('bcryptjs');
 const model = require('../models/usuarios.model');
 
@@ -65,8 +66,20 @@ router.post('/', async (req, res, next) => {
 router.patch('/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const { rol, ver_dashboard, editar_config, ver_salud, cerrar_mes, confirmar_pagos, ver_costos, activo } = req.body || {};
+    const { rol, ver_dashboard, editar_config, ver_salud, cerrar_mes, confirmar_pagos, ver_costos, activo, chofer, aviso_pickups_nuevos } = req.body || {};
     const campos = {};
+
+    // App del celular (14/12/2026): qué chofer de pickups es y si recibe los pickups nuevos.
+    if (chofer !== undefined) {
+      if (chofer !== null && chofer !== '' && !RECOLECTORES.includes(chofer))
+        return res.status(400).json({ error: `Chofer inválido. Valores permitidos: ${RECOLECTORES.join(', ')}` });
+      campos.chofer = chofer || null;
+    }
+    if (aviso_pickups_nuevos !== undefined) {
+      if (![0, 1].includes(Number(aviso_pickups_nuevos)))
+        return res.status(400).json({ error: 'aviso_pickups_nuevos debe ser 0 o 1' });
+      campos.aviso_pickups_nuevos = Number(aviso_pickups_nuevos);
+    }
 
     if (rol !== undefined) {
       if (!['admin', 'empleado'].includes(rol))

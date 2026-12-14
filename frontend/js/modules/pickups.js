@@ -1262,6 +1262,42 @@
     await cargarPickups();
     render();
     bindEventos();
+    await abrirDesdeAviso();
+  }
+
+  // App del celular (14/12/2026): al tocar un aviso se abre /pages/pickups.html?pickup=ID
+  // (con &visto=1 si es el aviso al chofer). Se va a la semana y al día del pickup, se abre
+  // el detalle y, si quien lo abre es el chofer asignado, queda marcado como visto (👁).
+  async function abrirDesdeAviso() {
+    const params = new URLSearchParams(location.search);
+    const id = Number(params.get('pickup'));
+    if (!id) return;
+    const marcarVisto = params.get('visto') === '1';
+    history.replaceState(null, '', location.pathname);
+    try {
+      let p = pickups.find(x => x.id === id);
+      if (!p) {
+        const suelto = await NovaAPI.get(`/pickups/${id}`);
+        if (!suelto || !suelto.fecha) return;
+        semanaLunes = getMondayOfWeek(fromYMD(suelto.fecha));
+        await cargarPickups();
+        p = pickups.find(x => x.id === id);
+        if (!p) return;
+      }
+      diaActual = fromYMD(p.fecha);
+      if (marcarVisto && p.confirmado_ricardo && !p.visto_juanqui_at) {
+        let yo = null;
+        try { yo = JSON.parse(localStorage.getItem('nova_me') || 'null'); } catch (e) { yo = null; }
+        if (yo && yo.chofer && p.recolector === yo.chofer) {
+          const upd = await NovaAPI.pickups.confirmar(id, { confirmar_visto: true });
+          if (upd) Object.assign(p, upd);
+        }
+      }
+      render();
+      abrirDetalle(id);
+    } catch (e) {
+      NovaUtils.showAlert(alertBox, 'No se pudo abrir el pickup del aviso: ' + e.message);
+    }
   }
 
   init();

@@ -55,7 +55,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   const resumen = await page.textContent('#usr-resumen');
   check('la cabecera dice cuántos activos hay', /activos?/.test(resumen), resumen);
   const fila = await page.$('tr:has-text("gabriela_test")');
-  check('el empleado aparece con sus chips de permiso', !!fila && (await fila.$$('.usr-mini')).length === 6);
+  check('el empleado aparece con sus chips de permiso', !!fila && (await fila.$$('.usr-perm-mini .usr-mini')).length === 6);
   const dash = await fila.$('.usr-mini[data-permiso="ver_dashboard"]');
   check('Dashboard está prendido (se creó con ver_dashboard)', await dash.evaluate((b) => b.classList.contains('on')));
   await (await fila.$('.usr-mini[data-permiso="cerrar_mes"]')).click();

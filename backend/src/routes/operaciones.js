@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const { getDb } = require('../db');
 const { procesarConfirmacion } = require('../services/pickups.service');
+const { avisarPickup } = require('../services/push.service');
 
 const router = Router();
 
@@ -216,9 +217,12 @@ router.patch('/pickups/:id', async (req, res, next) => {
       || confirmar_deposito !== undefined;
 
     if (hasConfirmation) {
+      const antes = await db.prepare('SELECT * FROM pickups WHERE id = ?').get(id);
       const updated = await procesarConfirmacion(db, id, req.body);
       if (!updated) return res.status(404).json({ error: 'Pickup no encontrado' });
-      return res.json(updated);
+      res.json(updated);
+      avisarPickup(antes, updated, req.usuario && req.usuario.id);
+      return;
     }
 
     if (Object.keys(checkUpdates).length === 0) {

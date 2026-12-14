@@ -32,6 +32,9 @@ async function requireAuth(req, res, next) {
       cerrar_mes: session.cerrar_mes,
       confirmar_pagos: session.confirmar_pagos,
       ver_costos: session.ver_costos,
+      // App del celular: para saber si a este usuario le corresponde activar avisos.
+      chofer: session.chofer || null,
+      aviso_pickups_nuevos: session.aviso_pickups_nuevos || 0,
     };
     next();
   } catch (err) {

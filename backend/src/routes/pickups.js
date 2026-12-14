@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const { getDb } = require('../db');
 const { RECOLECTORES, TIPOS_RECOLECCION, TIPOS_ENTREGA, derivarEstado, procesarConfirmacion } = require('../services/pickups.service');
+const { avisarPickup } = require('../services/push.service');
 
 // entrega_impo llega como 0/1, true/false o '0'/'1'. Cualquier otra cosa se descarta
 // (undefined) para no pisar el dato con basura. Devuelve 0, 1 o undefined.
@@ -94,6 +95,16 @@ function resolverHorario(body, actual = null) {
   return { ok: true, valores: { horario_pendiente: 0, hora_inicio: hi, hora_fin: hf, hora2_inicio: h2i || null, hora2_fin: h2f || null } };
 }
 
+// Un pickup suelto (14/12/2026): lo usa la app del celular al tocar un aviso, para saber
+// en qué semana cae y abrirlo.
+router.get('/:id(\\d+)', async (req, res, next) => {
+  try {
+    const p = await getDb().prepare('SELECT * FROM pickups WHERE id = ?').get(req.params.id);
+    if (!p) return res.status(404).json({ error: 'Pickup no encontrado' });
+    res.json(p);
+  } catch (e) { next(e); }
+});
+
 router.post('/', async (req, res, next) => {
   try {
     const db = getDb();
@@ -163,6 +174,8 @@ router.post('/', async (req, res, next) => {
 
     const created = await db.prepare('SELECT * FROM pickups WHERE id = ?').get(result.lastInsertRowid);
     res.status(201).json(created);
+    // Aviso al celular de Ricardo (pickup nuevo para confirmar). Sale después de responder.
+    avisarPickup(null, created, req.usuario && req.usuario.id);
   } catch (e) {
     next(e);
   }
@@ -252,6 +265,7 @@ router.put('/:id', async (req, res, next) => {
 
     const updated = await db.prepare('SELECT * FROM pickups WHERE id = ?').get(id);
     res.json(updated);
+    avisarPickup(existing, updated, req.usuario && req.usuario.id);
   } catch (e) {
     next(e);
   }
@@ -277,9 +291,12 @@ router.patch('/:id/orden', async (req, res, next) => {
 router.patch('/:id', async (req, res, next) => {
   try {
     const db = getDb();
+    const antes = await db.prepare('SELECT * FROM pickups WHERE id = ?').get(req.params.id);
     const updated = await procesarConfirmacion(db, req.params.id, req.body);
     if (!updated) return res.status(404).json({ error: 'Pickup no encontrado' });
     res.json(updated);
+    // Asignar chofer / sacarlo: aviso al celular del chofer.
+    avisarPickup(antes, updated, req.usuario && req.usuario.id);
   } catch (e) {
     if (e.status) return res.status(e.status).json({ error: e.message });
     next(e);
@@ -289,9 +306,11 @@ router.patch('/:id', async (req, res, next) => {
 router.delete('/:id', async (req, res, next) => {
   try {
     const db = getDb();
+    const antes = await db.prepare('SELECT * FROM pickups WHERE id = ?').get(req.params.id);
     const result = await db.prepare('DELETE FROM pickups WHERE id = ?').run(req.params.id);
     if (result.changes === 0) return res.status(404).json({ error: 'Pickup no encontrado' });
     res.json({ ok: true });
+    if (antes) avisarPickup(antes, null, req.usuario && req.usuario.id);
   } catch (e) {
     next(e);
   }

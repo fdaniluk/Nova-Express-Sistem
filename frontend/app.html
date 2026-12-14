@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nova Express</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2A3661">
+  <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+  <style>html,body{margin:0;height:100%;background:#fff}body{display:flex;align-items:center;justify-content:center}img{width:96px}</style>
+</head>
+<body>
+<img src="/assets/logos/isotipo.svg" alt="Nova Express">
+<script>
+  // Puerta de entrada de la app del celular (14/12/2026): el ícono abre acá y se va a la
+  // pantalla que le sirve a cada uno. A los choferes y a quien confirma pickups, Pickups;
+  // al resto, el inicio de siempre (el auth-guard de cada pantalla manda al login si hace falta).
+  (function () {
+    var yo = null;
+    try { yo = JSON.parse(localStorage.getItem('nova_me') || 'null'); } catch (e) { yo = null; }
+    var destino = (yo && (yo.chofer || yo.aviso_pickups_nuevos)) ? '/pages/pickups.html' : '/index.html';
+    location.replace(destino);
+  })();
+</script>
+</body>
+</html>

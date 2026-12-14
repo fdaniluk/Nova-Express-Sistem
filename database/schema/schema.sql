@@ -722,8 +722,25 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- Costos de la empresa: ver todo el módulo y confirmar (admin OR ver_costos = 1).
   ver_costos     INTEGER NOT NULL DEFAULT 0,
   activo         INTEGER NOT NULL DEFAULT 1,
-  creado_en      TEXT DEFAULT (datetime('now'))
+  creado_en      TEXT DEFAULT (datetime('now')),
+  -- App del celular (14/12/2026): qué chofer de pickups es este usuario, y si recibe
+  -- aviso de cada pickup nuevo. Ver push.service.js.
+  chofer               TEXT,
+  aviso_pickups_nuevos INTEGER NOT NULL DEFAULT 0
 );
+
+-- Avisos al celular (14/12/2026): un registro por celular/navegador con avisos activados.
+CREATE TABLE IF NOT EXISTS push_suscripciones (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  usuario_id  INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  endpoint    TEXT NOT NULL UNIQUE,
+  p256dh      TEXT NOT NULL,
+  auth        TEXT NOT NULL,
+  dispositivo TEXT,
+  creado_en   TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  ultimo_ok   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_push_suscripciones_usuario ON push_suscripciones(usuario_id);
 
 CREATE TABLE IF NOT EXISTS sesiones (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

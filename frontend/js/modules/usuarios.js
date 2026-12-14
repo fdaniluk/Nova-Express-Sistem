@@ -16,9 +16,25 @@
     ['ver_costos', 'Costos'],
   ];
 
+  // App del celular (14/12/2026): los choferes de pickups, para elegir quién es quién.
+  let choferes = [];
+
   async function init() {
     bindForm();
+    try { choferes = await NovaAPI.get('/pickups/recolectores'); } catch (e) { choferes = []; }
     await cargarUsuarios();
+  }
+
+  // Avisos al celular: qué chofer es (le llegan sus pickups) y si recibe los pickups nuevos.
+  function avisosHtml(u) {
+    const ops = ['<option value="">No es chofer</option>']
+      .concat(choferes.map((c) => `<option value="${esc(c)}" ${u.chofer === c ? 'selected' : ''}>Chofer: ${esc(c)}</option>`));
+    const cel = Number(u.celulares_con_avisos || 0);
+    return `<div class="usr-avisos">
+      <select class="inline-select" data-id="${u.id}" data-action="chofer" title="Si es chofer, le llegan al celular los pickups que le asignan">${ops.join('')}</select>
+      <button type="button" class="usr-mini ${u.aviso_pickups_nuevos ? 'on' : ''}" data-id="${u.id}" data-permiso="aviso_pickups_nuevos" title="Le llega al celular cada pickup nuevo para confirmar">Pickups nuevos</button>
+      <span class="usr-celulares">${cel ? `avisos en ${cel} ${cel === 1 ? 'dispositivo' : 'dispositivos'}` : 'sin avisos activados'}</span>
+    </div>`;
   }
 
   async function cargarUsuarios() {
@@ -74,7 +90,7 @@
               <option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Administrador</option>
             </select>
           </td>
-          <td>${permisos}</td>
+          <td>${permisos}${u.activo ? avisosHtml(u) : ''}</td>
           <td class="usr-acceso">${ultimoAcceso(u.ultimo_acceso)}</td>
           <td><span class="usr-chip ${u.activo ? 'usr-chip-ok' : 'usr-chip-gris'}">${u.activo ? 'activo' : 'inactivo'}</span></td>
           <td>
@@ -97,6 +113,10 @@
       }
       await cargarUsuarios();
     };
+
+    tabla.querySelectorAll('select[data-action="chofer"]').forEach(function (sel) {
+      sel.addEventListener('change', () => patch(sel.dataset.id, { chofer: sel.value || null }));
+    });
 
     tabla.querySelectorAll('select[data-action="rol"]').forEach(function (sel) {
       sel.addEventListener('change', () => patch(sel.dataset.id, { rol: sel.value }));
