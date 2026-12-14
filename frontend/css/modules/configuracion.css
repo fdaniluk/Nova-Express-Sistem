@@ -72,3 +72,28 @@
 .tol-inputs { display: grid; grid-template-columns: 1fr; gap: .4rem; margin-top: .5rem; }
 .tol-fila { display: grid; grid-template-columns: 125px 90px auto; gap: .5rem; align-items: center; font-size: .86rem; color: var(--color-muted); margin: 0; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .tol-fila input { width: 90px; padding: .4rem .55rem; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; font-size: .92rem; }
+
+/* Cotizador de la web pública (11/12/2026) */
+.cfg-web-ctrl { flex-direction: column; align-items: flex-start; gap: .3rem; }
+.cfg-web-ctrl > label { font-size: .78rem; font-weight: 700; color: var(--color-muted); letter-spacing: .02em; }
+.cfg-web-fila { display: flex; gap: .5rem; align-items: center; }
+.cfg-web-prueba { grid-column: 1 / -1; border-top: 1px solid var(--color-border); padding-top: .9rem; min-width: 0; }
+.cfg-web-prueba h5 { margin: 0 0 .2rem; font-size: .92rem; color: var(--color-primary); }
+.cfg-web-prueba > p { margin: 0 0 .7rem; font-size: .84rem; color: var(--color-muted); max-width: 720px; line-height: 1.5; }
+.cfg-web-campos { display: flex; flex-wrap: wrap; gap: .6rem .7rem; align-items: flex-end; }
+.cfg-web-campos label { display: flex; flex-direction: column; gap: .25rem; font-size: .76rem; font-weight: 700; color: var(--color-muted); }
+.cfg-web-campos input, .cfg-web-campos select { width: 96px; padding: .45rem .6rem; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; font-size: .92rem; font-weight: 400; color: var(--color-text); background: #fff; }
+.cfg-web-campos select { width: 138px; }
+.cfg-web-campos .cfg-web-pais input { width: 190px; }
+.cfg-web-campos input:focus, .cfg-web-campos select:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(42, 54, 97, .12); }
+.cfg-web-resultado { margin-top: .9rem; padding: .8rem .95rem; background: #EAF1F8; border-radius: 10px; font-size: .88rem; color: var(--color-text); }
+.cfg-web-resultado p { margin: 0 0 .35rem; line-height: 1.5; }
+.cfg-web-resultado p:last-child { margin-bottom: 0; }
+.cfg-web-cab { font-size: .8rem; color: var(--color-muted); }
+.cfg-web-precios { display: flex; flex-wrap: wrap; gap: .6rem 1.6rem; margin: .2rem 0 .5rem; }
+.cfg-web-precio { display: flex; flex-direction: column; }
+.cfg-web-precio small { font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-muted); }
+.cfg-web-precio b { font-size: 1.35rem; color: #EA6749; line-height: 1.2; }
+.cfg-web-dentro { font-size: .8rem; color: var(--color-muted); }
+.cfg-web-error { color: #B3261E; }
+@media (max-width: 800px) { .cfg-web-campos input, .cfg-web-campos select, .cfg-web-campos .cfg-web-pais input { width: 100%; } .cfg-web-campos label { flex: 1 1 130px; } }

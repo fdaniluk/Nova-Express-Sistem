@@ -91,7 +91,10 @@ CREATE TABLE IF NOT EXISTS configuracion_nova (
   -- Próximo Nº de proforma que asigna el sistema al emitir una guía sin número (10/09/2026).
   proforma_proximo     INTEGER NOT NULL DEFAULT 1300,
   -- Margen objetivo (%) que dibuja el dashboard como línea de referencia; NULL = sin línea.
-  margen_objetivo_pct  REAL
+  margen_objetivo_pct  REAL,
+  -- Ganancia (%) con la que cotiza la web pública (11/12/2026). NULL = sin definir: el
+  -- cotizador de la web responde "no disponible" hasta que alguien la cargue.
+  web_ganancia_pct     REAL
 );
 
 CREATE TABLE IF NOT EXISTS configuracion_nova_historial (
@@ -844,6 +847,38 @@ CREATE TABLE IF NOT EXISTS cotizador_links (
 );
 
 CREATE INDEX IF NOT EXISTS idx_cotizador_links_cliente ON cotizador_links(cliente_id, activo);
+
+-- ── Cotizador de la web pública (11/12/2026) ──────────────────────────────────────
+-- Cada consulta que entra por POST /api/publico/web/cotizar. Con estas filas se cuentan
+-- los topes (por visitante en la última hora y general por día) y queda registro de qué
+-- se pidió y con qué servicio salió cada precio. Los servicios y la ganancia son datos
+-- INTERNOS: a la web solo le llega el precio final redondeado.
+CREATE TABLE IF NOT EXISTS web_cotizaciones (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  creado_en          TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  ip                 TEXT,
+  origen             TEXT,
+  tipo               TEXT,
+  pais               TEXT,
+  bultos             INTEGER,
+  peso_real          REAL,
+  peso_facturable    REAL,
+  valor              REAL,
+  detalle_json       TEXT,
+  -- 'ok' = se dio precio · 'consultar' = se lo mandó a WhatsApp (ver motivo)
+  resultado          TEXT NOT NULL,
+  motivo             TEXT,
+  precio_economico   REAL,
+  precio_rapido      REAL,
+  servicio_economico TEXT,
+  servicio_rapido    TEXT,
+  ganancia_pct       REAL,
+  fuel_pct           REAL,
+  navegador          TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_web_cotizaciones_fecha ON web_cotizaciones(creado_en);
+CREATE INDEX IF NOT EXISTS idx_web_cotizaciones_ip ON web_cotizaciones(ip, creado_en);
 
 -- ── El asistente de la oficina (14/09/2026) ─────────────────────────────────────────
 -- Conversaciones con el asistente y sus mensajes, guardados en el formato de bloques de

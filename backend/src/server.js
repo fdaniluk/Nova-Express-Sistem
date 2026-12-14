@@ -9,12 +9,22 @@ const { migrarColumnas: migrarColumnasliquidacion } = require('./models/liquidac
 const { hacerBackup } = require('./services/backup.service');
 const { borrarSesionesExpiradas } = require('./models/auth.model');
 const { requireAuth } = require('./middleware/auth');
+const { corsWeb } = require('./middleware/origen-web');
 
 const app = express();
 
 app.set('trust proxy', 1);
 
-app.use(cors({ origin: config.corsOrigin }));
+// El cotizador de la web pública tiene su propio CORS: solo le contesta al dominio de la
+// web (ver middleware/origen-web). Va ANTES del general y el general lo saltea, porque el
+// general responde "*" y eso le abriría el cotizador a cualquier página.
+const RUTA_WEB = '/api/publico/web';
+app.use(RUTA_WEB, corsWeb);
+const corsGeneral = cors({ origin: config.corsOrigin });
+app.use((req, res, next) => {
+  const ruta = req.path.toLowerCase();
+  return (ruta === RUTA_WEB || ruta.startsWith(`${RUTA_WEB}/`)) ? next() : corsGeneral(req, res, next);
+});
 // rawBody: el webhook de WhatsApp firma el cuerpo crudo (HMAC), hace falta tenerlo tal cual.
 app.use(express.json({ limit: '2mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use(cookieParser());

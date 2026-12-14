@@ -1149,6 +1149,45 @@ async function migrateFuelNova() {
   if (!colsNova.includes('margen_objetivo_pct')) {
     await dbApi.exec('ALTER TABLE configuracion_nova ADD COLUMN margen_objetivo_pct REAL');
   }
+  // Ganancia del cotizador de la web pública (11/12/2026). NULL = sin definir, y sin
+  // definir el cotizador de la web NO cotiza: una ganancia inventada es plata mal cobrada.
+  if (!colsNova.includes('web_ganancia_pct')) {
+    await dbApi.exec('ALTER TABLE configuracion_nova ADD COLUMN web_ganancia_pct REAL');
+  }
+}
+
+// Cotizador de la web pública (11/12/2026): cada consulta que entra por
+// POST /api/publico/web/cotizar queda guardada acá. Sirve para tres cosas: los topes
+// anti-abuso (se cuentan las filas de la última hora por visitante y las del día), saber
+// qué pregunta la gente, y poder ver con qué servicio salió cada precio (eso NO viaja a
+// la web: allá solo llega el precio final).
+async function migrateWebCotizaciones() {
+  await dbApi.exec(`
+    CREATE TABLE IF NOT EXISTS web_cotizaciones (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      creado_en          TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      ip                 TEXT,
+      origen             TEXT,
+      tipo               TEXT,
+      pais               TEXT,
+      bultos             INTEGER,
+      peso_real          REAL,
+      peso_facturable    REAL,
+      valor              REAL,
+      detalle_json       TEXT,
+      resultado          TEXT NOT NULL,
+      motivo             TEXT,
+      precio_economico   REAL,
+      precio_rapido      REAL,
+      servicio_economico TEXT,
+      servicio_rapido    TEXT,
+      ganancia_pct       REAL,
+      fuel_pct           REAL,
+      navegador          TEXT
+    )
+  `);
+  await dbApi.exec('CREATE INDEX IF NOT EXISTS idx_web_cotizaciones_fecha ON web_cotizaciones(creado_en)');
+  await dbApi.exec('CREATE INDEX IF NOT EXISTS idx_web_cotizaciones_ip ON web_cotizaciones(ip, creado_en)');
 }
 
 // Índices que faltaban sobre las consultas que ya están en producción. Todos son
@@ -1565,6 +1604,7 @@ async function initSchema() {
   await migrateTarifario();
   await migrateCotizaciones();
   await migrateCotizadorLinks();
+  await migrateWebCotizaciones();
   await migrateBot();
   await migrateBotCanales();
   await migrateConsultas();

@@ -9,7 +9,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/configuracion.css?v=20261008a">
+  <link rel="stylesheet" href="../css/modules/configuracion.css?v=20261211a">
 </head>
 <body>
 <div class="app-layout">
@@ -215,14 +215,53 @@
             <button class="btn btn-coral btn-sm" id="btn-proforma-guardar">Guardar</button>
           </div>
         </div>
+
+        <!-- Cotizador de la web pública (11/12/2026) -->
+        <div class="cfg-ajuste" id="web-card">
+          <div class="cfg-ajuste-texto">
+            <h4>Cotizador de la web</h4>
+            <p>La web pública de Nova Express cotiza con esta ganancia sobre el costo del flete, con el Fuel Nova y redondeando el precio final para arriba al dólar. Vacío = el cotizador de la web queda apagado y responde "no disponible".</p>
+            <p class="cfg-actual">Hoy: <b id="web-actual">—</b></p>
+            <p id="web-detalle"></p>
+          </div>
+          <div class="cfg-ajuste-ctrl cfg-web-ctrl">
+            <label for="web-ganancia-input">Ganancia cotizador web %</label>
+            <div class="cfg-web-fila">
+              <input type="text" inputmode="decimal" id="web-ganancia-input" placeholder="vacío = apagado" autocomplete="off">
+              <span class="cfg-unidad">%</span>
+              <button class="btn btn-coral btn-sm" id="btn-web-guardar">Guardar</button>
+            </div>
+          </div>
+
+          <div class="cfg-web-prueba">
+            <h5>Probar un envío</h5>
+            <p>Calcula lo mismo que vería un visitante de la web, con la ganancia que esté escrita arriba (aunque no esté guardada). No cuenta para los topes ni queda registrada.</p>
+            <div class="cfg-web-campos">
+              <label>Tipo
+                <select id="web-p-tipo"><option value="export">Exportación</option><option value="import">Importación</option></select>
+              </label>
+              <label class="cfg-web-pais">País
+                <input type="text" id="web-p-pais" list="web-p-paises" placeholder="Elegí un país" autocomplete="off">
+                <datalist id="web-p-paises"></datalist>
+              </label>
+              <label>Peso (kg)<input type="text" inputmode="decimal" id="web-p-peso" autocomplete="off"></label>
+              <label>Largo (cm)<input type="text" inputmode="decimal" id="web-p-largo" autocomplete="off"></label>
+              <label>Ancho (cm)<input type="text" inputmode="decimal" id="web-p-ancho" autocomplete="off"></label>
+              <label>Alto (cm)<input type="text" inputmode="decimal" id="web-p-alto" autocomplete="off"></label>
+              <label>Valor (USD)<input type="text" inputmode="decimal" id="web-p-valor" value="0" autocomplete="off"></label>
+              <button class="btn btn-outline btn-sm" id="btn-web-probar">Probar</button>
+            </div>
+            <div id="web-p-resultado" class="cfg-web-resultado" hidden></div>
+          </div>
+        </div>
       </section>
     </div>
   </div>
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261110a"></script>
+<script src="../js/api.js?v=20261211a"></script>
 <script src="../js/main.js?v=20261104a"></script>
-<script src="../js/modules/configuracion.js?v=20261008a"></script>
+<script src="../js/modules/configuracion.js?v=20261211a"></script>
 </body>
 </html>

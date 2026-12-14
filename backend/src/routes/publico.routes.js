@@ -6,9 +6,15 @@
  */
 const { Router } = require('express');
 const ctrl = require('../controllers/publico.controller');
+const web = require('../controllers/publico-web.controller');
 
 const router = Router();
 router.get('/cotizador/:codigo', ctrl.abrir);
 router.post('/cotizador/:codigo/cotizar', ctrl.cotizar);
+
+// Cotizador de la web pública (11/12/2026). El filtro por dominio y su CORS propio están
+// en server.js (middleware/origen-web), ANTES del CORS general: acá ya llega filtrado.
+router.get('/web/cotizador', web.info);
+router.post('/web/cotizar', web.cotizar);
 
 module.exports = router;

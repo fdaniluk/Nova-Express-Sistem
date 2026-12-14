@@ -251,6 +251,89 @@
     });
   }
 
+  // Cotizador de la web pública (11/12/2026): la ganancia con la que cotiza la web y una
+  // prueba que calcula lo mismo que vería un visitante.
+  async function loadCotizadorWeb() {
+    const actual = document.getElementById('web-actual');
+    const detalle = document.getElementById('web-detalle');
+    const input = document.getElementById('web-ganancia-input');
+    if (!actual || !input) return;
+    const esc = NovaUtils.escapeHtml || ((s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])));
+    const coma = (n) => String(n).replace('.', ',');
+    const usd = (n) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    let estado = await NovaAPI.configuracion.cotizadorWeb();
+    const pintar = (e) => {
+      estado = e;
+      actual.textContent = e.encendido ? `encendido, con ${coma(e.ganancia_pct)} % de ganancia` : 'apagado (sin ganancia definida)';
+      input.value = e.ganancia_pct == null ? '' : coma(e.ganancia_pct);
+      detalle.textContent = `Consultas de hoy: ${e.consultas_hoy} de ${e.tope_diario}. Cada visitante puede hacer ${e.tope_por_hora} por hora. `
+        + `Cotiza solo hasta ${e.maximos.bultos} bultos, ${e.maximos.kg_por_bulto} kg por bulto y ${e.maximos.kg_totales} kg en total; más que eso responde "consultanos por WhatsApp".`;
+    };
+    pintar(estado);
+    const lista = document.getElementById('web-p-paises');
+    if (lista && !lista.children.length) lista.innerHTML = (estado.paises || []).map((p) => `<option value="${esc(p)}"></option>`).join('');
+
+    const btn = document.getElementById('btn-web-guardar');
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', async () => {
+      const raw = input.value.trim();
+      btn.disabled = true;
+      try {
+        const res = await NovaAPI.configuracion.actualizarCotizadorWeb(raw === '' ? null : raw);
+        pintar(res);
+        NovaUtils.showAlert(alertBox, res.encendido
+          ? `El cotizador de la web queda encendido con ${coma(res.ganancia_pct)} % de ganancia.`
+          : 'El cotizador de la web queda apagado.', 'success');
+      } catch (err) {
+        pintar(estado);
+        NovaUtils.showAlert(alertBox, err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const btnProbar = document.getElementById('btn-web-probar');
+    const salida = document.getElementById('web-p-resultado');
+    const val = (id) => document.getElementById(id).value.trim();
+    btnProbar.addEventListener('click', async () => {
+      btnProbar.disabled = true;
+      try {
+        const r = await NovaAPI.configuracion.probarCotizadorWeb({
+          ganancia_pct: input.value.trim() === '' ? null : input.value.trim(),
+          tipo: val('web-p-tipo'),
+          pais: val('web-p-pais'),
+          valor_declarado: val('web-p-valor') === '' ? '0' : val('web-p-valor'),
+          bultos: [{ peso: val('web-p-peso'), largo: val('web-p-largo'), ancho: val('web-p-ancho'), alto: val('web-p-alto') }],
+        });
+        const resp = r.respuesta;
+        const sinGuardar = r.ganancia_guardada == null || Number(r.ganancia_guardada) !== Number(r.ganancia_pct);
+        const cabecera = `Con ${coma(r.ganancia_pct)} % de ganancia${sinGuardar ? ' (sin guardar)' : ''}${r.interno.fuel_pct == null ? '' : ` y Fuel Nova ${coma(r.interno.fuel_pct)} %`}`;
+        let html;
+        if (resp.ok) {
+          const precios = resp.opciones.map((o) => `<span class="cfg-web-precio"><small>${esc(o.nombre)}</small><b>USD ${o.precio}</b></span>`).join('');
+          const dentro = [
+            r.interno.economico ? `${resp.opciones.length === 1 ? 'Sale' : 'Económico'} por ${esc(r.interno.economico.servicio)} (USD ${usd(r.interno.economico.total)} antes de redondear)` : null,
+            resp.opciones.length === 2 && r.interno.rapido ? `Rápido por ${esc(r.interno.rapido.servicio)} (USD ${usd(r.interno.rapido.total)})` : null,
+          ].filter(Boolean).join(' · ');
+          html = `<p class="cfg-web-cab">${esc(cabecera)}</p><div class="cfg-web-precios">${precios}</div>`
+            + `<p>Peso facturable: ${coma(resp.peso_facturable)} kg · ${resp.incluye_seguro ? 'Incluye seguro' : 'Sin seguro (valor menor a USD 100)'}</p>`
+            + `<p class="cfg-web-dentro">Por dentro, no viaja a la web: ${dentro}.</p>`;
+        } else {
+          html = `<p class="cfg-web-cab">${esc(cabecera)}</p><p><b>No da precio.</b> La web mostraría: "${esc(resp.mensaje)}"</p>`;
+        }
+        salida.innerHTML = html;
+        salida.hidden = false;
+      } catch (err) {
+        salida.innerHTML = `<p class="cfg-web-error">${esc(err.message)}</p>`;
+        salida.hidden = false;
+      } finally {
+        btnProbar.disabled = false;
+      }
+    });
+  }
+
   function courierChip(c) {
     const k = String(c || '').toUpperCase();
     if (k === 'NOVA') return '<span class="cfg-chip">Nova</span>';
@@ -276,6 +359,7 @@
       await loadCorte();
       await loadProforma();
       await loadMargen();
+      await loadCotizadorWeb();
       await loadUmbral();
       await loadTolerancias();
     } catch (err) {

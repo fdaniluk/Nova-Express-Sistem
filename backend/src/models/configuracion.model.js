@@ -249,6 +249,23 @@ async function actualizarMargenObjetivo(pct) {
   return { margen_objetivo_pct: await obtenerMargenObjetivo() };
 }
 
+// Ganancia del cotizador de la web pública (11/12/2026). null = sin definir.
+async function obtenerGananciaWeb() {
+  const fila = await getDb().prepare('SELECT web_ganancia_pct FROM configuracion_nova WHERE id = 1').get();
+  if (!fila || fila.web_ganancia_pct === null || fila.web_ganancia_pct === undefined) return null;
+  const v = Number(fila.web_ganancia_pct);
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
+async function actualizarGananciaWeb(pct) {
+  await getDb().prepare(
+    `INSERT INTO configuracion_nova (id, fuel_pct, web_ganancia_pct)
+     VALUES (1, 0, ?)
+     ON CONFLICT(id) DO UPDATE SET web_ganancia_pct = excluded.web_ganancia_pct`
+  ).run(pct);
+  return { ganancia_pct: await obtenerGananciaWeb() };
+}
+
 async function historialFuelNova() {
   return getDb()
     .prepare('SELECT * FROM configuracion_nova_historial ORDER BY fecha_cambio DESC')
@@ -265,6 +282,7 @@ async function listarFuelTodos() {
 module.exports = {
   obtenerRecargosRevisados, marcarRecargosRevisados,
   obtenerMargenObjetivo, actualizarMargenObjetivo,
+  obtenerGananciaWeb, actualizarGananciaWeb,
   obtenerProformaProximo, actualizarProformaProximo, tomarNumeroProforma, registrarNumeroProformaManual,
   obtenerFuel, listarFuel, actualizarFuel, historialFuel,
   obtenerFuelNova, actualizarFuelNova, historialFuelNova, listarFuelTodos,

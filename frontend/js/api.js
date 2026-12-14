@@ -147,6 +147,10 @@ const api = {
     },
     margenObjetivo: () => api.get('/configuracion/margen-objetivo'),
     actualizarMargenObjetivo: (margen_objetivo_pct) => api.put('/configuracion/margen-objetivo', { margen_objetivo_pct }),
+    // Cotizador de la web pública (11/12/2026).
+    cotizadorWeb: () => api.get('/configuracion/cotizador-web'),
+    actualizarCotizadorWeb: (ganancia_pct) => api.put('/configuracion/cotizador-web', { ganancia_pct }),
+    probarCotizadorWeb: (datos) => api.post('/configuracion/cotizador-web/probar', datos),
     proforma: () => api.get('/configuracion/proforma'),
     actualizarProforma: (proforma_proximo) => api.put('/configuracion/proforma', { proforma_proximo }),
     corte: () => api.get('/configuracion/corte'),

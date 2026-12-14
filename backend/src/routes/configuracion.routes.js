@@ -23,6 +23,11 @@ router.put('/umbral/:courier', requireConfig, ctrl.actualizarUmbral);
 router.get('/margen-objetivo', ctrl.obtenerMargen);
 router.put('/margen-objetivo', requireConfig, ctrl.actualizarMargen);
 
+// Cotizador de la web pública (11/12/2026): la ganancia con la que cotiza y una prueba.
+router.get('/cotizador-web', ctrl.obtenerCotizadorWeb);
+router.put('/cotizador-web', requireConfig, ctrl.actualizarCotizadorWeb);
+router.post('/cotizador-web/probar', ctrl.probarCotizadorWeb);
+
 router.get('/recargos-revisados', ctrl.obtenerRecargosRevisados);
 router.put('/recargos-revisados', requireConfig, ctrl.marcarRecargosRevisados);
 router.get('/proforma', ctrl.obtenerProforma);

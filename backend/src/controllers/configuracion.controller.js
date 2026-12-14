@@ -216,9 +216,98 @@ async function actualizarMargen(req, res, next) {
   } catch (e) { next(e); }
 }
 
+// ── Cotizador de la web pública (11/12/2026) ──────────────────────────────────────
+// La ganancia con la que cotiza la web. Vacío = apagado: el endpoint público responde
+// "no disponible". No hay valor por defecto a propósito (decisión de Felipe).
+const cotizadorWeb = require('../services/cotizador-web.service');
+const registroWeb = require('../models/web-cotizacion.model');
+const { origenesPermitidos } = require('../middleware/origen-web');
+
+const NOMBRE_SERVICIO = {
+  DHL: 'DHL Express Worldwide', UPS_EXP: 'UPS Worldwide Expedited', UPS_SAV: 'UPS Worldwide Saver',
+};
+
+async function estadoCotizadorWeb() {
+  const ganancia = await configuracionModel.obtenerGananciaWeb();
+  const lim = cotizadorWeb.limites();
+  return {
+    ganancia_pct: ganancia,
+    encendido: ganancia !== null,
+    consultas_hoy: await registroWeb.contarHoy(),
+    tope_diario: lim.porDia,
+    tope_por_hora: lim.porHora,
+    maximos: { bultos: lim.maxBultos, kg_por_bulto: lim.maxKgBulto, kg_totales: lim.maxKgTotal },
+    dominios: origenesPermitidos(),
+    paises: cotizadorWeb.paises(),
+  };
+}
+
+async function obtenerCotizadorWeb(req, res, next) {
+  try { res.json(await estadoCotizadorWeb()); } catch (e) { next(e); }
+}
+
+function leerGanancia(raw) {
+  if (raw === null || raw === undefined || raw === '') return { vacio: true };
+  const n = typeof raw === 'number' ? raw : Number(String(raw).trim().replace(',', '.'));
+  if (!Number.isFinite(n) || n <= 0 || n > 500) return { error: true };
+  return { valor: Math.round(n * 100) / 100 };
+}
+
+async function actualizarCotizadorWeb(req, res, next) {
+  try {
+    const g = leerGanancia((req.body || {}).ganancia_pct);
+    if (g.error) {
+      return res.status(400).json({ error: 'La ganancia del cotizador web tiene que ser un porcentaje mayor a 0 y hasta 500 (o vacío para apagarlo).' });
+    }
+    await configuracionModel.actualizarGananciaWeb(g.vacio ? null : g.valor);
+    res.json(await estadoCotizadorWeb());
+  } catch (e) { next(e); }
+}
+
+// La prueba desde Configuración: el MISMO cálculo que la web, con sesión. No pasa por el
+// filtro de dominio ni por los topes, y no deja fila en web_cotizaciones. Acepta una
+// ganancia sin guardar para poder comparar porcentajes antes de encender el cotizador.
+// Además de lo que vería la web, muestra por dentro qué servicio es cada opción.
+async function probarCotizadorWeb(req, res, next) {
+  try {
+    const b = req.body || {};
+    const g = leerGanancia(b.ganancia_pct);
+    if (g.error) return res.status(400).json({ error: 'La ganancia a probar tiene que ser un porcentaje mayor a 0 y hasta 500.' });
+    const guardada = await configuracionModel.obtenerGananciaWeb();
+    const ganancia = g.vacio ? guardada : g.valor;
+    if (ganancia === null) {
+      return res.status(400).json({ error: 'Cargá una ganancia para probar: el cotizador web no tiene ninguna definida.' });
+    }
+    const v = cotizadorWeb.validar(b);
+    if (!v.ok) return res.status(400).json({ error: v.mensaje, campo: v.campo });
+
+    const r = await cotizadorWeb.calcular(v.datos, ganancia);
+    if (r.estado === 'no_disponible') {
+      return res.status(400).json({ error: 'No hay Fuel Nova cargado: sin fuel el cotizador web no da precio. Cargalo en la pestaña Fuel.' });
+    }
+    const i = r.interno || {};
+    res.json({
+      ganancia_pct: ganancia,
+      ganancia_guardada: guardada,
+      // Tal cual la recibiría la web.
+      respuesta: r.estado === 'ok' ? r.publico : cotizadorWeb.respuestaConsultar(r.motivo),
+      // Solo para la oficina: esto NO viaja a la web.
+      interno: {
+        motivo: r.estado === 'ok' ? null : r.motivo,
+        peso_real: i.peso_real,
+        peso_facturable: i.peso_facturable,
+        fuel_pct: i.fuel_pct,
+        economico: i.servicio_economico ? { servicio: NOMBRE_SERVICIO[i.servicio_economico], total: i.total_economico } : null,
+        rapido: i.servicio_rapido ? { servicio: NOMBRE_SERVICIO[i.servicio_rapido], total: i.total_rapido } : null,
+      },
+    });
+  } catch (e) { next(e); }
+}
+
 module.exports = {
   obtenerRecargosRevisados, marcarRecargosRevisados,
   obtenerMargen, actualizarMargen,
+  obtenerCotizadorWeb, actualizarCotizadorWeb, probarCotizadorWeb,
   obtenerProforma, actualizarProforma,
   obtenerCorte, actualizarCorte,
   listarFuel, actualizarFuel, historialFuel,
