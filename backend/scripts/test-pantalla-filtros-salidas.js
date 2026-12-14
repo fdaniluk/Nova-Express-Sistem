@@ -94,6 +94,26 @@ async function main() {
   check('se cargaron los dos envíos de prueba', !!multi.id && !!simple.id,
     JSON.stringify({ m: multi.id, s: simple.id }));
 
+  // Para la sección 9 (14/12/2026): dos envíos de OTRO mes y otro año, de un cliente que
+  // solo existe ahí. Marzo de 2019 no tiene nada en ninguna base, así el caso es fijo.
+  const cliViejo = await (await fetch(BASE + '/api/clientes', {
+    method: 'POST', headers: H,
+    body: JSON.stringify({ nombre: 'SOLO MARZO 2019', tarifa_pct: 75 }),
+  })).json();
+  const viejos = [];
+  for (const [fecha, guia] of [['2019-03-10', '1Z000FILT000000003'], ['2019-03-22', '1Z000FILT000000004']]) {
+    viejos.push(await (await fetch(BASE + '/api/envios', {
+      method: 'POST', headers: H,
+      body: JSON.stringify({
+        cliente_id: cliViejo.id, fecha, courier: 'UPS', tipo_envio: 'exportacion',
+        numero_guia: guia, pais_destino: 'Estados Unidos', servicio_ups: 'UPS_EXP',
+        fob: 50, total_cobrado: 100,
+        bultos: [{ peso_real: 2, largo: 20, ancho: 15, alto: 10 }],
+      }),
+    })).json());
+  }
+  check('se cargaron los dos envíos de marzo de 2019', viejos.every((v) => !!v.id), JSON.stringify(viejos).slice(0, 200));
+
   // Semáforo para la sección 7: en el multibulto, bultos 1 y 2 amarillos (en tránsito)
   // y bulto 3 verde (entregada); el envío simple queda sin estado (= rojo en la lectura).
   const sqlite3 = require('sqlite3');
@@ -332,7 +352,81 @@ async function main() {
       return nums.length >= 2 && nums[0] >= nums[nums.length - 1] && nums[0] === Math.max(...nums);
     }));
 
-  console.log('\n9. Sin errores de JavaScript\n');
+  // ── El desplegable ofrece solo lo del mes de la solapa (14/12/2026) ────────
+  // Pedido de administración: al filtrar por fecha aparecían los días de todos los meses
+  // de todos los años. La tabla muestra un mes; el desplegable tiene que ofrecer ese mes.
+  console.log('\n9. El desplegable de filtro ofrece solo lo del mes en el que se está parado\n');
+  const mesActual = await page.evaluate(() => document.querySelector('.month-tab.active')?.dataset.month || '');
+  const [anioAct, mmAct] = mesActual.split('-');
+  check('la solapa activa es el mes de los envíos de hoy', mesActual === hoy.slice(0, 7), mesActual);
+  check('hay solapa de marzo de 2019', await page.evaluate(() => !!document.querySelector('.month-tab[data-month="2019-03"]')));
+
+  const opcionesDe = async (col) => {
+    // Clic por script: Cliente puede estar fuera del ancho visible de la tabla.
+    await page.evaluate((c) => document.querySelector(`.filter-btn[data-filter="${c}"]`).click(), col);
+    await esperar(250);
+    return page.evaluate(() => [...document.querySelectorAll('#dd-list label')].map((l) => l.textContent.trim()));
+  };
+  const cerrarDD = async () => { await page.evaluate(() => document.body.click()); await esperar(150); };
+
+  let fechas = await opcionesDe('fecha');
+  check('🔴 en el mes actual, Fecha ofrece SOLO días de ese mes y año',
+    fechas.length >= 1 && fechas.every((f) => f.endsWith(`/${mmAct}/${anioAct}`)), JSON.stringify(fechas).slice(0, 200));
+  check('y no ofrece los días de marzo de 2019', !fechas.some((f) => /\/03\/2019$/.test(f)), JSON.stringify(fechas).slice(0, 200));
+  await cerrarDD();
+  let clientes = await opcionesDe('cliente_nombre');
+  check('el filtro de Cliente tampoco ofrece al que solo tiene envíos en otro mes',
+    clientes.includes('FILTROS PANTALLA') && !clientes.includes('SOLO MARZO 2019'), JSON.stringify(clientes).slice(0, 200));
+  await cerrarDD();
+
+  await page.click('.month-tab[data-month="2019-03"]');
+  await esperar(400);
+  fechas = await opcionesDe('fecha');
+  check('🔴 parado en marzo de 2019, Fecha ofrece solo sus dos días',
+    JSON.stringify(fechas) === JSON.stringify(['10/03/2019', '22/03/2019']), JSON.stringify(fechas));
+  // Filtrar por el día 10.
+  await page.evaluate(() => {
+    const cb = [...document.querySelectorAll('#dd-list input[type=checkbox]')].find((c) => c.value === '10/03/2019');
+    cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.click('#dd-apply');
+  await esperar(400);
+  check('filtrando por el 10/03/2019 queda un solo envío',
+    (await filasDe(viejos[0].id)) === 1 && (await filasDe(viejos[1].id)) === 0,
+    `${await filasDe(viejos[0].id)} + ${await filasDe(viejos[1].id)}`);
+  check('el ▼ de Fecha queda encendido', await page.evaluate(() => document.querySelector('.filter-btn[data-filter="fecha"]').classList.contains('active')));
+  clientes = await opcionesDe('cliente_nombre');
+  check('y ahí Cliente ofrece solo al de ese mes', JSON.stringify(clientes) === JSON.stringify(['SOLO MARZO 2019']), JSON.stringify(clientes));
+  await cerrarDD();
+
+  // Volver al mes actual: el filtro de fecha era de marzo de 2019 y se suelta.
+  await page.click(`.month-tab[data-month="${mesActual}"]`);
+  await esperar(400);
+  check('🔴 al cambiar de mes el filtro de Fecha se suelta y se ven los envíos del mes',
+    (await filasDe(multi.id)) === 3 && (await filasDe(simple.id)) === 1,
+    `${await filasDe(multi.id)} + ${await filasDe(simple.id)}`);
+  check('no queda chip ni ▼ encendido de Fecha',
+    await page.evaluate(() => !document.querySelector('.filter-btn[data-filter="fecha"]').classList.contains('active')
+      && !/Fecha/.test(document.getElementById('filter-chips')?.textContent || '')));
+  // Un filtro que NO es de fecha sí se conserva al cambiar de mes.
+  await page.evaluate(() => document.querySelector('.filter-btn[data-filter="courier"]').click());
+  await esperar(250);
+  await page.evaluate(() => {
+    const cb = [...document.querySelectorAll('#dd-list input[type=checkbox]')].find((c) => c.value === 'UPS');
+    cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.click('#dd-apply');
+  await esperar(300);
+  await page.click('.month-tab[data-month="2019-03"]');
+  await esperar(400);
+  check('un filtro de otra columna (Courier) se conserva al cambiar de mes',
+    await page.evaluate(() => document.querySelector('.filter-btn[data-filter="courier"]').classList.contains('active'))
+      && (await filasDe(viejos[0].id)) === 1 && (await filasDe(viejos[1].id)) === 1,
+    `${await filasDe(viejos[0].id)} + ${await filasDe(viejos[1].id)}`);
+  await page.click('#btn-limpiar-filtros');
+  await esperar(300);
+
+  console.log('\n10. Sin errores de JavaScript\n');
   check('ningún error en la pantalla', errores.length === 0, errores.slice(0, 2).join(' | '));
 
   await browser.close();

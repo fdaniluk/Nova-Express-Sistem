@@ -280,10 +280,22 @@
       tab.innerHTML = `${esc(monthLabel(mes))} <span class="month-tab-count">(${count})</span>`;
       tab.addEventListener('click', () => {
         if (selectedMonth === mes) return;
-        selectedMonth = mes;
+        cambiarMes(mes);
         applyAll();
       });
       container.appendChild(tab);
+    }
+  }
+
+  // Pasar a otra solapa de mes (14/12/2026, pedido de administración). El filtro de la
+  // columna Fecha se suelta: sus días son del mes que se deja, y arrastrarlo dejaba la
+  // tabla del mes nuevo vacía con un filtro que el desplegable ya no muestra.
+  function cambiarMes(mes) {
+    if (!mes || mes === selectedMonth) return;
+    selectedMonth = mes;
+    if (colFilters.fecha) {
+      delete colFilters.fecha;
+      updateFilterBtnState('fecha');
     }
   }
 
@@ -1158,8 +1170,12 @@
     // El criterio activo se excluye de los filtros al armar su propia lista (para que
     // ofrezca TODOS sus valores), pero los demás — incluidos los otros de renglón — sí
     // recortan.
+    // Y solo se ofrecen valores del MES de la solapa activa (14/12/2026): la tabla muestra
+    // ese mes, así que un valor de otro mes daba siempre una tabla vacía. En Fecha era lo
+    // más molesto: listaba los días de todos los meses de todos los años.
     const sinActivo = { ...colFilters, [ddColumn]: null };
     const dataForDD = allData.filter((e) => {
+      if (selectedMonth && monthOf(e) !== selectedMonth) return false;
       for (const [c, vals] of Object.entries(sinActivo)) {
         if (!vals || vals.size === 0) continue;
         if (FILTROS_DE_BULTO.has(c)) continue;
@@ -4508,7 +4524,7 @@
       if (idx !== -1) allData[idx].numero_salida = allData[idx].num_sal_mes;
       sortData();
       const mesNuevo = (payload.fecha || '').slice(0, 7);
-      if (mesNuevo && mesNuevo !== prevMes) selectedMonth = mesNuevo;
+      if (mesNuevo && mesNuevo !== prevMes) cambiarMes(mesNuevo);
 
       // Avisos que mantienen el modal ABIERTO: la decisión de recalcular es del usuario.
       //  - aviso_zona: el backend no pudo resolver una zona para el país nuevo.
