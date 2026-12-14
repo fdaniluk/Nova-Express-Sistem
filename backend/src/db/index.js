@@ -147,6 +147,10 @@ async function initDb() {
   });
 
   dbApi = buildDbApi();
+  // Si otro proceso tiene la base tomada un instante (la copia externa, un script, el
+  // sqlite3 de consola), esperar hasta 5 s en vez de fallar de una con SQLITE_BUSY: en
+  // producción hubo 3 "database is locked" (14/12/2026).
+  await dbApi.pragma('busy_timeout = 5000');
   await dbApi.pragma('journal_mode = WAL');
   await dbApi.pragma('foreign_keys = ON');
   await initSchema();

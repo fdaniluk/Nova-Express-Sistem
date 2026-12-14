@@ -15,6 +15,16 @@ const app = express();
 
 app.set('trust proxy', 1);
 
+// Portero del arranque (14/12/2026): hasta que la base termine de prepararse, todo contesta
+// 503, incluido /api/health, para que nadie tome por listo un servidor a medio arrancar.
+// Ver "Arranque" más abajo.
+let listo = false;
+app.use((req, res, next) => {
+  if (listo) return next();
+  res.set('Retry-After', '5');
+  return res.status(503).json({ error: 'El sistema está arrancando. Probá de nuevo en unos segundos.' });
+});
+
 // El cotizador de la web pública tiene su propio CORS: solo le contesta al dominio de la
 // web (ver middleware/origen-web). Va ANTES del general y el general lo saltea, porque el
 // general responde "*" y eso le abriría el cotizador a cualquier página.
@@ -49,11 +59,36 @@ app.use((err, req, res, next) => {
   });
 });
 
-initDb()
+// ── Arranque (14/12/2026) ───────────────────────────────────────────────────────────
+// PRIMERO se toma el puerto y DESPUÉS se prepara la base. Antes era al revés: migraciones,
+// backup completo de la base (VACUUM INTO, ~80 MB) y recién al final app.listen. Si el
+// puerto estaba ocupado (otro node vivo en el 3000), listen fallaba, el proceso se caía, pm2
+// lo levantaba de nuevo y cada vuelta repetía todo el trabajo pesado: el error.log de
+// producción juntó 449.491 "EADDRINUSE" y 107.291 backups fallidos, con la CPU al 100 %.
+// Ahora, con el puerto ocupado, el proceso se va en milisegundos y sin tocar la base.
+// Mientras la base se prepara, todo contesta 503 (el portero va arriba de todo, en
+// `listo`). El aviso "Nova Express API en …" sale cuando ya está TODO listo: los
+// tests esperan esa línea.
+
+const server = app.listen(config.port);
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`[arranque] El puerto ${config.port} ya está en uso: hay otro proceso del sistema corriendo `
+      + '(¿un `npm start` o un `node src/server.js` a mano además de pm2?). Este proceso se cierra sin tocar la base. '
+      + `Para ver quién lo usa: ss -ltnp | grep :${config.port}`);
+  } else {
+    console.error('[arranque] No se pudo abrir el puerto:', err);
+  }
+  process.exit(1);
+});
+
+server.on('listening', () => initDb()
   .then(async () => {
     await migrarColumnasliquidacion();
     console.log('[liquidacion.model] Migración de columnas OK');
-    await hacerBackup();
+    // Backup al arrancar solo si el último tiene más de 20 h: un día con varios deploys ya
+    // no llena la carpeta de copias casi iguales (ver backup.service.js).
+    await hacerBackup({ siNoHayDesde: 20 * 60 * 60 * 1000 });
     setInterval(hacerBackup, 24 * 60 * 60 * 1000);
 
     // Purga de sesiones vencidas. La función existía desde siempre y no la llamaba
@@ -128,12 +163,11 @@ initDb()
       setTimeout(correrSalud, 3 * 60 * 1000);
       setInterval(correrSalud, 24 * 60 * 60 * 1000);
     }
-    app.listen(config.port, () => {
-      console.log(`Nova Express API en http://localhost:${config.port}`);
-      console.log(`Base de datos: ${config.dbPath}`);
-    });
+    listo = true;
+    console.log(`Nova Express API en http://localhost:${config.port}`);
+    console.log(`Base de datos: ${config.dbPath}`);
   })
   .catch((err) => {
     console.error('Error al iniciar la base de datos:', err);
     process.exit(1);
-  });
+  }));
