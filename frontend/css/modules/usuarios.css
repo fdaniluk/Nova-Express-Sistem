@@ -5,16 +5,12 @@
    ⚠ No cambia ningún id (form-usuario, u-*, tabla-usuarios) ni las clases que lee
    usuarios.js (inline-select, toggle-activo, reset-pwd, pwd-inline, actions-cell).
    ════════════════════════════════════════════════════════════════════════════════════ */
-:root { --usr-azul-suave: #eaf1f8; --usr-verde: #15803d; --usr-verde-suave: #dcfce7; --usr-rojo: #b91c1c; --usr-coral: #f26a4b; --usr-coral-oscuro: #d9573a; }
+:root { --usr-azul-suave: #eaf1f8; --usr-verde: #15803d; --usr-verde-suave: #dcfce7; --usr-rojo: #b91c1c; --usr-coral: #EA6749; --usr-coral-oscuro: #D4553A; }
 
 .usr-cab-info { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
 .usr-pill { font-size: .76rem; font-weight: 700; padding: .3rem .75rem; border-radius: 999px; background: var(--usr-azul-suave); color: var(--color-primary); border: 1px solid #c9d8e8; }
 .em { color: var(--color-muted); }
 
-.btn-coral { background: var(--usr-coral); color: #fff; border: 1px solid var(--usr-coral); }
-.btn-coral:hover { background: var(--usr-coral-oscuro); border-color: var(--usr-coral-oscuro); }
-.btn-outline { background: #fff; color: var(--color-primary); border: 1px solid var(--color-primary); }
-.btn-outline:hover { background: var(--usr-azul-suave); }
 .btn-outline-rojo { color: var(--usr-rojo); border-color: var(--usr-rojo); }
 .btn-outline-rojo:hover { background: #fee2e2; }
 

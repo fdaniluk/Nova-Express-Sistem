@@ -41,7 +41,7 @@
   .fd-foto.vertical .fd-msg em{color:${NARANJA}}
   .fd-foto.sinfoto{background:${AZUL};padding:110px 40px 40px}
   .fd-foto.sinfoto .fd-msg{position:static;background:none;padding:0;font-size:clamp(26px,3.6vw,44px)}
-  .fd-pie{position:fixed;z-index:99993;left:50%;bottom:22px;transform:translateX(-50%);color:#fff;font:600 12px/1 'Segoe UI',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+  .fd-pie{position:fixed;z-index:99993;left:50%;bottom:22px;transform:translateX(-50%);color:#fff;font:600 12px/1 'DM Sans','Segoe UI',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.5)}
   .fd-pie.on{opacity:.85}
   `;
   function css() {

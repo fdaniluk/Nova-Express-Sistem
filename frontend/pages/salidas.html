@@ -8,8 +8,8 @@
   <!-- Cambio de módulo sin salto (03/11/2026): el opt-in a las view transitions va acá,
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
-  <link rel="stylesheet" href="../css/main.css?v=20261104a">
-  <link rel="stylesheet" href="../css/modules/salidas.css?v=20261116a">
+  <link rel="stylesheet" href="../css/main.css?v=20261214e">
+  <link rel="stylesheet" href="../css/modules/salidas.css?v=20261214e">
   <!-- Acá se cargaba la librería xlsx desde un CDN, para el viejo botón "Exportar Excel".
        Se fue con el botón el 06/08/2026: la planilla del cierre la arma el servidor, así
        que esta pantalla ya no le pide nada a internet. Si alguna vez vuelve a hacer falta
@@ -22,10 +22,7 @@
   <aside class="sidebar">
     <a class="sidebar-brand" href="../index.html">
       <span class="sidebar-logo"><img src="/assets/logos/isotipo.svg" alt="Nova Express"></span>
-      <div>
-        <div class="sidebar-title">Nova Express</div>
-        <div class="sidebar-subtitle">Courier DHL / UPS</div>
-      </div>
+      <img class="sidebar-wordmark" src="/assets/logos/nova-sobre-azul.svg" alt="Nova Express">
     </a>
     <nav class="sidebar-nav">
       <a href="../index.html" class="nav-item">
@@ -130,9 +127,9 @@
              "contamina" la vista cuando estan revisando envios. Este boton deja UN renglon
              por envio (el primer bulto). Es solo de vista: no toca filtros ni totales. -->
         <button class="btn btn-sm btn-secondary btn-toggle-alertas" id="btn-primer-bulto" title="Mostrar un solo renglón por envío (el primer bulto)">▸ 1º bulto</button>
-        <button class="btn btn-sm btn-secondary" id="btn-sticky-cols" title="Fijar columnas a la izquierda">📌 Columnas fijas</button>
-        <button class="btn btn-sm btn-secondary" id="btn-hide-cols" title="Elegir qué columnas se ven (solo de vista: el Excel sale completo)">👁 Ocultar columnas</button>
-        <button class="btn btn-sm btn-secondary" id="btn-toggle-ups" aria-pressed="false" title="Mostrar u ocultar las columnas de comparación con UPS">🧾 Columnas UPS</button>
+        <button class="btn btn-sm btn-secondary" id="btn-sticky-cols" title="Fijar columnas a la izquierda"><svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14l-1.5-3.5V6h1V3H5.5v3h1v7.5z"/></svg> Columnas fijas</button>
+        <button class="btn btn-sm btn-secondary" id="btn-hide-cols" title="Elegir qué columnas se ven (solo de vista: el Excel sale completo)"><svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg> Ocultar columnas</button>
+        <button class="btn btn-sm btn-secondary" id="btn-toggle-ups" aria-pressed="false" title="Mostrar u ocultar las columnas de comparación con UPS"><svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/></svg> Columnas UPS</button>
         <button class="btn btn-sm btn-secondary" id="btn-leyenda" title="Qué significa cada color de la tabla">? Colores</button>
       </div>
       <div class="sal-grupo">
@@ -279,12 +276,12 @@
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
 <script src="../js/api.js?v=20261110a"></script>
-<script src="../js/main.js?v=20261104a"></script>
+<script src="../js/main.js?v=20261214e"></script>
 <script src="/shared/cotizador/cotizador-core.js?v=20261204a"></script>
 <script src="/shared/guias/validar-guia.js?v=20260915a"></script>
 <script src="/shared/salidas/numeracion.js?v=20261020a"></script>
 <script src="../js/cotizaciones-recientes.js?v=20261002a"></script>
-<script src="../js/finde.js?v=20260922b"></script>
-<script src="../js/modules/salidas.js?v=20261214a"></script>
+<script src="../js/finde.js?v=20261214e"></script>
+<script src="../js/modules/salidas.js?v=20261214e"></script>
 </body>
 </html>

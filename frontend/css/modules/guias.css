@@ -3,8 +3,8 @@
    principal (pedir la guía), verde para lo confirmado, ámbar para "prueba"/pendiente. */
 
 :root {
-  --gui-coral: #f26a4b;
-  --gui-coral-oscuro: #d9573a;
+  --gui-coral: #EA6749;
+  --gui-coral-oscuro: #D4553A;
   --gui-verde: #15803d;
   --gui-verde-suave: #dcfce7;
   --gui-ambar: #b45309;
@@ -138,18 +138,6 @@
 .gui-remitente .gui-ficha-campo .v { color: var(--color-text); }
 
 /* Botones propios del módulo */
-.btn-outline {
-  background: #fff;
-  color: var(--color-primary);
-  border: 1px solid var(--color-primary);
-}
-.btn-outline:hover { background: var(--gui-azul-suave); }
-.btn-ghost {
-  background: transparent;
-  color: var(--color-primary);
-  border: 1px dashed var(--color-border);
-}
-.btn-ghost:hover { background: #f1f5f9; border-color: var(--color-primary); }
 .btn-emitir {
   width: 100%;
   padding: 0.85rem 1rem;
@@ -158,7 +146,7 @@
   background: var(--gui-coral);
   color: #fff;
   border-radius: 10px;
-  box-shadow: 0 4px 12px rgba(242, 106, 75, 0.35);
+  box-shadow: 0 4px 12px rgba(234,103,73, 0.35);
   transition: transform 0.08s ease, background 0.15s ease;
 }
 .btn-emitir:hover { background: var(--gui-coral-oscuro); }
@@ -248,7 +236,7 @@
 .gui-resultado { display: grid; grid-template-columns: 1fr 260px; gap: 1.25rem; align-items: start; }
 .gui-resultado .datos { font-size: 0.92rem; line-height: 1.7; }
 .gui-resultado .numero {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-family: inherit; font-variant-numeric: tabular-nums;
   font-size: 1.6rem; font-weight: 700; color: var(--color-primary); letter-spacing: 1px;
   background: var(--gui-azul-suave); padding: 0.35rem 0.75rem; border-radius: 8px; display: inline-block; margin-bottom: 0.5rem;
 }
@@ -285,7 +273,7 @@
 #gui-tabla td:nth-child(3), #gui-tabla td:nth-child(4) { white-space: normal; min-width: 130px; }
 #gui-tabla th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.3px; color: var(--color-muted); background: #f8fafc; }
 #gui-tabla tbody tr:hover { background: #fafbfd; }
-#gui-tabla .guia-num { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; color: var(--color-primary); }
+#gui-tabla .guia-num { font-family: inherit; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--color-primary); }
 #gui-tabla .docs a {
   display: inline-block; margin: 0 0.2rem 0.1rem 0; font-size: 0.74rem; font-weight: 600; text-decoration: none;
   padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-primary); background: #fff;
@@ -372,7 +360,7 @@
 #g-items .gui-total-label { white-space: nowrap; }
 #g-items th:nth-child(5) { width: 84px; }
 #g-items th:nth-child(6) { width: 30px; }
-.gui-items input.gui-hs { width: 90px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; }
+.gui-items input.gui-hs { width: 90px; font-family: inherit; font-variant-numeric: tabular-nums; font-size: .85rem; }
 .gui-proforma-ups { margin-top: .8rem; padding: .6rem .8rem; border: 1px dashed var(--color-border); border-radius: 8px; background: #fbfcfe; }
 .gui-proforma-ups .gui-check { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .gui-proforma-ups .gui-check small { color: var(--color-muted); }

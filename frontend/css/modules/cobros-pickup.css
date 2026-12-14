@@ -6,16 +6,12 @@
    ⚠ No cambia ningún id (form-panel, form-title, form-cobranza-el, c-*, f-*, btn-*,
    total-ars/usd, desglose-ars/usd, tabla-cobranzas).
    ════════════════════════════════════════════════════════════════════════════════════ */
-:root { --cp-azul-suave: #eaf1f8; --cp-verde: #15803d; --cp-verde-suave: #dcfce7; --cp-ambar: #b45309; --cp-ambar-suave: #fef3c7; --cp-rojo: #b91c1c; --cp-coral: #f26a4b; --cp-coral-oscuro: #d9573a; }
+:root { --cp-azul-suave: #eaf1f8; --cp-verde: #15803d; --cp-verde-suave: #dcfce7; --cp-ambar: #b45309; --cp-ambar-suave: #fef3c7; --cp-rojo: #b91c1c; --cp-coral: #EA6749; --cp-coral-oscuro: #D4553A; }
 
 .cp-cab-info { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
 .cp-pill { font-size: .76rem; font-weight: 700; padding: .3rem .75rem; border-radius: 999px; background: var(--cp-azul-suave); color: var(--color-primary); border: 1px solid #c9d8e8; }
 .cp-pill:empty { display: none; }
 .em { color: var(--color-muted); }
-.btn-coral { background: var(--cp-coral); color: #fff; border: 1px solid var(--cp-coral); }
-.btn-coral:hover { background: var(--cp-coral-oscuro); border-color: var(--cp-coral-oscuro); }
-.btn-outline { background: #fff; color: var(--color-primary); border: 1px solid var(--color-primary); }
-.btn-outline:hover { background: var(--cp-azul-suave); }
 .btn-outline-gris { border-color: var(--color-border); color: var(--color-muted); }
 .btn-outline-rojo { color: var(--cp-rojo); border-color: var(--cp-rojo); }
 .btn-outline-rojo:hover { background: #fee2e2; }

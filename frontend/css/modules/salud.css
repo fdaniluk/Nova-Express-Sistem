@@ -8,17 +8,11 @@
    chequeo (+ severidad, abierto), chequeo-head, chequeo-cuerpo, chequeo-monto,
    chequeo-acciones, chequeo-error, ni los ids semaforo / grupos / pie / btn-refrescar.
    ════════════════════════════════════════════════════════════════════════════════════ */
-:root { --sal-azul-suave: #eaf1f8; --sal-verde: #15803d; --sal-verde-suave: #dcfce7; --sal-ambar: #b45309; --sal-ambar-suave: #fef3c7; --sal-rojo: #b91c1c; --sal-rojo-suave: #fee2e2; --sal-violeta: #7c3aed; --sal-coral: #f26a4b; --sal-coral-oscuro: #d9573a; }
+:root { --sal-azul-suave: #eaf1f8; --sal-verde: #15803d; --sal-verde-suave: #dcfce7; --sal-ambar: #b45309; --sal-ambar-suave: #fef3c7; --sal-rojo: #b91c1c; --sal-rojo-suave: #fee2e2; --sal-violeta: #7c3aed; --sal-coral: #EA6749; --sal-coral-oscuro: #D4553A; }
 
 .sal-cab-info { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
 .sal-pill { font-size: .76rem; font-weight: 700; padding: .3rem .75rem; border-radius: 999px; background: #f1f5f9; color: #475569; }
 .sal-pill:empty { display: none; }
-.btn-coral { background: var(--sal-coral); color: #fff; border: 1px solid var(--sal-coral); }
-.btn-coral:hover { background: var(--sal-coral-oscuro); border-color: var(--sal-coral-oscuro); }
-.btn-coral:disabled { opacity: .6; cursor: progress; }
-.btn-outline { background: #fff; color: var(--color-primary); border: 1px solid var(--color-primary); }
-.btn-outline:hover { background: var(--sal-azul-suave); }
-
 /* Semáforo */
 .salud-semaforo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .salud-tile { background: #fff; border: 1px solid var(--color-border); border-top: 4px solid var(--color-primary); border-radius: 12px; padding: .9rem 1.1rem; box-shadow: var(--shadow); }

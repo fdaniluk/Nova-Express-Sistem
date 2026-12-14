@@ -7,7 +7,7 @@
    umbral-cards, tolerancia-cards) ni las clases que lee configuracion.js (fuel-card,
    fuel-input, btn-save-*, umbral-input, tol-*).
    ════════════════════════════════════════════════════════════════════════════════════ */
-:root { --cfg-azul-suave: #eaf1f8; --cfg-verde: #15803d; --cfg-ambar: #b45309; --cfg-ambar-suave: #fef3c7; --cfg-rojo: #b91c1c; --cfg-coral: #f26a4b; --cfg-coral-oscuro: #d9573a; }
+:root { --cfg-azul-suave: #eaf1f8; --cfg-verde: #15803d; --cfg-ambar: #b45309; --cfg-ambar-suave: #fef3c7; --cfg-rojo: #b91c1c; --cfg-coral: #EA6749; --cfg-coral-oscuro: #D4553A; }
 
 .cfg-cab-info { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
 .cfg-pill { font-size: .76rem; font-weight: 700; padding: .3rem .75rem; border-radius: 999px; background: var(--cfg-azul-suave); color: var(--color-primary); border: 1px solid #c9d8e8; }
@@ -15,16 +15,10 @@
 .tabs { margin-bottom: 1.1rem; } .tab { font-weight: 500; }
 .em { color: var(--color-muted); }
 
-.btn-coral { background: var(--cfg-coral); color: #fff; border: 1px solid var(--cfg-coral); }
-.btn-coral:hover { background: var(--cfg-coral-oscuro); border-color: var(--cfg-coral-oscuro); }
-.btn-coral:disabled { opacity: .5; cursor: not-allowed; }
-
 .config-hint { color: var(--color-muted); font-size: .88rem; margin: 0 0 1rem; line-height: 1.5; }
 .cfg-unidad { color: var(--color-muted); font-size: .9rem; }
 .cfg-chip { display: inline-block; font-size: .7rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; background: var(--cfg-azul-suave); color: var(--color-primary); vertical-align: middle; }
 .cfg-chip-courier { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .3px; padding: 1px 8px; border-radius: 999px; vertical-align: middle; }
-.cfg-chip-ups { background: #5c3b00; color: #ffd27a; }
-.cfg-chip-dhl { background: #fff3c4; color: #b4000c; border: 1px solid #ffcc00; }
 
 /* Tarjetas (fuel, umbral, tolerancias) */
 .fuel-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1rem; }

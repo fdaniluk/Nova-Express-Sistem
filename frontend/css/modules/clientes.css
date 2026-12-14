@@ -11,17 +11,9 @@
    ════════════════════════════════════════════════════════════════════════════════════ */
 
 :root { --cli-verde:#15803d; --cli-verde-suave:#dcfce7; --cli-ambar:#b45309; --cli-ambar-suave:#fef3c7;
-  --cli-azul-suave:#eaf1f8; --cli-coral:#f26a4b; --cli-coral-oscuro:#d9573a; --cli-violeta:#5b21b6; --cli-violeta-suave:#ede9fe; }
+  --cli-azul-suave:#eaf1f8; --cli-coral:#EA6749; --cli-coral-oscuro:#D4553A; --cli-violeta:#5b21b6; --cli-violeta-suave:#ede9fe; }
 
 /* ── Botones ───────────────────────────────────────────────────────────────────── */
-.btn-outline { background:#fff; color:var(--color-primary); border:1px solid var(--color-primary); }
-.btn-outline:hover { background:var(--cli-azul-suave); }
-.btn-outline:disabled { opacity:.5; cursor:not-allowed; }
-.btn-coral { background:var(--cli-coral); color:#fff; font-weight:700; border-radius:8px; box-shadow:0 3px 10px rgba(242,106,75,.3); }
-.btn-coral:hover { background:var(--cli-coral-oscuro); }
-.btn-coral:disabled { opacity:.6; cursor:wait; box-shadow:none; }
-.btn-ghost { background:transparent; color:var(--color-primary); border:1px dashed var(--color-border); }
-.btn-ghost:hover { background:#f1f5f9; border-color:var(--color-primary); }
 .btn-peligro { background:#fff; color:var(--color-danger); border:1px solid #fca5a5; }
 .btn-peligro:hover { background:#fef2f2; }
 
@@ -407,8 +399,6 @@ td.celda-vieja { color: var(--color-muted); cursor: help; }
 .tarifa-sec-head h3 { margin: 0; font-size: 0.95rem; font-weight: 650; }
 .serv-chip { width: 34px; height: 22px; border-radius: 5px; display: inline-grid; place-items: center;
   font-size: 0.6rem; font-weight: 800; letter-spacing: .02em; }
-.serv-chip.dhl { background: #ffcc00; color: #b00; }
-.serv-chip.ups { background: #351c15; color: #ffb500; }
 .tipo-tag { font-size: 0.66rem; font-weight: 700; color: #184f95; background: #e8f1fc;
   border-radius: 6px; padding: 0.15rem 0.5rem; text-transform: uppercase; letter-spacing: .05em; }
 .tarifa-general-linea { margin-left: auto; display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--color-muted); }
@@ -478,19 +468,19 @@ td.tarifa-cell.cero .cell-val { color: #d03b3b; font-weight: 650; }
 /* ── Cotizaciones del cliente (mudadas del cotizador el 26/08) ── */
 .ctz-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .ctz-tabla th { text-align: left; font-size: 10px; text-transform: uppercase;
-  letter-spacing: .6px; color: #8a8494; padding: 6px 8px; border-bottom: 1px solid #e6e3ec; }
+  letter-spacing: .6px; color: #64748b; padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
 .ctz-tabla td { padding: 7px 8px; border-bottom: 1px solid #eeecf2; vertical-align: middle; }
 .ctz-chip { font-size: 10px; text-transform: uppercase; letter-spacing: .04em;
-  padding: 2px 8px; border-radius: 999px; background: #ece9f1; color: #6b6478; font-weight: 700; }
+  padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-weight: 700; }
 .ctz-chip.aceptada { background: #dcfce7; color: #166534; }
 .ctz-chip.vencida, .ctz-chip.rechazada { background: #f3f4f6; color: #9ca3af; }
 .ctz-chip.manual { background: #fef3c7; color: #92400e; }
 .ctz-acciones { display: flex; flex-direction: column; gap: 4px; }
 .ctz-acciones button { font-family: inherit; font-size: 11px; padding: 3px 8px;
-  cursor: pointer; border: 1px solid #cfc9da; border-radius: 5px; background: #fff; }
+  cursor: pointer; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; }
 .ctz-acciones button:hover { border-color: #2A3661; }
-.ctz-vacio { font-size: 12.5px; color: #8a8494; padding: 6px 2px; }
-.ctz-desglose td { background: #fbfafc; }
+.ctz-vacio { font-size: 12.5px; color: #64748b; padding: 6px 2px; }
+.ctz-desglose td { background: #f8fafc; }
 .ctz-desglose-caja { display: flex; gap: 18px; flex-wrap: wrap; padding: 6px 4px; }
 .ctz-desglose-op { min-width: 220px; font-size: 12px; }
 .ctz-desglose-op .dg-tit { font-weight: 700; margin-bottom: 4px; color: #2A3661; }
@@ -512,16 +502,16 @@ td.tarifa-cell.cero .cell-val { color: #d03b3b; font-weight: 650; }
 .ctz-cuadro-box { background: #fff; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
   max-width: 760px; width: 100%; max-height: 95vh; display: flex; flex-direction: column; overflow: hidden; }
 .ctz-cuadro-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px;
-  border-bottom: 1px solid #e6e3ec; font-size: 13px; }
-.ctz-cuadro-sub { color: #8a8494; font-size: 12px; }
+  border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+.ctz-cuadro-sub { color: #64748b; font-size: 12px; }
 /* "Cerrar" es el mismo botón en todas las ventanas de Clientes (10/12/2026). */
 .ctz-cuadro-x { margin-left: auto; }
 .tarifario-caja > header .btn, .unir-caja > header .btn, .ctz-cuadro-head .btn { border-radius: 6px; flex-shrink: 0; }
 .ctz-cuadro-img { padding: 16px; overflow: auto; background: #f3f4f6; text-align: center; }
 .ctz-cuadro-img img { max-width: 100%; height: auto; box-shadow: 0 2px 10px rgba(0,0,0,.12); background: #fff; }
-.ctz-cuadro-pie { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid #e6e3ec; }
+.ctz-cuadro-pie { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid #e2e8f0; }
 .ctz-cuadro-pie .btn { white-space: nowrap; }
-.ctz-cuadro-nota { margin-right: auto; font-size: 11.5px; color: #8a8494; }
+.ctz-cuadro-nota { margin-right: auto; font-size: 11.5px; color: #64748b; }
 
 
 /* ── Unir clientes (24/09/2026) ─────────────────────────────────────────────── */

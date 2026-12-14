@@ -36,8 +36,6 @@
 /* ── Cabecera de la pantalla ─────────────────────────────────────────────────────── */
 .cot-badges{display:flex;gap:.4rem;flex-wrap:wrap}
 .cot-badge{font-size:.7rem;font-weight:600;padding:.15rem .6rem;border-radius:999px;border:1px solid}
-.cot-badge-dhl{background:var(--cot-dhl-bg);color:var(--cot-dhl);border-color:var(--cot-dhl-bd)}
-.cot-badge-ups{background:var(--cot-ups-bg);color:var(--cot-ups);border-color:var(--cot-ups-bd)}
 
 /* ── Layout: pasos + resumen lateral ─────────────────────────────────────────────── */
 .cot-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:1.25rem;align-items:start}

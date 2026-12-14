@@ -950,20 +950,20 @@
       const pasan = delModo().filter((g) => String(g.fecha_facturado || '').slice(0, 10) <= hasta).length;
       const quedan = delModo().length - pasan;
       if (!pasan) { NovaUtils.showAlert(alertBox, `No hay guías sin aprobar de facturas hasta el ${NovaUtils.formatDate(hasta)}.`, 'info'); return; }
-      if (!window.confirm(`¿Cerrar el período hasta el ${NovaUtils.formatDate(hasta)}?\n\n· ${pasan} guía(s) sin aprobar pasan a "Pendientes anteriores".\n· ${quedan} quedan en "Revisar guías" (son de facturas posteriores).\n\nNo se aprueba ni se borra nada: solo cambian de pestaña.`)) return;
+      if (!window.confirm(`¿Cerrar el período hasta el ${NovaUtils.formatDate(hasta)}?\n\n· ${window.NovaUtils.plural(pasan, 'guía', 'guías')} sin aprobar pasan a "Pendientes anteriores".\n· ${quedan} quedan en "Revisar guías" (son de facturas posteriores).\n\nNo se aprueba ni se borra nada: solo cambian de pestaña.`)) return;
       try {
         const r = await NovaAPI.facturas.cerrarPeriodo(hasta);
-        NovaUtils.showAlert(alertBox, `Período cerrado hasta el ${NovaUtils.formatDate(hasta)}: ${r.pasadas} guía(s) pasaron a "Pendientes anteriores".`, 'success');
+        NovaUtils.showAlert(alertBox, `Período cerrado hasta el ${NovaUtils.formatDate(hasta)}: ${window.NovaUtils.plural(r.pasadas, 'guía pasó', 'guías pasaron')} a "Pendientes anteriores".`, 'success');
         document.getElementById('fac-periodo-hasta').value = '';
         await loadRevisar();
       } catch (e) { NovaUtils.showAlert(alertBox, 'No se pudo cerrar el período: ' + e.message, 'error'); }
     });
     const aprobar = async (lista, que) => {
       if (!lista.length) return;
-      if (!window.confirm(`¿Aprobar ${lista.length} guía(s) ${que}?\n\nSalen de la lista y quedan como aprobadas: desde ahí la ganancia de cada una se calcula con el costo de la factura. Se puede deshacer una por una desde Salidas.`)) return;
+      if (!window.confirm(`¿Aprobar ${window.NovaUtils.plural(lista.length, 'guía', 'guías')} ${que}?\n\nSalen de la lista y quedan como aprobadas: desde ahí la ganancia de cada una se calcula con el costo de la factura. Se puede deshacer una por una desde Salidas.`)) return;
       try {
         const r = await NovaAPI.facturas.aprobarVarias(lista.map((g) => g.id));
-        NovaUtils.showAlert(alertBox, `${r.aprobadas} guía(s) aprobadas.`, 'success');
+        NovaUtils.showAlert(alertBox, `${window.NovaUtils.plural(r.aprobadas, 'guía aprobada', 'guías aprobadas')}.`, 'success');
         await loadRevisar();
       } catch (e) { NovaUtils.showAlert(alertBox, 'No se pudieron aprobar: ' + e.message, 'error'); }
     };
@@ -971,10 +971,10 @@
     document.getElementById('btn-archivar-visibles')?.addEventListener('click', async () => {
       const lista = visiblesRevisar();
       if (!lista.length) return;
-      if (!window.confirm(`¿Sacar ${lista.length} guía(s) de la lista sin aprobarlas?\n\nDejan de aparecer acá y sus números quedan como están (la ganancia se sigue calculando con el costo estimado, no con el de la factura). En Salidas siguen con la marca que tenían, y ahí se pueden aprobar cuando quieran.`)) return;
+      if (!window.confirm(`¿Sacar ${window.NovaUtils.plural(lista.length, 'guía', 'guías')} de la lista sin aprobarlas?\n\nDejan de aparecer acá y sus números quedan como están (la ganancia se sigue calculando con el costo estimado, no con el de la factura). En Salidas siguen con la marca que tenían, y ahí se pueden aprobar cuando quieran.`)) return;
       try {
         const r = await NovaAPI.facturas.archivarVarias(lista.map((g) => g.id));
-        NovaUtils.showAlert(alertBox, `${r.sacadas} guía(s) salieron de la lista. No se aprobó ni se cambió ningún número.`, 'success');
+        NovaUtils.showAlert(alertBox, `${window.NovaUtils.plural(r.sacadas, 'guía salió', 'guías salieron')} de la lista. No se aprobó ni se cambió ningún número.`, 'success');
         await loadRevisar();
       } catch (e) { NovaUtils.showAlert(alertBox, 'No se pudieron sacar: ' + e.message, 'error'); }
     });

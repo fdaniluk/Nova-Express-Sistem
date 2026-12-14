@@ -18,7 +18,7 @@
   --liq-verde: #15803d;      --liq-verde-suave: #dcfce7;
   --liq-ambar: #b45309;      --liq-ambar-suave: #fef3c7;
   --liq-azul-suave: #eaf1f8;
-  --liq-coral: #f26a4b;      --liq-coral-oscuro: #d9573a;
+  --liq-coral: #EA6749;      --liq-coral-oscuro: #D4553A;
 }
 
 /* ── Cabecera: contador al lado del titulo ─────────────────────────────────────── */
@@ -49,14 +49,6 @@
 .liq-buscador-cuenta { font-size: .78rem; color: var(--color-muted); white-space: nowrap; }
 
 /* Botones con borde (secundarios) — el mismo dibujo que en Guias */
-.btn-outline { background: #fff; color: var(--color-primary); border: 1px solid var(--color-primary); }
-.btn-outline:hover { background: var(--liq-azul-suave); }
-.btn-outline:disabled { opacity: .5; cursor: not-allowed; }
-.btn-coral { background: var(--liq-coral); color: #fff; border: 1px solid var(--liq-coral); }
-.btn-coral:hover { background: var(--liq-coral-oscuro); border-color: var(--liq-coral-oscuro); }
-.btn-ghost { background: transparent; color: var(--color-primary); border: 1px dashed var(--color-border); }
-.btn-ghost:hover { background: #f1f5f9; border-color: var(--color-primary); }
-
 /* ── Pendientes: un cliente = una tarjeta ──────────────────────────────────────── */
 .cliente-grupo { background: var(--color-surface); border: 1px solid var(--color-border);
   border-radius: 12px; box-shadow: var(--shadow); margin-bottom: .9rem; overflow: hidden; }
@@ -82,12 +74,10 @@
 .liq-chip { display: inline-block; padding: .16rem .6rem; border-radius: 999px; font-size: .72rem;
   font-weight: 700; white-space: nowrap; line-height: 1.5; }
 .liq-chip.cobro { background: var(--liq-azul-suave); color: var(--color-primary); }
-.liq-chip.courier-DHL { background: #fdf3c4; color: #7a5a00; }
-.liq-chip.courier-UPS { background: #efe6e2; color: #5a3a2c; }
 .liq-chip.borrador { background: var(--liq-ambar-suave); color: var(--liq-ambar); }
 .liq-chip.confirmada { background: var(--liq-verde-suave); color: var(--liq-verde); }
 .liq-chip.sin-precio { background: #fee2e2; color: #991b1b; }
-.guia-num { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; color: var(--color-primary); }
+.guia-num { font-family: inherit; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--color-primary); }
 
 /* Pendiente 52 (12/09/2026): envio que ya esta en otro borrador. */
 .chip-borrador { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
@@ -181,7 +171,7 @@ th.liq-interno { color: #166534; font-size: .7rem; }
 .liq-res-botones { display: flex; flex-direction: column; gap: .5rem; }
 .liq-res-botones .btn { width: 100%; padding: .65rem 1rem; border-radius: 8px; font-size: .92rem; }
 .btn-confirmar { padding: .85rem 1rem !important; font-size: 1rem !important; font-weight: 700; background: var(--liq-coral); color: #fff;
-  border-radius: 10px !important; box-shadow: 0 4px 12px rgba(242, 106, 75, .35); transition: transform .08s ease, background .15s ease; }
+  border-radius: 10px !important; box-shadow: 0 4px 12px rgba(234,103,73, .35); transition: transform .08s ease, background .15s ease; }
 .btn-confirmar:hover { background: var(--liq-coral-oscuro); }
 .btn-confirmar:active { transform: translateY(1px); }
 .btn-confirmar:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; transform: none; }

@@ -99,7 +99,7 @@
     const celdas = Number(c.matriz_celdas) || 0;
     const kg = Number(c.kg_celdas) || 0;
     if (!celdas && !kg) return true;
-    const que = [celdas ? `${celdas} celda(s) de %` : null, kg ? `${kg} precio(s) por kilo` : null].filter(Boolean).join(' y ');
+    const que = [celdas ? `${window.NovaUtils.plural(celdas, 'celda', 'celdas')} de %` : null, kg ? `${window.NovaUtils.plural(kg, 'precio', 'precios')} por kilo` : null].filter(Boolean).join(' y ');
     return window.confirm(`OJO: vas a cambiar el % general de ${c.nombre} de ${actual} % a ${nuevoPct} %.\n\nEste cliente tiene ${que} cargados. Desde ahora manda lo último que se carga: el ${nuevoPct} % va a pisar TODAS esas tarifas (se cobra ${nuevoPct} % en todo) hasta que vuelvas a cargar una celda o un precio por kilo, que ahí vuelve a mandar esa celda.\n\nLas celdas no se borran. ¿Seguir?`);
   }
 
@@ -1200,7 +1200,7 @@
       if (kg && kg.general_tabla && kg.general_tabla.precio_kg === 0) ceros += 1;
     }
     if (ceros > 0) {
-      alerta.innerHTML = `● <b>${ceros} precio(s) por kilo en USD 0,00:</b> esas celdas venden el flete GRATIS — un 0 no es "sin precio". Están en rojo en la grilla. Si no es a propósito, cambialas o quitalas.`;
+      alerta.innerHTML = `● <b>${window.NovaUtils.plural(ceros, 'precio', 'precios')} por kilo en USD 0,00:</b> esas celdas venden el flete GRATIS — un 0 no es "sin precio". Están en rojo en la grilla. Si no es a propósito, cambialas o quitalas.`;
       alerta.style.display = 'block';
     } else {
       alerta.style.display = 'none';
@@ -2256,13 +2256,13 @@
                  style="border:none;background:none;cursor:pointer;font-size:13px">${abierta ? '▾' : '▸'}</button></td>
             <td style="font-weight:700">CTZ-${f.numero}</td>
             <td style="font-size:11.5px">${ctzFecha(f.creado_en)}</td>
-            <td>${f.pais}<br><span style="font-size:11px;color:#8a8494">${f.tipo_envio === 'importacion' ? 'Impo' : 'Expo'} · Zona ${f.zona || '—'}</span>${f.profit && f.profit.manual ? `<br><span class="ctz-chip manual" title="Se cotizó sin la tarifa del cliente, con una ganancia tipeada a mano">profit manual ${f.profit.pct}%</span>` : ''}</td>
+            <td>${f.pais}<br><span style="font-size:11px;color:#64748b">${f.tipo_envio === 'importacion' ? 'Impo' : 'Expo'} · Zona ${f.zona || '—'}</span>${f.profit && f.profit.manual ? `<br><span class="ctz-chip manual" title="Se cotizó sin la tarifa del cliente, con una ganancia tipeada a mano">profit manual ${f.profit.pct}%</span>` : ''}</td>
             <td>${Number(f.peso_facturable).toFixed(1)} kg</td>
             <td style="font-size:11.5px">${ops.map((o) => {
               const enviada = conocenMarca && o.viaja;
               return `<span class="${enviada ? 'ctz-op-enviada' : (conocenMarca ? 'ctz-op-no' : '')}" title="${enviada ? 'Guardada / enviada al cliente' : (conocenMarca ? 'No se guardó para el cliente' : '')}">${enviada ? '✓ ' : ''}${ctzServicioCorto(o.servicio)}: ${ctzFmt(o.total)}</span>`;
             }).join('<br>') || '—'}</td>
-            <td>${f.estado === 'aceptada' ? `<b>${ctzFmt(f.total_acordado)}</b><br><span style="font-size:11px;color:#8a8494">${f.servicio_aceptado || ''}</span>` : '—'}</td>
+            <td>${f.estado === 'aceptada' ? `<b>${ctzFmt(f.total_acordado)}</b><br><span style="font-size:11px;color:#64748b">${f.servicio_aceptado || ''}</span>` : '—'}</td>
             <td><span class="ctz-chip ${f.estado}">${f.estado}</span></td>
             <td style="font-size:11.5px">${f.vence_en || '—'}</td>
             <td><div class="ctz-acciones">${acciones}</div></td>

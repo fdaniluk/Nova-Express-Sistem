@@ -549,7 +549,7 @@
     const celdas = Number(c.matriz_celdas) || 0;
     const kg = Number(c.kg_celdas) || 0;
     if (!celdas && !kg) return true;
-    const que = [celdas ? `${celdas} celda(s) de %` : null, kg ? `${kg} precio(s) por kilo` : null].filter(Boolean).join(' y ');
+    const que = [celdas ? `${window.NovaUtils.plural(celdas, 'celda', 'celdas')} de %` : null, kg ? `${window.NovaUtils.plural(kg, 'precio', 'precios')} por kilo` : null].filter(Boolean).join(' y ');
     return window.confirm(`OJO: vas a cambiar el % general de ${c.nombre} de ${actual} % a ${nuevoPct} %.\n\nEste cliente tiene ${que} cargados. Desde ahora manda lo último que se carga: el ${nuevoPct} % va a pisar TODAS esas tarifas (se cobra ${nuevoPct} % en todo) hasta que vuelvas a cargar una celda o un precio por kilo, que ahí vuelve a mandar esa celda.\n\nLas celdas no se borran. ¿Seguir?`);
   }
   window.NovaConfirmarCambioGeneral = confirmarCambioGeneral;

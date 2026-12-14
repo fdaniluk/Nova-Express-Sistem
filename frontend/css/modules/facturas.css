@@ -17,7 +17,7 @@
   --fac-verde: #15803d;  --fac-verde-suave: #dcfce7;
   --fac-ambar: #b45309;  --fac-ambar-suave: #fef3c7;
   --fac-rojo: #b91c1c;   --fac-rojo-suave: #fee2e2;
-  --fac-coral: #f26a4b;  --fac-coral-oscuro: #d9573a;
+  --fac-coral: #EA6749;  --fac-coral-oscuro: #D4553A;
 }
 
 /* ── Cabecera ──────────────────────────────────────────────────────────────── */
@@ -29,14 +29,6 @@
 .em { color: var(--color-muted); }
 
 /* ── Botones (los de Guías) ─────────────────────────────────────────────────── */
-.btn-coral { background: var(--fac-coral); color: #fff; border: 1px solid var(--fac-coral); }
-.btn-coral:hover { background: var(--fac-coral-oscuro); border-color: var(--fac-coral-oscuro); }
-.btn-coral:disabled { opacity: .5; cursor: not-allowed; }
-.btn-outline { background: #fff; color: var(--color-primary); border: 1px solid var(--color-primary); }
-.btn-outline:hover { background: var(--fac-azul-suave); }
-.btn-outline:disabled { opacity: .5; cursor: not-allowed; }
-.btn-ghost { background: transparent; color: var(--color-primary); border: 1px dashed var(--color-border); }
-.btn-ghost:hover { background: #f1f5f9; border-color: var(--color-primary); }
 .btn-loading { opacity: .6; cursor: not-allowed; }
 
 /* ── Pasos en tarjetas ─────────────────────────────────────────────────────── */
@@ -172,7 +164,7 @@
 .fac-table tr.row-pendiente:hover td { background: #eef5ff; }
 .fac-table tr.row-reclamar td { background: #fff5f5; }
 .fac-table tr.row-reclamar:hover td { background: #ffecec; }
-.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; }
+.mono { font-family: inherit; font-variant-numeric: tabular-nums; font-size: .82rem; }
 
 /* ── Chips de estado y de courier ──────────────────────────────────────────── */
 .badge { font-size: .74rem; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; letter-spacing: .2px; white-space: nowrap; }
@@ -181,8 +173,6 @@
 .badge-reclamar { background: var(--fac-rojo-suave); color: var(--fac-rojo); border: 1px solid #fecaca; }
 .fac-chip-gris { display: inline-block; font-size: .72rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; background: #f1f5f9; color: #475569; }
 .fac-chip-courier { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .3px; padding: 1px 7px; border-radius: 999px; vertical-align: middle; }
-.fac-chip-ups { background: #5c3b00; color: #ffd27a; }
-.fac-chip-dhl { background: #fff3c4; color: #b4000c; border: 1px solid #ffcc00; }
 .fac-chip-courier + .em { font-size: .78rem; margin-left: .3rem; }
 .fac-chip-imp { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-size: 10px; font-weight: 700; vertical-align: middle; }
 

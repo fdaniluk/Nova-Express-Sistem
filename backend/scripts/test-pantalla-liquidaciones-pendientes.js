@@ -98,7 +98,7 @@ async function main() {
   let lista = await page.textContent('#pendientes-list');
   check('el envío de hace tres meses está', /1Z000PENDVIEJO0001/.test(lista));
   check('y el de hoy también', /1Z000PENDHOY000001/.test(lista));
-  check('agrupados bajo el cliente con "2 envío(s)"', /PENDIENTES VIEJOS/.test(lista) && /2 envío\(s\)/.test(lista));
+  check('agrupados bajo el cliente con "2 envíos"', /PENDIENTES VIEJOS/.test(lista) && /2 envíos/.test(lista));
 
   console.log('\n2. El filtro por mes sigue andando para quien lo quiera\n');
   await page.fill('#pend-desde', iso(new Date(hoy.getFullYear(), hoy.getMonth(), 1)));

@@ -18,13 +18,14 @@
   · El código del link sale de la URL (/cotizar/CODIGO). Si el link está vencido o dado
     de baja, la página muestra el motivo y el WhatsApp, y nada más.
 -->
-<style>
+<link rel="stylesheet" href="../css/fonts.css?v=20261214e">
+  <style>
 :root{
   --nova:#2A3661; --acento:#EA6749; --fondo:#F4F6FA; --tarjeta:#fff;
   --borde:#e2e0d8; --texto:#1a1916; --texto2:#5c5a54; --texto3:#9c9a94;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--fondo);color:var(--texto);min-height:100vh}
+body{font-family:'DM Sans','Segoe UI',system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;background:var(--fondo);color:var(--texto);min-height:100vh}
 .franja{background:var(--nova);color:#fff;padding:16px 0}
 .franja .wrap{display:flex;justify-content:space-between;align-items:center}
 .wrap{max-width:720px;margin:0 auto;padding:0 16px}
@@ -59,7 +60,7 @@ select,input{width:100%;padding:9px 10px;border:1px solid var(--borde);border-ra
 .res-cab .quien{font-weight:700;font-size:15px}
 .res-cab .quien span{font-weight:400;color:var(--texto2)}
 .res-cab .cuanto{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
-.res-meta{padding:6px 16px 0;font-size:11.5px;color:var(--texto3);font-family:Consolas,monospace}
+.res-meta{padding:6px 16px 0;font-size:11.5px;color:var(--texto3);font-family: inherit; font-variant-numeric: tabular-nums}
 .res-body{padding:10px 16px 14px}
 .rw{display:flex;justify-content:space-between;padding:5px 0;font-size:13.5px}
 .rw span:last-child{font-variant-numeric:tabular-nums}

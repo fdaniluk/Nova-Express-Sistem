@@ -10,8 +10,8 @@
   <!-- Cambio de módulo sin salto (03/11/2026): el opt-in a las view transitions va acá,
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
-  <link rel="stylesheet" href="../css/main.css?v=20261104a">
-<link rel="stylesheet" href="../css/modules/cotizador.css?v=20261028a">
+  <link rel="stylesheet" href="../css/main.css?v=20261214e">
+<link rel="stylesheet" href="../css/modules/cotizador.css?v=20261214e">
 </head>
 <body>
 <div class="app-layout">
@@ -19,10 +19,7 @@
   <aside class="sidebar">
     <a class="sidebar-brand" href="../index.html">
       <span class="sidebar-logo"><img src="/assets/logos/isotipo.svg" alt="Nova Express"></span>
-      <div>
-        <div class="sidebar-title">Nova Express</div>
-        <div class="sidebar-subtitle">Courier DHL / UPS</div>
-      </div>
+      <img class="sidebar-wordmark" src="/assets/logos/nova-sobre-azul.svg" alt="Nova Express">
     </a>
     <nav class="sidebar-nav">
       <a href="../index.html" class="nav-item">
@@ -721,7 +718,7 @@ async function ctzGuardarDirecto(){
 }
 
 const paises=[...new Set([...Object.keys(ZONAS_DHL),...Object.keys(ZONAS_UPS),...Object.keys(ZONAS_UPS_I)])].sort((a,b)=>a.localeCompare(b,'es'));
-document.getElementById('pais').innerHTML='<option value="">Seleccionar país...</option>'+paises.map(p=>`<option value="${p}">${p}</option>`).join('');
+document.getElementById('pais').innerHTML='<option value="">Elegí el país…</option>'+paises.map(p=>`<option value="${p}">${p}</option>`).join('');
 actualizarSeguro();
 agregarBulto();
 /* Selector de cliente: al elegir uno se aplica el profit de su matriz por servicio y se deshabilita la ganancia manual */

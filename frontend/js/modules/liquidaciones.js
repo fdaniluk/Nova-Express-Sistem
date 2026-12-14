@@ -267,7 +267,7 @@
           <strong>${g.cliente_nombre}</strong>
           <span class="cliente-grupo-meta">
             <span class="liq-chip cobro">${NovaUtils.tipoCobroLabel(g.tipo_cobro)}</span>
-            <span>${g.envios.length ? `${g.envios.length} envío(s)` : 'Sin envíos pendientes'}</span>
+            <span>${g.envios.length ? window.NovaUtils.plural(g.envios.length, 'envío', 'envíos') : 'Sin envíos pendientes'}</span>
             ${g.cargos_anteriores_n ? `<span class="liq-chip cargo-ant" title="Extracargos o impuestos DDP de envíos ya liquidados: entran solos en la próxima liquidación de este cliente. Si no tiene envíos, se puede liquidar solo con estos cargos.">+ ${g.cargos_anteriores_n} cargo${g.cargos_anteriores_n === 1 ? '' : 's'} de envíos anteriores · ${NovaUtils.formatMoney(g.cargos_anteriores_total)}</span>` : ''}
             <span class="cliente-grupo-total">${NovaUtils.formatMoney((g.total_cobrado || 0) + (g.cargos_anteriores_total || 0))}</span>
           </span>

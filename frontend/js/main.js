@@ -55,7 +55,13 @@ function tipoCobroLabel(t) {
 }
 
 
+// "1 envío" / "3 envíos": en vez de escribir "envío(s)" en pantalla (14/12/2026).
+function plural(n, uno, varios) {
+  return `${n} ${Number(n) === 1 ? uno : varios}`;
+}
+
 window.NovaUtils = {
+  plural,
   formatMoney,
   formatDate,
   hoyLocal,

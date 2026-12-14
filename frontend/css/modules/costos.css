@@ -5,16 +5,11 @@
    el resto: pasos numerados, botón principal coral, chips.
    Maqueta aprobada: docs/maquetas/maqueta-costos.html.
    ════════════════════════════════════════════════════════════════════════════════════ */
-:root { --cos-azul-suave: #eaf1f8; --cos-verde: #15803d; --cos-verde-suave: #dcfce7; --cos-ambar: #b45309; --cos-ambar-suave: #fef3c7; --cos-rojo: #b91c1c; --cos-rojo-suave: #fee2e2; --cos-coral: #f26a4b; --cos-coral-oscuro: #d9573a; }
+:root { --cos-azul-suave: #eaf1f8; --cos-verde: #15803d; --cos-verde-suave: #dcfce7; --cos-ambar: #b45309; --cos-ambar-suave: #fef3c7; --cos-rojo: #b91c1c; --cos-rojo-suave: #fee2e2; --cos-coral: #EA6749; --cos-coral-oscuro: #D4553A; }
 
 .page-header { flex-wrap: wrap; gap: .75rem; }
 .cos-cab-info { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
 .em { color: var(--color-muted); }
-.btn-coral { background: var(--cos-coral); color: #fff; border: 1px solid var(--cos-coral); }
-.btn-coral:hover { background: var(--cos-coral-oscuro); border-color: var(--cos-coral-oscuro); }
-.btn-coral:disabled { opacity: .6; }
-.btn-outline { background: #fff; color: var(--color-primary); border: 1px solid var(--color-primary); }
-.btn-outline:hover { background: var(--cos-azul-suave); }
 .btn-outline-rojo { color: var(--cos-rojo); border-color: var(--cos-rojo); }
 .btn-outline-rojo:hover { background: var(--cos-rojo-suave); }
 

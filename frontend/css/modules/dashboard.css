@@ -27,14 +27,11 @@
 .dash-sel { font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: 7px; background: #fff; }
 .dash-hint { font-size: 11px; color: #94a3b8; }
 .dash-header .dash-hint { margin-left: auto; }
-.btn-outline { background: #fff; color: var(--color-primary); border: 1px solid var(--color-primary); }
-.btn-outline:hover { background: #eaf1f8; }
-
 .dash-body { display: flex; flex-direction: column; gap: 14px; padding: 14px 20px 20px; }
 
 /* KPIs */
-.dash-kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
-@media (max-width: 1300px) { .dash-kpis { grid-template-columns: repeat(3, 1fr); } }
+.dash-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1300px) { .dash-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dash-kpi {
   background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px;
   padding: 12px 14px 10px; position: relative; overflow: hidden; min-height: 96px;
@@ -56,9 +53,12 @@
 .dash-kpi canvas.sp { position: absolute; right: 10px; bottom: 6px; width: 84px !important; height: 28px !important; opacity: 0.85; pointer-events: none; }
 
 /* Tarjetas */
-.dash-grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; }
-.dash-grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
-@media (max-width: 1100px) { .dash-grid2, .dash-grid3 { grid-template-columns: 1fr; } }
+/* minmax(0, …) y no 1fr a secas: con 1fr los gráficos de Chart.js estiraban la columna y
+   la fila "Estimado vs. real" se salía por la derecha (14/12/2026). */
+.dash-grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+.dash-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dash-grid2 > *, .dash-grid3 > * { min-width: 0; }
+@media (max-width: 1100px) { .dash-grid2, .dash-grid3 { grid-template-columns: minmax(0, 1fr); } }
 .card.dash-card { padding: 12px 16px 14px; margin-bottom: 0; min-width: 0; }
 .dash-card h2 { margin: 0; font-size: 13.5px; color: var(--color-primary); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dash-card h2 .sub { font-weight: 400; color: var(--color-muted); font-size: 11.5px; }
@@ -142,8 +142,6 @@
 .dash-detalle-reparto { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 24px; border-bottom: 1px solid var(--color-border); }
 .dash-detalle-reparto .chip { font-size: 11.5px; padding: 4px 9px; border-radius: 999px; background: #eef2fb; color: var(--color-primary); border: 1px solid #c7d2fe; }
 .dash-detalle-reparto .chip b { font-weight: 700; }
-.dash-detalle-reparto .chip.ups { background: #fff7ed; color: #9a3412; border-color: #fdba74; }
-.dash-detalle-reparto .chip.dhl { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
 .dash-detalle-reparto .chip.cli { background: #f8fafc; color: #334155; border-color: var(--color-border); cursor: pointer; }
 .dash-detalle-reparto .chip.mes { background: #f0fdf4; color: #166534; border-color: #86efac; }
 .dash-detalle-reparto .chip.tipo { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
@@ -174,3 +172,17 @@
 .dash-kg-t th.sep, .dash-kg-t td.sep { border-left: 2px solid #dfe5ee; padding-left: 14px; }
 .dash-kg-t tr.total td { border-top: 2px solid #dfe5ee; border-bottom: 0; font-weight: 700; background: #f8fafc; }
 .dash-kg-t td.n b { font-weight: 800; }
+
+/* Celular (14/12/2026): los filtros bajan de línea y los KPIs van de a dos. */
+@media (max-width: 700px) {
+  .page-header.dash-header { padding: 8px 10px; }
+  .dash-grupo { flex-wrap: wrap; max-width: 100%; }
+  .dash-rango { margin-left: 0; padding-left: 0; border-left: 0; flex-wrap: wrap; }
+  .dash-rango input { min-width: 0; max-width: 128px; }
+  .dash-sel { max-width: 100%; min-width: 0; }
+  .dash-header .dash-hint { margin-left: 0; }
+  .dash-body { padding: 10px; }
+  .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dash-kpi .k { overflow-wrap: anywhere; }
+  .dash-kpi canvas.sp { width: 56px !important; }
+}

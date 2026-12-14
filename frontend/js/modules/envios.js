@@ -250,7 +250,7 @@
       ...Object.keys(ZONAS_UPS),
       ...Object.keys(ZONAS_UPS_I),
     ])].sort();
-    sel.innerHTML = '<option value="">Selecciona país</option>';
+    sel.innerHTML = '<option value="">Elegí el país</option>';
     for (const p of paises) {
       const opt = document.createElement('option');
       opt.value = p;

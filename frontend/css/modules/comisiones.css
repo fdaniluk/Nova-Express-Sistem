@@ -257,7 +257,7 @@
 .com-tabla tr.cliente:hover td { background: #EEF1F8; }
 .com-tabla tr.envio td { font-size: 0.82rem; background: #FCFCFD; color: var(--color-muted); }
 .com-tabla tr.envio td:first-child { padding-left: 3.2rem; }
-.com-tabla .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; color: var(--color-text); }
+.com-tabla .code { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 0.8rem; color: var(--color-text); }
 .com-chip { display: inline-block; font-size: 0.68rem; padding: 0.08rem 0.45rem; border-radius: 999px; background: #F1F5F9; color: var(--color-muted); font-weight: 600; margin-left: 0.3rem; vertical-align: middle; }
 .com-chip.cliente { background: #FEF3C7; color: #92400E; }
 .com-chip.real { background: #E8F5EC; color: #166534; }

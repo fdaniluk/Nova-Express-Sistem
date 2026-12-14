@@ -513,7 +513,7 @@
     btn.title = upsVisible
       ? 'Ocultar las columnas de comparación con UPS'
       : 'Mostrar las columnas de comparación con UPS';
-    btn.innerHTML = `🧾 Columnas UPS <span class="ups-toggle-caret">${upsVisible ? '▾' : '▸'}</span>`;
+    btn.innerHTML = `<svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/></svg> Columnas UPS <span class="ups-toggle-caret">${upsVisible ? '▾' : '▸'}</span>`;
   }
 
   // Recalcula y aplica la visibilidad del bloque SOBRE el DOM ya renderizado, sin re-paginar:
@@ -1371,7 +1371,7 @@
         <div class="sal-ley-sec">Filas</div>
         <div class="sal-ley-item"><span class="sw sw-borde" style="border-left-color:#dc2626"></span>Borde rojo: el profit del envío es negativo</div>
         <div class="sal-ley-item"><span class="sw sw-borde" style="border-left-color:#d97706"></span>Borde ámbar: profit 0 o venta sin costo cargado</div>
-        <div class="sal-ley-item"><span class="sw" style="background:#ece9f1;border-left:3px solid #8c2f26"></span>Gris violáceo y tachado: NO VOLÓ (no cuenta en nada)</div>
+        <div class="sal-ley-item"><span class="sw" style="background:#f1f5f9;border-left:3px solid #8c2f26"></span>Gris y tachado: NO VOLÓ (no cuenta en nada)</div>
         <div class="sal-ley-item"><span class="sw" style="background:#fdf1a8"></span>Amarillo: fila marcada a mano (clic en el # de salida)</div>
         <div class="sal-ley-sec">Celdas</div>
         <div class="sal-ley-item"><span class="sw" style="background:#fef3c7;color:#92400e">1Z…</span>Guía en ámbar: el número no cierra, revisar cómo se tipeó</div>
@@ -1613,7 +1613,7 @@
           'error');
       } else {
         NovaUtils.showAlert(alertBox,
-          `Cierre de ${comoSeLlama} descargado: ${filas} envío(s). Guardalo en la carpeta de respaldos.`,
+          `Cierre de ${comoSeLlama} descargado: ${window.NovaUtils.plural(filas, 'envío', 'envíos')}. Guardalo en la carpeta de respaldos.`,
           'success');
         // Cierre = fin de la semana de trabajo: festejo con confeti y foto (pedido de
         // Felipe, 22/09). Desde el 28/09 también con el botón de MES: los viernes los
@@ -1945,7 +1945,7 @@
     const btn = document.getElementById('btn-hide-cols');
     if (btn) {
       btn.classList.toggle('active', hiddenCols.size > 0);
-      btn.innerHTML = `👁 Ocultar columnas${hiddenCols.size ? ` <span class="hide-cols-n">${hiddenCols.size}</span>` : ''}`;
+      btn.innerHTML = `<svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg> Ocultar columnas${hiddenCols.size ? ` <span class="hide-cols-n">${hiddenCols.size}</span>` : ''}`;
     }
   }
 

@@ -1,0 +1,16 @@
+/* Tipografía de la marca (manual v1.3): DM Sans, servida desde el propio sistema
+   (variable: un solo archivo cubre del 100 al 1000). 14/12/2026. */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 1000;
+  src: url(/assets/fonts/dm-sans-latin-wght-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'DM Sans';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 1000;
+  src: url(/assets/fonts/dm-sans-latin-wght-italic.woff2) format('woff2');
+}

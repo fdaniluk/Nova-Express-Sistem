@@ -19,7 +19,7 @@
 .badge-cheque { background: #e0e7ff; color: #3730a3; }
 .badge-libro-CF { background: #E4E8F4; color: var(--color-primary); }
 .badge-libro-SF { background: #FFEDE6; color: #9A3A22; }
-.badge-tipo { background: #f1f5f9; color: var(--color-text); font-family: ui-monospace, monospace; }
+.badge-tipo { background: #f1f5f9; color: var(--color-text); font-family: inherit; font-variant-numeric: tabular-nums; }
 .badge-tipo.NC, .badge-tipo.RC, .badge-tipo.AC { background: var(--cob-verde-suave); color: var(--color-success); }
 .badge-tipo.ND { background: var(--cob-rojo-suave); color: #b91c1c; }
 .badge-origen { background: #f1f5f9; color: var(--color-muted); font-weight: 500; }

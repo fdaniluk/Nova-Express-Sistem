@@ -79,8 +79,8 @@ body.salidas-page .page-body > .card { padding: 10px 12px 4px; margin-bottom: 0;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: #e0e7ff;
-  color: #3730a3;
+  background: #dde6f3;
+  color: #2A3661;
   border-radius: 20px;
   padding: 3px 10px 3px 8px;
   font-size: 12px;
@@ -181,7 +181,7 @@ body.salidas-page .page-body > .card { padding: 10px 12px 4px; margin-bottom: 0;
 .salidas-table thead th.chk-cell { z-index: 3; }   /* esquina: por encima del thead sticky */
 .salidas-table td.chk-cell { background: #fff; }
 .salidas-table tr.bulto-detail-row td.chk-cell { background: #f8fafc; }
-.salidas-table tbody tr[data-envio-id]:hover td.chk-cell { background: #eef2ff; }
+.salidas-table tbody tr[data-envio-id]:hover td.chk-cell { background: #EAF1F8; }
 
 /* Panelito flotante "Columnas fijas" (vive en el body, fuera de la tabla). */
 .sticky-cols-panel {
@@ -318,7 +318,7 @@ body.salidas-page .page-body > .card { padding: 10px 12px 4px; margin-bottom: 0;
 
 /* Numeric columns right-aligned */
 .salidas-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.salidas-table .mono { font-family: 'Courier New', monospace; font-size: 11.5px; }
+.salidas-table .mono { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 11.5px; }
 
 /* Sort indicators */
 .th-inner {
@@ -351,7 +351,7 @@ th:not(.sort-asc):not(.sort-desc) .sort-icon::after { content: '⇅'; }
 }
 
 .filter-btn:hover,
-.filter-btn.active { color: var(--color-primary); background: #e0e7ff; }
+.filter-btn.active { color: var(--color-primary); background: #dde6f3; }
 
 /* ── Dropdown filter ── */
 .filter-dropdown {
@@ -461,8 +461,6 @@ th:not(.sort-asc):not(.sort-desc) .sort-icon::after { content: '⇅'; }
   line-height: 1.4;
 }
 
-.badge-ups    { background: #fef3c7; color: #92400e; }
-.badge-dhl    { background: #fee2e2; color: #991b1b; }
 .badge-fx     { background: #d1fae5; color: #065f46; }
 
 .badge-cobro-d  { background: #dbeafe; color: #1e40af; }
@@ -480,8 +478,8 @@ th:not(.sort-asc):not(.sort-desc) .sort-icon::after { content: '⇅'; }
 .badge-pend-ok  { background: #fef3c7; color: #92400e; }
 .badge-pend-alert { background: #fee2e2; color: #991b1b; }
 /* Envío dentro de un borrador de liquidación (27/10): es un link al borrador. */
-a.badge-borrador { background: #e0e7ff; color: #3730a3; text-decoration: none; cursor: pointer; }
-a.badge-borrador:hover { background: #c7d2fe; text-decoration: underline; }
+a.badge-borrador { background: #dde6f3; color: #2A3661; text-decoration: none; cursor: pointer; }
+a.badge-borrador:hover { background: #c9d6ea; text-decoration: underline; }
 
 /* ── Alert row indicators ── */
 .row-alert-rojo td:first-child { border-left: 3px solid #dc2626; }
@@ -657,8 +655,8 @@ td.detail-expandable { cursor: pointer; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: #EAF1F8;
+  color: #2A3661;
   border-radius: 10px;
   padding: 2px 9px;
   white-space: nowrap;
@@ -666,7 +664,7 @@ td.detail-expandable { cursor: pointer; }
 .extra-chip b { font-weight: 700; }
 .extra-chip-post i { font-style: normal; font-size: 0.72em; color: #B4492F; margin-left: 2px; }
 .extra-chip-total {
-  background: #e0e7ff;
+  background: #dde6f3;
   color: #1e3a8a;
 }
 
@@ -758,9 +756,9 @@ td.detail-expandable { cursor: pointer; }
 /* El botón muestra el estado actual: resaltado cuando el bloque está abierto (.active) y
    neutro cuando está plegado. El caret acompaña (▾ abierto / ▸ cerrado). */
 #btn-toggle-ups.active {
-  background: #e0e7ff;
-  color: #3730a3;
-  border-color: #c7d2fe;
+  background: #dde6f3;
+  color: #2A3661;
+  border-color: #c9d6ea;
 }
 
 .ups-toggle-caret {
@@ -872,7 +870,7 @@ td.detail-expandable { cursor: pointer; }
   line-height: 1;
 }
 
-.bulto-guia-edit:hover { opacity: 1; background: #e0e7ff; }
+.bulto-guia-edit:hover { opacity: 1; background: #dde6f3; }
 
 .bulto-guia-edit-box {
   display: inline-flex;
@@ -882,7 +880,7 @@ td.detail-expandable { cursor: pointer; }
 
 .bulto-guia-input {
   width: 110px;
-  font-family: 'Courier New', monospace;
+  font-family: inherit; font-variant-numeric: tabular-nums;
   font-size: 11.5px;
   padding: 2px 4px;
   border: 1px solid var(--color-border);
@@ -911,7 +909,7 @@ td.detail-expandable { cursor: pointer; }
 
 /* ── Clickable edit rows ── */
 .salidas-table tbody tr[data-envio-id] { cursor: pointer; }
-.salidas-table tbody tr[data-envio-id]:hover { background: #eef2ff; }
+.salidas-table tbody tr[data-envio-id]:hover { background: #EAF1F8; }
 
 /* ── Marca de lectura manual (click en la celda #Sal) ── */
 /* Resaltar la fila como al seleccionar el número de fila en Excel, para no perder el
@@ -930,8 +928,8 @@ td.detail-expandable { cursor: pointer; }
 .salidas-table td.cell-active {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
-  background: #e0e7ff !important;
-  box-shadow: inset 0 0 0 1px rgba(79, 70, 229, 0.25);
+  background: #dde6f3 !important;
+  box-shadow: inset 0 0 0 1px rgba(42, 54, 97, 0.25);
 }
 
 /* ── Edit modal ── */
@@ -1112,10 +1110,10 @@ td.detail-expandable { cursor: pointer; }
 .sal-der-guardar { margin-top: auto; }
 .btn-coral {
   width: 100%; padding: 11px; font-size: 14px; font-weight: 700;
-  background: #f26a4b; color: #fff; border: 1px solid #f26a4b;
-  box-shadow: 0 4px 12px rgba(242, 106, 75, 0.3);
+  background: #EA6749; color: #fff; border: 1px solid #EA6749;
+  box-shadow: 0 4px 12px rgba(234,103,73, 0.3);
 }
-.btn-coral:hover { background: #e2593a; border-color: #e2593a; }
+.btn-coral:hover { background: #D4553A; border-color: #D4553A; }
 .btn-coral:disabled { opacity: 0.6; box-shadow: none; }
 .btn-link-danger {
   background: transparent; border: none; color: #b91c1c; text-decoration: underline;
@@ -1198,7 +1196,7 @@ td.detail-expandable { cursor: pointer; }
   font-size: 0.8rem;
 }
 /* Guía UPS de cada caja (28/09): la completa el sistema con lo que informa UPS. */
-.saled-bulto-guia { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 500; color: var(--color-muted); letter-spacing: .02em; }
+.saled-bulto-guia { display: block; font-family: inherit; font-variant-numeric: tabular-nums; font-size: 9.5px; font-weight: 500; color: var(--color-muted); letter-spacing: .02em; }
 .saled-bulto-row { grid-template-columns: 110px repeat(4, minmax(0, 1fr)); }
 .saled-bultos-head { grid-template-columns: 110px repeat(4, minmax(0, 1fr)); }
 .saled-bulto-row:has(.saled-bulto-quitar) { grid-template-columns: 110px repeat(4, minmax(0, 1fr)) auto; }
@@ -1449,8 +1447,8 @@ td.cell-sin-pesar { background: #fffbeb; }
    fila se ve apagada (opacidad y números tachados) porque sus valores siguen ahí pero ya
    no cuentan para nada. Lo único que NO se toca es el número de salida. */
 .salidas-table tbody tr.row-no-volo td {
-  background: #ece9f1;
-  color: #6b6478;
+  background: #f1f5f9;
+  color: #64748b;
 }
 .salidas-table tbody tr.row-no-volo td:first-child { border-left: 3px solid #8c2f26; }
 .salidas-table tbody tr.row-no-volo td.num { text-decoration: line-through; }
@@ -1482,7 +1480,7 @@ td.cell-sin-pesar { background: #fffbeb; }
 .btn-no-volo:hover { background: #fffbeb; }
 .btn-no-volo.activo {
   background: #fff;
-  color: #6b6478;
+  color: #64748b;
   border: 1px solid #c9c3d4;
 }
 .btn-no-volo.activo:hover { background: #EAF1F8; }
@@ -1505,14 +1503,14 @@ td.cell-sin-pesar { background: #fffbeb; }
 .saled-ctzr {
   margin-top: 12px;
   padding: 10px 12px;
-  border: 1px solid #e6e3ec;
+  border: 1px solid #e2e8f0;
   border-radius: 6px;
-  background: #fbfafc;
+  background: #f8fafc;
 }
 .saled-ctzr-tit {
   font-size: 11px;
   font-weight: 600;
-  color: #8a8494;
+  color: #64748b;
   text-transform: uppercase;
   letter-spacing: .06em;
   margin-bottom: 8px;
