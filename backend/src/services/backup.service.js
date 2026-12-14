@@ -4,7 +4,11 @@ const { getDb } = require('../db');
 const config = require('../config');
 
 const BACKUP_DIR = path.join(path.dirname(config.dbPath), 'backups');
-const MAX_BACKUPS = 30;
+// Rotación (14/12/2026): se guarda UNO POR DÍA durante 30 días, más los últimos 5 sean del
+// día que sean. Antes eran "los últimos 30 archivos", y como cada reinicio hacía uno, una
+// semana con varios deploys dejaba 30 copias casi iguales que cubrían pocos días.
+const DIAS_A_GUARDAR = 30;
+const ULTIMOS_A_GUARDAR = 5;
 
 function timestamp() {
   const d = new Date();
@@ -12,11 +16,34 @@ function timestamp() {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-async function hacerBackup() {
+function listarBackups() {
+  return fs
+    .readdirSync(BACKUP_DIR)
+    .filter((f) => f.startsWith('nova_backup_') && f.endsWith('.db'))
+    .sort(); // YYYYMMDD_HHmmss → lexicográfico = cronológico
+}
+
+// siNoHayDesde (ms): si el último backup es más nuevo que eso, no se hace otro. Lo usa el
+// arranque del servidor; la corrida diaria lo llama sin opciones y hace siempre.
+async function hacerBackup({ siNoHayDesde = 0 } = {}) {
   try {
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
 
+    if (siNoHayDesde > 0) {
+      const previos = listarBackups();
+      const ultimo = previos[previos.length - 1];
+      if (ultimo) {
+        const edad = Date.now() - fs.statSync(path.join(BACKUP_DIR, ultimo)).mtimeMs;
+        if (edad < siNoHayDesde) {
+          console.log(`[backup] el último (${ultimo}) tiene ${(edad / 3600000).toFixed(1)} h: no se hace otro al arrancar`);
+          return;
+        }
+      }
+    }
+
     const destPath = path.join(BACKUP_DIR, `nova_backup_${timestamp()}.db`);
+    // Mismo segundo que uno ya hecho: ya hay copia, no se pisa ni se falla.
+    if (fs.existsSync(destPath)) return;
     const db = getDb();
 
     try {
@@ -40,16 +67,18 @@ async function hacerBackup() {
 }
 
 async function rotarBackups() {
-  const archivos = fs
-    .readdirSync(BACKUP_DIR)
-    .filter((f) => f.startsWith('nova_backup_') && f.endsWith('.db'))
-    .sort(); // YYYYMMDD_HHmmss → lexicográfico = cronológico
+  const archivos = listarBackups();
+  const guardar = new Set(archivos.slice(-ULTIMOS_A_GUARDAR));
+  // El más nuevo de cada día, de los últimos DIAS_A_GUARDAR días con backup.
+  const porDia = new Map(); // YYYYMMDD → el más nuevo de ese día
+  for (const f of archivos) porDia.set(f.slice('nova_backup_'.length, 'nova_backup_'.length + 8), f);
+  for (const f of [...porDia.values()].slice(-DIAS_A_GUARDAR)) guardar.add(f);
 
-  const sobrantes = archivos.slice(0, Math.max(0, archivos.length - MAX_BACKUPS));
-  for (const f of sobrantes) {
+  for (const f of archivos) {
+    if (guardar.has(f)) continue;
     fs.unlinkSync(path.join(BACKUP_DIR, f));
     console.log(`[backup] Rotación: eliminado ${f}`);
   }
 }
 
-module.exports = { hacerBackup };
+module.exports = { hacerBackup, rotarBackups, BACKUP_DIR };
