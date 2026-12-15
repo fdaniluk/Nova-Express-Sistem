@@ -822,6 +822,9 @@ async function migrateUsuarios() {
     // Recibe en el celular un aviso por cada pickup nuevo que entra (cargado por el bot o
     // por otra persona), para confirmarlo y asignar chofer. Pensado para Ricardo.
     ['aviso_pickups_nuevos', 'INTEGER NOT NULL DEFAULT 0'],
+    // Resumen del día al celular (15/12/2026): a las 19:00 le llega un aviso con los
+    // pickups, envíos, kilos y el valor del kilo. Pensado para Marcelo.
+    ['resumen_diario', 'INTEGER NOT NULL DEFAULT 0'],
   ];
   for (const [col, def] of toAdd) {
     if (!cols.includes(col)) {
@@ -1602,6 +1605,17 @@ async function initSchema() {
       ultimo_ok   TEXT
     )`);
   await dbApi.exec('CREATE INDEX IF NOT EXISTS idx_push_suscripciones_usuario ON push_suscripciones(usuario_id)');
+  // Resumen del día (15/12/2026): un renglón por día enviado, para no repetirlo.
+  await dbApi.exec(`
+    CREATE TABLE IF NOT EXISTS resumen_diario_envios (
+      fecha      TEXT PRIMARY KEY,
+      enviado_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      enviados   INTEGER,
+      cuerpo     TEXT
+    )`);
+  await unaVez('resumen_diario_marcelo', async () => {
+    await dbApi.prepare("UPDATE usuarios SET resumen_diario = 1 WHERE LOWER(usuario) = 'marcelo'").run();
+  });
   // Una sola vez: el usuario que se llama como un chofer (juanqui, marcelo...) queda como
   // ese chofer, y ricardo recibe los pickups nuevos. Después se cambia desde Usuarios.
   await unaVez('app_celular_choferes', async () => {

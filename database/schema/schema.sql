@@ -726,7 +726,16 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- App del celular (14/12/2026): qué chofer de pickups es este usuario, y si recibe
   -- aviso de cada pickup nuevo. Ver push.service.js.
   chofer               TEXT,
-  aviso_pickups_nuevos INTEGER NOT NULL DEFAULT 0
+  aviso_pickups_nuevos INTEGER NOT NULL DEFAULT 0,
+  -- Resumen del día al celular a las 19:00 (15/12/2026). Ver resumen-diario.service.js.
+  resumen_diario       INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS resumen_diario_envios (
+  fecha      TEXT PRIMARY KEY,
+  enviado_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  enviados   INTEGER,
+  cuerpo     TEXT
 );
 
 -- Avisos al celular (14/12/2026): un registro por celular/navegador con avisos activados.

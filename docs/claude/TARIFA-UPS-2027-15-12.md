@@ -54,5 +54,10 @@ el flete de venta del 20/12 con el aumento es 7,00 % ± 0,03 más que el del 19/
 
 - Correr la vista previa contra la base real y que Felipe vea la lista antes de aplicar.
 - Aplicar el 20/12 o después, antes de cargar envíos con esa fecha.
-- Cotizador web público y puntos de venta: siguen la tabla (6 % / 5 %), no el 7 %. Sin decidir.
+- Cotizador web público: desde el 20/12 UPS también queda 7 % arriba (`gananciaUps2027` en
+  `cotizador-web.service.js`; la ganancia de Configuración no se toca). Puntos de venta: siguen
+  la tabla (6 %), sin decidir.
+- GoGreen de DHL (fuera de la compra, sigue en la venta hasta 50 kg): hecho y probado el 15/12
+  pero NO subido; espera la definición de DHL. Está en el commit 8ddd97d de la rama
+  `claude/project-thread-c4yzbq` (revertido antes de subir UPS).
 - DHL 2027 (rige 01/01/2027): tablas sin cargar; ver `TARIFA-DHL-2027-ANALISIS-11-12.md`.

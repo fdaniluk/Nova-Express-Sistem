@@ -24,7 +24,7 @@
   function yo() {
     try { return JSON.parse(localStorage.getItem('nova_me') || 'null'); } catch (e) { return null; }
   }
-  function leCorresponden(u) { return !!(u && (u.chofer || u.aviso_pickups_nuevos)); }
+  function leCorresponden(u) { return !!(u && (u.chofer || u.aviso_pickups_nuevos || u.resumen_diario)); }
 
   function claveABytes(b64) {
     var pad = '='.repeat((4 - (b64.length % 4)) % 4);
