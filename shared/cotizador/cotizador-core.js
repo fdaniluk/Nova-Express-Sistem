@@ -148,18 +148,6 @@ const DHL_E_PK_300=[4.27,5.45,6.19,7.50,8.68,9.41];
 // facturable). En 60 kg son 58,80 USD, más que toda la diferencia de flete. Confirmado por
 // Felipe el 01/09; es la misma regla que ya regía en importación arriba de 50 kg.
 const DHL_E_50_PK=[4.38,4.98,6.00,6.60,7.50,8.40];
-// ── GoGreen: DHL dejó de cobrárselo a Nova (15/12/2026) ───────────────────────
-// Felipe, 15/12/2026: "el GoGreen no se nos cobra más en ninguna tarifa, pero nosotros lo
-// vamos a estar cobrando para los envíos de menos de 50 kg". Las facturas lo confirman: la
-// última guía de la cuenta de siempre con GoGreen es del 22/10/2026 y la primera sin él del
-// 27/10/2026 (claude/TARIFA-DHL-2027-ANALISIS-11-12.md). Desde entonces:
-//   · COMPRA: el GoGreen no existe (ni en el costo ni al comparar la cuenta de siempre con
-//     la +50). Hasta DHL_GOGREEN_COSTO_HASTA sigue en el costo, para que un envío viejo
-//     recalculado con su fecha dé lo que DHL facturó.
-//   · VENTA: se le cobra al cliente como siempre, USD 0,98 por kilo, hasta 50 kg.
-const DHL_GOGREEN_KG=0.98;
-const DHL_GOGREEN_COSTO_HASTA='2026-10-26';
-function dhlNosCobraGoGreen(fecha){return (fecha||hoyISO())<=DHL_GOGREEN_COSTO_HASTA;}
 const MSG_TARIFA_50='Tarifa +50 kg — se despacha por la OTRA cuenta de DHL';
 function getDHLE50(zona,pf){
   if(!(pf>50))return null;          // debajo de 51 kg esta tarifa nunca compite
@@ -692,10 +680,6 @@ function cotizarServicio(servicio, params) {
     // DDP y demás recargos no se descuentan. Viaja en la cotización guardada y en el envío
     // (envios.descuento_venta_pct) para que una recotización lo conserve.
     descuentoPct=0,
-    // true cuando lo que se calcula es la COMPRA (lo que el courier le factura a Nova) y no
-    // la venta. Hoy solo cambia el GoGreen de DHL: el cliente lo paga y DHL ya no lo cobra
-    // (ver DHL_GOGREEN_COSTO_HASTA). Lo pasa desglosarCosto; todo lo demás va sin él.
-    paraCosto=false,
     // Fuel que lleva ADENTRO el surge cuando la venta va sin fuel (04/12/2026, pedido de
     // Felipe). Es para el cliente que acordó un precio con el combustible incluido: su
     // renglón de fuel va en 0, pero el surge se le cobra igual con el fuel que nos cobra el
@@ -730,27 +714,23 @@ function cotizarServicio(servicio, params) {
       const tabla=esDoc?(tipo==='export'?DHL_E_DOC:DHL_I_DOC):(tipo==='export'?DHL_E_PKG:DHL_I_PKG);
       fleteBase=getDHL(tabla,zona,pf);
       // Exportación arriba de 50 kg: hay DOS tarifas y se elige la más barata.
-      // Se comparan COSTOS COMPLETOS, no fletes pelados. Criterio de Felipe (01/09):
-      // "siempre hacemos lo más barato". Mientras DHL cobró GoGreen en la cuenta de siempre
-      // (0,98/kg, hasta el 26/10/2026) la +50 ganaba en las SEIS zonas de 51 a 300 kg. Sin
-      // GoGreen ya no: en zonas 1 y 3 gana la de siempre, y en zona 2 desde unos 85 kg.
-      // La elección es la MISMA para la compra y para la venta: es una sola guía.
+      // Se comparan COSTOS COMPLETOS, no fletes pelados: la de siempre paga GoGreen y la
+      // +50 no, y el GoGreen (0,98/kg) pesa más que la diferencia de flete. Criterio de
+      // Felipe (01/09): "siempre hacemos lo más barato". Con las tarifas de hoy la +50 gana
+      // en las SEIS zonas en todo el rango 51–300 kg; la comparación queda igual escrita
+      // para que la regla siga siendo cierta el día que cambie alguna de las dos tablas.
       if(tipo==='export'&&!esDoc&&pf>50){
         const flete50=getDHLE50(zona,pf);
         if(flete50){
-          const costoNormal=fleteBase*(1+fuel)+(dhlNosCobraGoGreen(fecha)?parseFloat((pf*DHL_GOGREEN_KG).toFixed(2)):0);
+          const costoNormal=fleteBase*(1+fuel)+parseFloat((pf*0.98).toFixed(2));
           const costo50    =flete50*(1+fuel);
           if(costo50<costoNormal){fleteBase=flete50;tarifa50=true;}
         }
       }
     }
     if(!fleteBase)return null;
-    // GoGreen de VENTA: hasta 50 kg, en exportación e importación. Arriba de 50 kg no se
-    // cobra nunca, vaya por la cuenta +50 o por la de siempre (antes del 27/10/2026 arriba
-    // de 50 kg siempre ganaba la +50, así que para lo ya cargado es la misma regla).
-    const goGreenVenta=pf<=50?parseFloat((pf*DHL_GOGREEN_KG).toFixed(2)):0;
-    // En la COMPRA solo existe mientras DHL lo facturó.
-    const goGreen=(paraCosto&&!dhlNosCobraGoGreen(fecha))?0:goGreenVenta;
+    const aplicaGoGreen=!tarifa50&&!(tipo==='import'&&pf>50);
+    const goGreen=aplicaGoGreen?parseFloat((pf*0.98).toFixed(2)):0;
     const{sobrepesoTotal,excesoTotal,noConvencionalTotal}=calcDHLExtras(bultosProc);
     const topesDHL=calcTopesPieza(bultosProc).dhl;
     // Documento (30/10/2026, Felipe): un documento no tiene valor que asegurar; su único
@@ -787,7 +767,7 @@ function cotizarServicio(servicio, params) {
       servicio:'DHL Express Worldwide',zona,pf,
       fleteBase,feeUSA:0,surge:surgeDHL,surgeAmt:surgeDHL,flete:fleteBase,
       conGan,conGanLista,descuentoPct:descuento*100,descuentoMonto,subtotalConSurge,fuelMonto,extras,extrasTotal,total,
-      goGreen,goGreenVenta,sobrepesoTotal,excesoTotal,noConvencionalTotal,seguro:seguroObj.monto,
+      goGreen,sobrepesoTotal,excesoTotal,noConvencionalTotal,seguro:seguroObj.monto,
       manejoCount:0,contornoExtra:0,contornoWarn:false,manejo:0,
       minPesoAplicado:false,avisosTope:topesDHL,
       tarifa50,avisoTarifa50:tarifa50?MSG_TARIFA_50:null,

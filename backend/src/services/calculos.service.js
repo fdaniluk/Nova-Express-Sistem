@@ -315,9 +315,6 @@ function desglosarCosto({ pais, tipo, servicio, pesoFacturable, fob, fuelPct, zo
     fob,
     fuelPct:   Number(fuelPct) || 0,
     profitPct: 0,
-    // Esto es la COMPRA (15/12/2026): DHL ya no le cobra el GoGreen a Nova, así que no
-    // entra en el costo. Al cliente se le sigue cobrando: ver gogreen_venta más abajo.
-    paraCosto: true,
     bultosProc: mkBultosProc(bultos),
     residencial,
     remota,
@@ -364,13 +361,7 @@ function desglosarCosto({ pais, tipo, servicio, pesoFacturable, fob, fuelPct, zo
   // tarifa_50: el motor eligió la tarifa DHL "MAS 50 KGS" para este envío, que se despacha
   // por OTRA CUENTA de DHL. Se congela con el resto del costo porque es lo que decide contra
   // qué cuenta se emite la guía, y porque la elección depende de las tarifas del día del alta.
-  // gogreen_venta (15/12/2026): el GoGreen que se le cobra al cliente y que NO está en el
-  // costo, porque DHL dejó de facturarlo. Se congela con el resto de la foto para que el
-  // desglose de la venta lo siga mostrando en Adicional (utils/desgloseVenta.js). Vale 0
-  // cuando no hay GoGreen o cuando el GoGreen sí está en el costo (envíos hasta el
-  // 26/10/2026): ahí ya viaja en `adicionales` y contarlo acá lo duplicaría.
-  const gogreenVenta = redondear2(Math.max(0, (Number(r.goGreenVenta) || 0) - (Number(r.goGreen) || 0)));
-  return { flete, seguro, fuel, fuel_pct: Number(fuelPct) || 0, adicionales, derechos: 0, descuento: 0, otros: 0, total, zona: r.zona, extras, tarifa_50: r.tarifa50 ? 1 : 0, gogreen_venta: gogreenVenta };
+  return { flete, seguro, fuel, fuel_pct: Number(fuelPct) || 0, adicionales, derechos: 0, descuento: 0, otros: 0, total, zona: r.zona, extras, tarifa_50: r.tarifa50 ? 1 : 0 };
 }
 
 module.exports = {

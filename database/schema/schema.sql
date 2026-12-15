@@ -221,10 +221,6 @@ CREATE TABLE IF NOT EXISTS envios (
   -- (clientes.seguro_pct_propio). NULL = sin seguro propio al cargarlo → el desglose de
   -- venta usa `seguro` (escala de lista), como siempre.
   seguro_venta        REAL,
-  -- GoGreen de VENTA (15/12/2026): lo que se le cobra al cliente de GoGreen y NO está en el
-  -- costo, porque DHL dejó de facturarlo. NULL = envío anterior al cambio (el GoGreen va
-  -- dentro de `adicionales`).
-  gogreen_venta       REAL,
   -- Control de Facturas
   costo_facturado     REAL,
   peso_facturado      REAL,

@@ -389,10 +389,6 @@ async function migrateEnvios() {
     // DHL. Se congela con el costo. En 0 todo lo ya cargado, que es la verdad: hasta hoy
     // el sistema cotizaba todo por la cuenta de siempre.
     ['tarifa_50',         'INTEGER NOT NULL DEFAULT 0'],
-    // GoGreen de VENTA (15/12/2026): DHL dejó de cobrarlo, sale del costo, pero al cliente
-    // se le sigue cobrando hasta 50 kg. Acá queda lo que se le cobra y NO está en el costo.
-    // NULL = envío cargado antes del cambio: su GoGreen sigue dentro de `adicionales`.
-    ['gogreen_venta',     'REAL'],
     // Impuestos DDP (03/09/2026): cuando un envío sale DDP, UPS le factura a Nova los
     // impuestos de destino en una factura aparte, 1-2 meses después. Se cruzan por guía
     // y quedan acá, SEPARADOS del costo del flete (costo_facturado), porque se liquidan

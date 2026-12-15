@@ -35,14 +35,8 @@ const cerca = (a, b, tol = 0.005) => Math.abs(a - b) <= tol;
 // Cotización DHL de exportación con un solo bulto del peso pedido.
 // dims chicas a propósito: no tienen que dispararse recargos dimensionales que ensucien
 // la comparación (sobrepeso, exceso, pieza no convencional).
-// FECHA FIJA (15/12/2026): los controles de siempre corren con una fecha en la que DHL
-// todavía cobraba GoGreen en la cuenta de siempre (hasta el 26/10/2026), que es cuando la
-// +50 ganaba en todos los casilleros. Lo que rige desde que DHL dejó de cobrarlo se
-// controla aparte, en la sección 9.
-const FECHA_CON_GOGREEN = '2026-10-20';
-const FECHA_SIN_GOGREEN = '2026-12-15';
 const dhl = (pais, kg, extra = {}) => cotizarServicio('DHL', {
-  pais, tipo: 'export', pf: kg, fob: 0, fuelPct: 39.5, profitPct: 100, fecha: FECHA_CON_GOGREEN,
+  pais, tipo: 'export', pf: kg, fob: 0, fuelPct: 39.5, profitPct: 100,
   bultosProc: [{ dims: [50, 40, 30], pr: kg }], ...extra,
 });
 
@@ -167,45 +161,6 @@ check('el flete nunca baja al subir el peso', (() => {
   }
   return true;
 })());
-
-console.log('\n9. Desde que DHL no cobra GoGreen (27/10/2026)\n');
-// Felipe, 15/12/2026: DHL no nos cobra más el GoGreen en ninguna tarifa; al cliente se le
-// sigue cobrando hasta 50 kg. La COMPRA va con paraCosto (lo que manda desglosarCosto).
-{
-  const hoy = (pais, kg, extra = {}) => dhl(pais, kg, { fecha: FECHA_SIN_GOGREEN, ...extra });
-  const compra = (pais, kg, extra = {}) => hoy(pais, kg, { profitPct: 0, paraCosto: true, ...extra });
-  const v10 = hoy('España', 10), c10 = compra('España', 10);
-  check('venta de 10 kg: el cliente sigue pagando 9,80 de GoGreen', cerca(v10.goGreen, 9.80) && v10.extras.some(([n]) => String(n).startsWith('GoGreen')), String(v10.goGreen));
-  check('compra de 10 kg: sin GoGreen', c10.goGreen === 0 && !c10.extras.some(([n]) => String(n).startsWith('GoGreen')), String(c10.goGreen));
-  check('la compra de 10 kg es flete × (1 + fuel), nada más', cerca(c10.total, 119.50 * 1.395), String(c10.total));
-  check('y avisa cuánto GoGreen se le cobra al cliente (9,80)', cerca(c10.goGreenVenta, 9.80), String(c10.goGreenVenta));
-  const viejaCompra = dhl('España', 10, { profitPct: 0, paraCosto: true });
-  check('una compra con fecha del 20/10 conserva el GoGreen (DHL lo facturaba)', cerca(viejaCompra.goGreen, 9.80), String(viejaCompra.goGreen));
-  check('la venta hasta 50 kg no cambió con la fecha', cerca(hoy('Brasil', 50).total, dhl('Brasil', 50).total) && cerca(v10.total, dhl('España', 10).total));
-
-  // Arriba de 50 kg: se elige la cuenta más barata SIN contar GoGreen, igual para compra y venta.
-  let peorHoy = [], distintas = [], conGG = [], gana = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }, primeraNormalZ2 = null;
-  for (let z = 1; z <= 6; z++) {
-    for (let kg = 51; kg <= 300; kg++) {
-      const v = hoy(PAIS_ZONA[z], kg), c = compra(PAIS_ZONA[z], kg);
-      const costoNormal = getDHL(DHL_E_PKG, z, kg) * (1 + FUEL);
-      const costo50 = getDHLE50(z, kg) * (1 + FUEL);
-      if (c.fleteBase * (1 + FUEL) > Math.min(costoNormal, costo50) + 0.005) peorHoy.push(`z${z} ${kg}kg`);
-      if (v.tarifa50 !== c.tarifa50 || !cerca(v.fleteBase, c.fleteBase)) distintas.push(`z${z} ${kg}kg`);
-      if (v.goGreen !== 0 || c.goGreen !== 0) conGG.push(`z${z} ${kg}kg`);
-      if (c.tarifa50) gana[z]++; else if (z === 2 && primeraNormalZ2 === null) primeraNormalZ2 = kg;
-    }
-  }
-  check('de 51 a 300 kg se elige siempre la cuenta más barata (sin GoGreen)', peorHoy.length === 0, peorHoy.slice(0, 3).join(' | '));
-  check('la venta y la compra van por la MISMA cuenta', distintas.length === 0, distintas.slice(0, 3).join(' | '));
-  check('arriba de 50 kg nadie paga GoGreen, ni el cliente ni Nova', conGG.length === 0, conGG.slice(0, 3).join(' | '));
-  check('zonas 1 y 3: gana siempre la cuenta de siempre', gana[1] === 0 && gana[3] === 0, `z1 ${gana[1]} · z3 ${gana[3]}`);
-  check('zonas 4, 5 y 6: gana siempre la +50', gana[4] === 250 && gana[5] === 250 && gana[6] === 250, `z4 ${gana[4]} · z5 ${gana[5]} · z6 ${gana[6]}`);
-  check('zona 2: la +50 hasta 84 kg y la de siempre desde 85', primeraNormalZ2 === 85 && gana[2] === 34, `desde ${primeraNormalZ2} · +50 en ${gana[2]}`);
-  check('51 kg a Brasil ya no va por la +50 ni avisa', hoy('Brasil', 51).tarifa50 === false && hoy('Brasil', 51).avisoTarifa50 === null);
-  const impoHoy = cotizarServicio('DHL', { pais: 'China', tipo: 'import', pf: 20, fob: 0, fuelPct: 39.5, profitPct: 0, paraCosto: true, fecha: FECHA_SIN_GOGREEN, bultosProc: [{ dims: [50, 40, 30], pr: 20 }] });
-  check('importación de 20 kg: compra sin GoGreen, cliente con 19,60', impoHoy.goGreen === 0 && cerca(impoHoy.goGreenVenta, 19.60), `${impoHoy.goGreen} / ${impoHoy.goGreenVenta}`);
-}
 
 console.log('\n' + '─'.repeat(60));
 console.log(`${ok} pasaron · ${fail} fallaron`);

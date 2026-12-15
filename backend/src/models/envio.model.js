@@ -350,9 +350,9 @@ async function crear(data) {
           peso_volumetrico, peso_facturable, fob, total_cobrado, observaciones,
           numero_salida, bulto, tipo_paquete, asegurado, ddp, proteccion_doc, residencial, remota, entrega,
           flete, descuento, seguro, fuel, fuel_pct, fuel_origen, derechos, adicionales, otros, profit, porcentaje,
-          extras_json, servicio_ups, num_sal_cero, seguro_venta, tarifa_50, gogreen_venta,
+          extras_json, servicio_ups, num_sal_cero, seguro_venta, tarifa_50,
           destinatario_id, contenido, proforma_numero, guia_id, remitente_id, cp_destino, descuento_venta_pct, destinatario_nombre
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         data.cliente_id,
@@ -409,8 +409,6 @@ async function crear(data) {
         // Tarifa +50 kg de DHL: se congela con el costo porque decide contra qué cuenta se
         // emite la guía. Sin desglose (país que el motor no reconoce) queda en 0.
         desglose ? desglose.tarifa_50 : 0,
-        // GoGreen de venta que no está en el costo (15/12/2026). Sin desglose queda NULL.
-        desglose ? (desglose.gogreen_venta ?? 0) : null,
         // Guías: destinatario de la libreta, contenido declarado y número de proforma.
         data.destinatario_id || null,
         data.contenido ? String(data.contenido).trim() : null,
@@ -546,12 +544,12 @@ async function actualizar(id, data) {
   const limpiarCosto = cambioElCosto && sinPesar(pesoFacturable);
   const costoSet = limpiarCosto
     ? `flete = ?, descuento = ?, seguro = ?, fuel = ?,
-        derechos = ?, adicionales = ?, otros = ?, extras_json = ?, tarifa_50 = ?, gogreen_venta = ?`
+        derechos = ?, adicionales = ?, otros = ?, extras_json = ?, tarifa_50 = ?`
     : `flete = COALESCE(?, flete), descuento = COALESCE(?, descuento),
         seguro = COALESCE(?, seguro), fuel = COALESCE(?, fuel),
         derechos = COALESCE(?, derechos), adicionales = COALESCE(?, adicionales),
         otros = COALESCE(?, otros), extras_json = COALESCE(?, extras_json),
-        tarifa_50 = COALESCE(?, tarifa_50), gogreen_venta = COALESCE(?, gogreen_venta)`;
+        tarifa_50 = COALESCE(?, tarifa_50)`;
 
   // Si la edición CAMBIA el tipo de envío y no trae direccion explícita, la direccion lo
   // sigue (misma regla que el alta). Si el tipo no se toca, la direccion tampoco: lo que
@@ -634,9 +632,6 @@ async function actualizar(id, data) {
       // tarifa_50 es NOT NULL, así que el caso "sin pesar" manda 0 explícito en vez del
       // NULL que vacía a las demás: un envío sin peso no va por la cuenta +50.
       limpiarCosto ? 0 : (desglose ? desglose.tarifa_50 : null),
-      // GoGreen de venta: sigue a la foto del costo. Sin recálculo va NULL y el COALESCE
-      // lo conserva; con el envío sin pesar ese mismo NULL lo vacía.
-      desglose ? (desglose.gogreen_venta ?? 0) : null,
       id
     );
     if (data.bultos !== undefined) {

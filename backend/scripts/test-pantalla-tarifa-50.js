@@ -85,13 +85,9 @@ async function main() {
     !/gogreen/i.test(fGrande.extras_json || ''), String(fGrande.extras_json));
 
   const chico = await alta({ peso_real: 40, total_cobrado: 800 });
-  const fChico = await get('SELECT tarifa_50, extras_json, gogreen_venta, peso_facturable FROM envios WHERE id = ?', [chico.id]);
+  const fChico = await get('SELECT tarifa_50, extras_json FROM envios WHERE id = ?', [chico.id]);
   check('40 kg NO va por la +50', fChico.tarifa_50 === 0, String(fChico.tarifa_50));
-  // 15/12/2026: DHL ya no le cobra el GoGreen a Nova. No está en el costo congelado, pero al
-  // cliente se le sigue cobrando hasta 50 kg: queda en gogreen_venta.
-  check('y el cliente sigue pagando GoGreen (gogreen_venta = 0,98 × kg), sin que esté en el costo',
-    !/gogreen/i.test(fChico.extras_json || '') && Math.abs(fChico.gogreen_venta - Math.round(fChico.peso_facturable * 98) / 100) < 0.011,
-    `${fChico.gogreen_venta} · ${fChico.extras_json}`);
+  check('y sigue pagando GoGreen', /gogreen/i.test(fChico.extras_json || ''), String(fChico.extras_json));
 
   const impo = await alta({ tipo_envio: 'importacion', pais_destino: 'China' });
   const fImpo = await get('SELECT tarifa_50 FROM envios WHERE id = ?', [impo.id]);
@@ -106,17 +102,13 @@ async function main() {
   const subio = await get('SELECT tarifa_50, extras_json FROM envios WHERE id = ?', [chico.id]);
   check('de 40 a 70 kg pasa a tarifa +50', subio.tarifa_50 === 1, String(subio.tarifa_50));
   check('y el GoGreen desaparece del costo', !/gogreen/i.test(subio.extras_json || ''), String(subio.extras_json));
-  const subioGG = await get('SELECT gogreen_venta FROM envios WHERE id = ?', [chico.id]);
-  check('y de la venta (arriba de 50 kg no se cobra)', Number(subioGG.gogreen_venta) === 0, String(subioGG.gogreen_venta));
 
   await fetch(`${BASE}/api/envios/${grande.id}`, {
     method: 'PUT', headers: H, body: JSON.stringify({ peso_real: 20 }),
   });
-  const bajo = await get('SELECT tarifa_50, extras_json, gogreen_venta, peso_facturable FROM envios WHERE id = ?', [grande.id]);
+  const bajo = await get('SELECT tarifa_50, extras_json FROM envios WHERE id = ?', [grande.id]);
   check('bajar de 60 a 20 kg lo saca de la +50', bajo.tarifa_50 === 0, String(bajo.tarifa_50));
-  check('y le devuelve el GoGreen al cliente (gogreen_venta), no al costo',
-    !/gogreen/i.test(bajo.extras_json || '') && Math.abs(bajo.gogreen_venta - Math.round(bajo.peso_facturable * 98) / 100) < 0.011,
-    `${bajo.gogreen_venta} · ${bajo.extras_json}`);
+  check('y le devuelve el GoGreen', /gogreen/i.test(bajo.extras_json || ''), String(bajo.extras_json));
 
   console.log('\n3. El Recalcular del modal de Salidas\n');
   // El agujero que esto cuida: el modal de Salidas recalcula el COSTO por su propia ruta

@@ -77,10 +77,8 @@ async function main() {
   const altaDHL = async (guia) => j(await fetch(BASE + '/api/envios', {
     method: 'POST', headers: H,
     body: JSON.stringify({
-      // España (zona 4): desde el 15/12/2026, sin GoGreen en la compra, a EE. UU. (zona 3) gana la
-      // cuenta de siempre; en zona 4 la +50 sigue siendo la más barata.
       cliente_id: cli.id, fecha: hoy, courier: 'DHL', tipo_envio: 'exportacion', numero_guia: guia,
-      pais_destino: 'España', fob: 500, total_cobrado: 1000,
+      pais_destino: 'Estados Unidos', fob: 500, total_cobrado: 1000,
       bultos: [{ peso_real: 70, largo: 50, ancho: 50, alto: 50 }],
     }),
   }));

@@ -72,8 +72,6 @@
   let editMulti = false;    // true si el envío tiene más de un bulto
   let editExtras = [];      // desglose de adicionales [{ tipo, label, monto }]
   let editExtrasDirty = false; // true solo si el desglose viene de un Recalcular de esta sesión
-  let editGogreenVenta = 0;        // GoGreen que se cobra al cliente y no está en el costo
-  let editGogreenVentaDirty = false; // idem: solo después de un Recalcular
   let aseguradoTocado = false; // true si en esta edición se tocó el tilde Asegurado a mano
 
   // ── Navegación por celdas (estilo Excel) ────────────────────────────────────
@@ -2945,8 +2943,6 @@
     // que el chequeo del cartelito lea el total actual.
     editExtras = Array.isArray(envio.extras) ? envio.extras.map((x) => ({ ...x })) : [];
     editExtrasDirty = false;
-    editGogreenVenta = Number(envio.gogreen_venta) || 0;
-    editGogreenVentaDirty = false;
     // Tarifa +50 kg: al abrir se muestra la marca CONGELADA del envío, sin recalcular nada.
     // No queda "dirty": solo un Recalcular de esta sesión puede cambiarla.
     editTarifa50 = (envio.tarifa_50 && envio.courier === 'DHL') ? 1 : 0;
@@ -3879,9 +3875,6 @@
       // la marca de la fila con la otra.
       editTarifa50 = r.tarifa_50 ? 1 : 0;
       editTarifa50Dirty = true;
-      // GoGreen de venta que no está en el costo (15/12/2026): viaja con la misma foto.
-      editGogreenVenta = Number(r.gogreen_venta) || 0;
-      editGogreenVentaDirty = true;
       pintarAvisoTarifa50();
       renderExtrasBlock();
       recalcProfit();
@@ -4050,11 +4043,6 @@
       editTarifa50 = 0;
       editTarifa50Dirty = true;
       pintarAvisoTarifa50();
-    }
-    // El GoGreen también es solo de DHL (15/12/2026).
-    if (document.getElementById('saled-courier').value !== 'DHL' && editGogreenVenta) {
-      editGogreenVenta = 0;
-      editGogreenVentaDirty = true;
     }
   }
 
@@ -4452,7 +4440,6 @@
     // Misma regla que extras_json: la marca de tarifa +50 solo se persiste si salió de un
     // Recalcular de esta sesión. Editar el total a mano no puede cambiar de cuenta.
     if (editTarifa50Dirty) payload.tarifa_50 = editTarifa50;
-    if (editGogreenVentaDirty) payload.gogreen_venta = editGogreenVenta;
 
     // Valores previos para detectar qué cambió: la tarifa (país/courier) queda
     // desactualizada y hay que avisar; la fecha puede mover el envío a otro mes/solapa.
