@@ -66,7 +66,7 @@ router.post('/', async (req, res, next) => {
 router.patch('/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const { rol, ver_dashboard, editar_config, ver_salud, cerrar_mes, confirmar_pagos, ver_costos, activo, chofer, aviso_pickups_nuevos } = req.body || {};
+    const { rol, ver_dashboard, editar_config, ver_salud, cerrar_mes, confirmar_pagos, ver_costos, activo, chofer, aviso_pickups_nuevos, resumen_diario } = req.body || {};
     const campos = {};
 
     // App del celular (14/12/2026): qué chofer de pickups es y si recibe los pickups nuevos.
@@ -74,6 +74,11 @@ router.patch('/:id', async (req, res, next) => {
       if (chofer !== null && chofer !== '' && !RECOLECTORES.includes(chofer))
         return res.status(400).json({ error: `Chofer inválido. Valores permitidos: ${RECOLECTORES.join(', ')}` });
       campos.chofer = chofer || null;
+    }
+    if (resumen_diario !== undefined) {
+      if (![0, 1].includes(Number(resumen_diario)))
+        return res.status(400).json({ error: 'resumen_diario debe ser 0 o 1' });
+      campos.resumen_diario = Number(resumen_diario);
     }
     if (aviso_pickups_nuevos !== undefined) {
       if (![0, 1].includes(Number(aviso_pickups_nuevos)))

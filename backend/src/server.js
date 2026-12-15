@@ -163,6 +163,10 @@ server.on('listening', () => initDb()
       setTimeout(correrSalud, 3 * 60 * 1000);
       setInterval(correrSalud, 24 * 60 * 60 * 1000);
     }
+    // Resumen del día al celular (19:00, lunes a viernes). En los tests no corre.
+    if (process.env.RESUMEN_AUTO !== '0' && process.env.SALUD_AUTO !== '0') {
+      require('./services/resumen-diario.service').programar();
+    }
     listo = true;
     console.log(`Nova Express API en http://localhost:${config.port}`);
     console.log(`Base de datos: ${config.dbPath}`);

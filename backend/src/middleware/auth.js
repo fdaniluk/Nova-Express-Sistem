@@ -35,6 +35,7 @@ async function requireAuth(req, res, next) {
       // App del celular: para saber si a este usuario le corresponde activar avisos.
       chofer: session.chofer || null,
       aviso_pickups_nuevos: session.aviso_pickups_nuevos || 0,
+      resumen_diario: session.resumen_diario || 0,
     };
     next();
   } catch (err) {
