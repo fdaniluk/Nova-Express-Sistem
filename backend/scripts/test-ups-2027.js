@@ -78,16 +78,10 @@ check('valor por kilo Expedited expo 2027 zona 1 = 25,15 × 0,11 = 2,7665', C.UP
 check('valor por kilo Saver impo 2027 zona 1 = 38,85 × 0,25 = 9,7125', C.UPS_SI_PK_27[0] === 9.7125);
 check('Saver a España 40 kg = 244,55 + 8,5 × 6,65', cerca(flete('UPS_SAV', 'España', 'export', 40, '2026-12-20'), 244.55 + 8.5 * 6.65));
 
-console.log('\n5. Cotizador web: 7 % final en UPS desde el 20/12\n');
+console.log('\n5. Cotizador web: sigue la tabla del motor, sin 7 % propio (Felipe, 15/12)\n');
 {
-  const { gananciaUps2027 } = require('../src/services/cotizador-web.service');
-  check('antes del 20/12 la ganancia de UPS es la de Configuración', gananciaUps2027('UPS_EXP', 'export', 40, '2026-12-19') === 40 && gananciaUps2027('UPS_SAV', 'import', 40, '2026-12-19') === 40);
-  check('desde el 20/12: 40 % pasa a 41,32 % en expo y 42,67 % en impo', gananciaUps2027('UPS_EXP', 'export', 40, '2026-12-20') === 41.32 && gananciaUps2027('UPS_SAV', 'import', 40, '2026-12-20') === 42.67,
-    `${gananciaUps2027('UPS_EXP', 'export', 40, '2026-12-20')} / ${gananciaUps2027('UPS_SAV', 'import', 40, '2026-12-20')}`);
-  check('DHL no cambia nunca', gananciaUps2027('DHL', 'export', 40, '2026-12-20') === 40 && gananciaUps2027('DHL', 'import', 40, '2027-02-01') === 40);
-  const precio = (g, fecha) => C.cotizarServicio('UPS_SAV', { pais: 'Estados Unidos', tipo: 'export', pf: 10, fob: 0, fuelPct: 0, profitPct: g, bultosProc: [{ dims: [10, 10, 10], pr: 10, pf: 10 }], fecha }).conGan;
-  const antes = precio(gananciaUps2027('UPS_SAV', 'export', 40, '2026-12-19'), '2026-12-19'), desp = precio(gananciaUps2027('UPS_SAV', 'export', 40, '2026-12-20'), '2026-12-20');
-  check(`el flete que ve la web sube 7 %: ${antes.toFixed(2)} → ${desp.toFixed(2)}`, Math.abs(desp / antes - 1.07) < 0.0003, String(desp / antes));
+  const web = require('../src/services/cotizador-web.service');
+  check('el cotizador web no le suma nada propio a la ganancia de UPS', web.gananciaUps2027 === undefined);
 }
 
 console.log('\n' + '─'.repeat(60));
