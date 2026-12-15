@@ -1155,9 +1155,9 @@ async function detectarSaltos(clienteId, servicio, tipo = 'export') {
       const r = core.cotizarServicio('DHL', { pais: PAIS_DHL[zona], tipo: 'export', pf, fob: 0, fuelPct: 0, profitPct: 0, bultosProc: [{ dims: [10, 10, 10], pr: pf, pf }], contenido: 'paquete' });
       return r ? r.fleteBase : null;
     }
-    return servicio === 'UPS_SAVER'
-      ? core.getUPS(core.UPS_SE_LIQD, core.UPS_SE_PK, core.UPS_SE_MN, zona, pf)
-      : core.getUPS(core.UPS_E_LIQD, core.UPS_E_PK, core.UPS_E_MN, zona, pf);
+    // Tablas vigentes HOY (2026 o, desde el 20/12/2026, las de 2027): ver tablasUPS en el motor.
+    const t = core.tablasUPS(servicio === 'UPS_SAVER' ? 'S' : 'E', 'export');
+    return core.getUPS(t.liqd, t.pk, t.mn, zona, pf);
   };
   const r2 = (n) => Math.round(n * 100) / 100;
   const saltos = [];
