@@ -420,6 +420,13 @@ tr:hover td {
   flex: 1;
 }
 
+/* Módulos ocultos del menú (15/12/2026): Asistente (el chatbot) y Consultas no se usan
+   por ahora, así que se sacan de la vista hasta nuevo aviso. NO se borró nada: las
+   pantallas, los datos y el servidor siguen igual, y entrando por la dirección directa
+   se abren. Para volver a mostrarlos, borrar esta regla (o la línea del que se quiera). */
+.sidebar-nav a[href$="asistente.html"],
+.sidebar-nav a[href$="consultas.html"] { display: none !important; }
+
 .nav-item {
   display: flex;
   align-items: center;
