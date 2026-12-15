@@ -31,7 +31,6 @@ const cotizacionService = require('./cotizacion.service');
 const { calcularPesos, canonizarPais } = require('./calculos.service');
 const {
   cotizarServicio, ZONAS_DHL, ZONAS_UPS, ZONAS_UPS_I,
-  ups2027,
 } = require('../../../shared/cotizador/cotizador-core');
 
 const WHATSAPP = '+54 9 11 6500-2047';
@@ -153,14 +152,6 @@ function excedeMaximos(datos, pesoFacturable) {
  *   { estado:'consultar', motivo, interno }
  *   { estado:'no_disponible', motivo:'sin_fuel' }
  */
-// Ganancia que le toca a un servicio. Para UPS, desde que rige la tarifa 2027, la de
-// Configuración más lo que falta para que el precio quede 7 % arriba del de 2026.
-function gananciaUps2027(servicio, tipo, gananciaPct, fecha = null) {
-  if (!/^UPS/.test(String(servicio)) || !ups2027(fecha)) return gananciaPct;
-  const { nuevoPct } = require('./aumento-ups-2027.service');
-  return nuevoPct(gananciaPct, tipo === 'import' ? 'import' : 'export');
-}
-
 async function calcular(datos, gananciaPct) {
   const { pesoReal, pesoFacturable } = pesos(datos);
   const base = { peso_real: pesoReal, peso_facturable: pesoFacturable, ganancia_pct: gananciaPct, fuel_pct: null };
@@ -181,15 +172,10 @@ async function calcular(datos, gananciaPct) {
   let huboFuel = false;
   let fuelUsado = null;
   for (const servicio of SERVICIOS) {
-    // UPS 2027 (15/12/2026, Felipe): desde el 20/12/2026 el precio de UPS sube 7 % para todos,
-    // también acá. La tabla de UPS sube 6 % (expo) o 5 % (impo) y lo que falta va en la
-    // ganancia, igual que a los clientes (aumento-ups-2027.service). La "Ganancia cotizador
-    // web %" de Configuración no se toca: es una sola y también rige para DHL.
-    const gananciaServicio = gananciaUps2027(servicio, datos.tipo, gananciaPct);
     // La MISMA resolución que la oficina cuando cotiza sin cliente: ganancia a mano y
     // Fuel Nova (el que viene puesto en el desplegable del cotizador).
     const entrada = await cotizacionService.normalizarEntrada({
-      profitPct: gananciaServicio,
+      profitPct: gananciaPct,
       profitManual: true,
       fuenteFuel: 'nova',
       servicio,
@@ -211,7 +197,7 @@ async function calcular(datos, gananciaPct) {
       pf: pesoFacturable,
       fob: datos.valor,
       fuelPct: entrada.fuelPct,
-      profitPct: gananciaServicio,
+      profitPct: gananciaPct,
       bultosProc,
       zonaOverride: entrada.zona,
       contenido: 'paquete',
@@ -301,5 +287,5 @@ function respuestaError(motivo, mensaje, extra = {}) {
 
 module.exports = {
   WHATSAPP, WHATSAPP_LINK, SERVICIOS,
-  limites, paises, validar, calcular, respuestaConsultar, respuestaError, gananciaUps2027,
+  limites, paises, validar, calcular, respuestaConsultar, respuestaError,
 };
