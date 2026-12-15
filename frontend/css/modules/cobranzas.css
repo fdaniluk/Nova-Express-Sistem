@@ -365,3 +365,10 @@
   .pe-card { grid-template-columns: 1fr; }
   .pe-card-med { grid-template-columns: 1fr; }
 }
+
+/* Copia automática del GECOM (15/12/2026): una línea arriba de los totales. */
+.cob-gecom { display: flex; align-items: center; gap: .45rem; margin: 0 0 .75rem; font-size: .82rem; color: var(--color-muted); }
+.cob-gecom::before { content: ''; width: .55rem; height: .55rem; border-radius: 50%; background: #2e9e5b; flex: none; }
+.cob-gecom.es-prueba::before { background: #9aa3ad; }
+.cob-gecom.es-error { color: #a4372c; }
+.cob-gecom.es-error::before { background: #c9483b; }

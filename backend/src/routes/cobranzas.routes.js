@@ -31,4 +31,7 @@ router.post('/entrantes/:id/cliente', ctrl.clienteEntrante);
 router.post('/entrantes/:id/descartar', ctrl.descartarEntrante);
 router.post('/entrantes/:id/reabrir', ctrl.reabrirEntrante);
 
+// Copia automática del GECOM: cuándo fue la última y cómo salió (solo lectura).
+router.get('/gecom-estado', ctrl.gecomEstado);
+
 module.exports = router;

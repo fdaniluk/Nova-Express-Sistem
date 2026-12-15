@@ -30,6 +30,7 @@ const botRoutes = require('./bot');
 const botWebhookRoutes = require('./bot-webhook');
 const consultasRoutes = require('./consultas.routes');
 const pushRoutes = require('./push.routes');
+const gecomEspejoRoutes = require('./gecom-espejo.routes');
 const { requireAuth, requireDashboard, requireSalud, requireAdmin } = require('../middleware/auth');
 
 const router = Router();
@@ -45,6 +46,10 @@ router.use('/publico', publicoRoutes);
 // persona logueada: van sin sesión, con el secreto de cada canal, y un teléfono sin
 // vínculo activo no obtiene NADA (ver bot-canales.service.js).
 router.use('/bot/webhook', botWebhookRoutes);
+
+// La copia diaria del GECOM que manda la PC de la oficina (15/12/2026): sin sesión, con
+// su token, y lo único que acepta es un ZIP (ver gecom-espejo.routes.js).
+router.use('/integraciones/gecom', gecomEspejoRoutes);
 
 // A partir de acá todo requiere sesión válida
 router.use(requireAuth);

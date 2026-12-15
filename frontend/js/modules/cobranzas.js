@@ -52,6 +52,7 @@
   // ---------- Vista 1: saldos ----------
   async function cargarSaldos() {
     window.dispatchEvent(new CustomEvent('cob:saldos'));
+    cargarGecomEstado();
     const libro = $('f-libro').value;
     const tipo_cobro = $('f-tipo').value;
     const todos = $('f-todos').checked;
@@ -64,6 +65,31 @@
       showAlert(alertBox, e.message || 'No se pudieron cargar los saldos');
       $('tabla-saldos').innerHTML = '<tr><td colspan="8" class="empty">Error al cargar</td></tr>';
     }
+  }
+
+  // Copia automática del GECOM: cuándo se actualizaron los saldos por última vez. Si nunca
+  // corrió no se muestra nada; si la de hoy falló, se dice, con la fecha de la última buena.
+  async function cargarGecomEstado() {
+    const box = $('gecom-estado');
+    if (!box) return;
+    try {
+      const { ultima } = await api.cobranzas.gecomEstado();
+      if (!ultima || !ultima.cuando) return;
+      const cuando = (t) => (t ? `${formatDate(t.slice(0, 10))} a las ${t.slice(11, 16)}` : '');
+      box.classList.remove('hidden', 'es-error', 'es-prueba');
+      if (ultima.aplicado) {
+        box.textContent = `Saldos del GECOM actualizados el ${cuando(ultima.cuando)}.`
+          + (ultima.sin_identificar && ultima.sin_identificar.length ? ` Hay ${ultima.sin_identificar.length} cliente(s) del GECOM sin reconocer: ${ultima.sin_identificar.map((c) => c.nombre).join(', ')}.` : '');
+      } else if (ultima.ok) {
+        box.classList.add('es-prueba');
+        box.textContent = `Copia del GECOM en prueba: la del ${cuando(ultima.cuando)} cerró bien, todavía no se graba.`
+          + (ultima.ultima_aplicada ? ` Saldos actualizados por última vez el ${cuando(ultima.ultima_aplicada)}.` : '');
+      } else {
+        box.classList.add('es-error');
+        box.textContent = `La copia del GECOM del ${cuando(ultima.cuando)} no se pudo hacer: ${ultima.mensaje || 'error'}`
+          + (ultima.ultima_aplicada ? ` Los saldos son los del ${cuando(ultima.ultima_aplicada)}.` : '');
+      }
+    } catch (_) { /* si no se puede leer el estado, la pantalla sigue igual que siempre */ }
   }
 
   function renderResumen(rows) {

@@ -40,7 +40,9 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const CARPETA = path.resolve(process.cwd(), args.carpeta || '../scripts/gecom/out');
 const AGENDA_CSV = path.resolve(__dirname, '../../scripts/gecom/gecom_clientes.csv');
-const MAPA_CSV = path.resolve(__dirname, '../../scripts/gecom/gecom_mapa_clientes.csv');
+// El mapa apunta a ids de clientes de la base de producción: una prueba sobre una base nueva
+// lo cambia por GECOM_MAPA_CSV (o por un archivo que no existe) para no cruzar con ids ajenos.
+const MAPA_CSV = process.env.GECOM_MAPA_CSV || path.resolve(__dirname, '../../scripts/gecom/gecom_mapa_clientes.csv');
 const APLICAR = !!args.aplicar;
 
 function leerCsv(nombre) {

@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261214e">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261215a">
 </head>
 <body>
 <div class="app-layout">
@@ -150,6 +150,9 @@
           </div>
           <div id="bandeja-lista"></div>
         </section>
+
+        <!-- Copia automática del GECOM: solo aparece cuando ya corrió alguna vez. -->
+        <div class="cob-gecom hidden" id="gecom-estado"></div>
 
         <div class="cob-resumen">
           <div class="metric-card">
@@ -352,10 +355,10 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261110a"></script>
+<script src="../js/api.js?v=20261215a"></script>
 <script src="../js/main.js?v=20261214h"></script>
 <script src="/js/app-celular.js?v=20261215a"></script>
-<script src="../js/modules/cobranzas.js?v=20260924b"></script>
+<script src="../js/modules/cobranzas.js?v=20261215a"></script>
 <script src="../js/modules/cobranzas-pagos.js?v=20261214g"></script>
 </body>
 </html>

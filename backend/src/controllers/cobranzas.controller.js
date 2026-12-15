@@ -153,6 +153,8 @@ const sincronizarEntrantes = conError(async (req, res) => {
     throw e;
   }
 });
+// Copia automática del GECOM (15/12/2026): cuándo fue la última y cómo salió.
+const gecomEstado = conError(async (req, res) => { res.json(await require('../services/gecom-espejo.service').estado()); });
 const sugerenciaEntrante = conError(async (req, res) => { res.json(await entrantes.sugerencia(Number(req.params.id))); });
 const clienteEntrante = conError(async (req, res) => {
   res.json(await entrantes.asignarCliente(Number(req.params.id), Number((req.body || {}).cliente_id)));
@@ -166,4 +168,5 @@ module.exports = {
   saldos, pendientes, historial, crearComprobante, listarTC, guardarTC,
   cargarPago, bandejaPagos, obtenerPago, confirmarPago, eliminarPago, pagosCliente, adjunto,
   listarEntrantes, sincronizarEntrantes, sugerenciaEntrante, clienteEntrante, descartarEntrante, reabrirEntrante,
+  gecomEstado,
 };
