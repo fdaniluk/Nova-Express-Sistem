@@ -143,7 +143,10 @@ for (const c of CASOS) {
 
   const a = Math.round(motor.total * 100) / 100;
   const b = wrapper.precioBase;
-  const d = Math.round(desglose.total * 100) / 100;
+  // El camino 3 es la COMPRA. Desde el 15/12/2026 no lleva el GoGreen de DHL (DHL dejó de
+  // cobrarlo); lo que se le cobra al cliente queda aparte en gogreen_venta. La compra más
+  // ese GoGreen tiene que seguir dando lo mismo que los otros dos caminos.
+  const d = Math.round((desglose.total + (desglose.gogreen_venta || 0)) * 100) / 100;
   check(`${c.nombre}: los tres caminos dan ${a.toFixed(2)}`,
     Math.abs(a - b) <= 0.02 && Math.abs(a - d) <= 0.02,
     `motor ${a.toFixed(2)} · liquidador ${Number(b).toFixed(2)} · alta/Salidas ${d.toFixed(2)}`);
@@ -180,10 +183,12 @@ for (const servicio of ['DHL', 'UPS_EXP']) {
       ...comun, servicio, pesoFacturable: pf,
       bultos: [{ largo: b.l, ancho: b.a, alto: b.h, peso_real: b.pr }],
     });
+    // El backend calcula la COMPRA: sin el GoGreen de DHL, que va aparte (15/12/2026).
+    const backTotal = back ? back.total + (back.gogreen_venta || 0) : 0;
     check(`${servicio} · ${b.nombre}`,
-      front && back && Math.abs(front.total - back.total) <= 0.02,
+      front && back && Math.abs(front.total - backTotal) <= 0.02,
       front && back
-        ? `cotizador ${front.total.toFixed(2)} · backend ${back.total.toFixed(2)} · dif ${(front.total - back.total).toFixed(2)}`
+        ? `cotizador ${front.total.toFixed(2)} · backend ${backTotal.toFixed(2)} · dif ${(front.total - backTotal).toFixed(2)}`
         : 'una de las dos no cotizó');
   }
 }
@@ -241,11 +246,13 @@ console.log(`      vive en: ${resolutores.map(rel).join(', ') || '(no encontrado
 // el 01/10 y bultos irregulares UPS desde el 27/11). Se fija con FECHA para que no se mueva
 // solo con el calendario. Estados Unidos, expo, 38 kg reales, 75×48×84, FOB 2000, fuel 39,5,
 // profit 0, fecha 2026-12-14.
+// 15/12/2026: el DHL pasó de 588,89 a 559,86. Sin GoGreen en la compra, a EE. UU. (zona 3)
+// arriba de 50 kg la cuenta de siempre es más barata que la +50 y el motor elige esa.
 console.log('\n6. Caso canónico\n');
 const calc = require(path.join(RAIZ, 'backend', 'src', 'services', 'calculos.service.js'));
 const BULTO_CAN = [{ peso_real: 38, largo: 75, ancho: 48, alto: 84 }];
 const pfCan = calc.calcularPesos(38, BULTO_CAN).pesoFacturable;
-for (const [svc, esperado] of [['DHL', 588.89], ['UPS_EXP', 511.87], ['UPS_SAV', 531.99]]) {
+for (const [svc, esperado] of [['DHL', 559.86], ['UPS_EXP', 511.87], ['UPS_SAV', 531.99]]) {
   const r = calc.cotizarEnvio({ pais: 'Estados Unidos', tipo: 'export', servicio: svc, pesoFacturable: pfCan,
     fob: 2000, fuelPct: 39.5, profitPct: 0, bultos: BULTO_CAN, fecha: '2026-12-14' });
   check(`canónico ${svc} = ${esperado}`, r && r.precioFinal === esperado, `dio ${r && r.precioFinal}`);
