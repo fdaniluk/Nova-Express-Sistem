@@ -5,7 +5,7 @@
  * La oficina sigue cargando recibos y facturas en el GECOM. Mientras eso sea así, los saldos
  * del sistema solo sirven si se parecen a los del GECOM, y la última importación era del
  * 22/09: a mano, con los archivos copiados por Felipe. Esto la vuelve automática. La PC de la
- * oficina manda cada día un ZIP con los archivos del GECOM (scripts/gecom/oficina/) y acá se
+ * oficina manda cada día un ZIP con los archivos del GECOM (frontend/descargas/gecom/) y acá se
  * importan con el importador de siempre (backend/scripts/importar-gecom.js), que se puede
  * correr todas las veces que haga falta sin duplicar nada.
  *

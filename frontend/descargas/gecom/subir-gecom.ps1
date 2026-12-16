@@ -1,19 +1,20 @@
+# Este archivo va SOLO con caracteres ASCII (sin acentos): PowerShell 5 lee mal los acentos de un .ps1 bajado de internet.
 <#
-subir-gecom.ps1 — copia diaria del GECOM al sistema de Nova (15/12/2026).
+subir-gecom.ps1 - copia diaria del GECOM al sistema de Nova (15/12/2026).
 
-QUÉ HACE
+QUE HACE
   Copia los archivos de cuenta corriente del GECOM a una carpeta temporal de ESTA PC, los
   comprime y los manda al sistema. SOLO LEE la carpeta del GECOM: no escribe, no borra y no
-  cambia nada ahí. Si el GECOM está abierto, no molesta.
+  cambia nada ahi. Si el GECOM esta abierto, no molesta.
 
-CÓMO SE USA
+COMO SE USA
   Lo corre sola la tarea programada que deja instalar-tarea.ps1. A mano, para probar:
       powershell -ExecutionPolicy Bypass -File subir-gecom.ps1
 
-  Lee su configuración de gecom-config.json, al lado de este archivo:
+  Lee su configuracion de gecom-config.json, al lado de este archivo:
       { "carpeta": "\\\\servidor\\gecom\\nova2026", "url": "https://.../api/integraciones/gecom", "token": "..." }
 
-  Deja lo que pasó en gecom-subida.log (se queda con las últimas 200 líneas).
+  Deja lo que paso en gecom-subida.log (se queda con las ultimas 200 lineas).
 #>
 $ErrorActionPreference = 'Stop'
 $aca = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -30,13 +31,13 @@ try {
   $carpeta = $cfg.carpeta.TrimEnd('\')
   if (-not (Test-Path $carpeta)) { throw "No se puede abrir la carpeta del GECOM: $carpeta" }
 
-  # El GECOM abre una base nueva cada año (nova2026, nova2027...). Si al lado de la carpeta
-  # configurada hay una de un año más nuevo que ya tiene datos, se usa esa.
+  # El GECOM abre una base nueva cada ano (nova2026, nova2027...). Si al lado de la carpeta
+  # configurada hay una de un ano mas nuevo que ya tiene datos, se usa esa.
   $nombre = Split-Path $carpeta -Leaf
   if ($nombre -match '^(.*?)(20\d\d)$') {
     $prefijo = $Matches[1]; $anio = [int]$Matches[2]; $padre = Split-Path $carpeta -Parent
-    $nuevas = Get-ChildItem $padre -Directory | Where-Object { $_.Name -match ('^' + [regex]::Escape($prefijo) + '(20\d\d)$') -and [int]$Matches[1] -gt $anio -and (Test-Path (Join-Path $_.FullName 'cuenta.fac')) } | Sort-Object Name
-    if ($nuevas) { $carpeta = $nuevas[-1].FullName; Anotar "Hay una base más nueva: se usa $carpeta" }
+    $nuevas = @(Get-ChildItem $padre -Directory | Where-Object { $_.Name -match ('^' + [regex]::Escape($prefijo) + '(20\d\d)$') -and [int]$Matches[1] -gt $anio -and (Test-Path (Join-Path $_.FullName 'cuenta.fac')) } | Sort-Object Name)
+    if ($nuevas.Count -gt 0) { $carpeta = $nuevas[-1].FullName; Anotar "Hay una base mas nueva: se usa $carpeta" }
   }
 
   $tmp = Join-Path $env:TEMP ('gecom-nova-' + [guid]::NewGuid().ToString('N'))
@@ -46,7 +47,7 @@ try {
   foreach ($patron in 'ac1h????.fac', 'ac1d????.fac', 'cuenta.fac', 'compensa.fac', 'agenda.fac', 'zdtablacampo.dat') {
     foreach ($f in Get-ChildItem -Path $carpeta -Filter $patron -File) { Copy-Item $f.FullName -Destination $datos; $n++ }
   }
-  if ($n -eq 0 -or -not (Test-Path (Join-Path $datos 'cuenta.fac'))) { throw "En $carpeta no están los archivos del GECOM (cuenta.fac, ac1h....fac). ¿Es la carpeta correcta?" }
+  if ($n -eq 0 -or -not (Test-Path (Join-Path $datos 'cuenta.fac'))) { throw "En $carpeta no estan los archivos del GECOM (cuenta.fac, ac1h....fac). Es la carpeta correcta?" }
 
   $zip = Join-Path $tmp 'gecom.zip'
   Compress-Archive -Path (Join-Path $datos '*') -DestinationPath $zip -CompressionLevel Optimal
