@@ -110,7 +110,8 @@ async function main() {
     if (porAgenda.has(ag)) return porAgenda.get(ag);
     if (creados.has(ag)) return creados.get(ag);
     if (!(m && m.accion === 'crear')) {
-      if (a && a.cuit && a.cuit.length >= 10 && porCuit.has(a.cuit)) return porCuit.get(a.cuit);
+      // Un CUIT de relleno (1111111111) lo comparten cuentas que no tienen nada que ver.
+      if (a && a.cuit && a.cuit.length >= 10 && !/^(\d)\1+$/.test(a.cuit) && porCuit.has(a.cuit)) return porCuit.get(a.cuit);
       if (a && porNombre.has(normNombre(a.nombre))) return porNombre.get(normNombre(a.nombre));
     }
     if (!a) return null;
@@ -379,6 +380,12 @@ async function main() {
       const col = f.libro === 'CF' ? 'gecom_agenda_cf' : 'gecom_agenda_sf';
       await db.prepare(`UPDATE clientes SET ${col} = ? WHERE id = ? AND (${col} IS NULL OR ${col} = '')`).run(f.gecom_agenda, f.cliente_id);
     }
+    // Lo viejo de una agenda (comprobantes que ya no vienen del GECOM) sigue a su agenda cuando
+    // el mapa la manda a otro cliente; si no, quedaría un cliente fantasma con un anulado.
+    for (const ag of agendasUsadas) {
+      const f = filas.find((x) => x.gecom_agenda === ag);
+      await db.prepare("UPDATE cc_comprobantes SET cliente_id = ? WHERE origen = 'gecom' AND gecom_agenda = ? AND cliente_id != ?").run(f.cliente_id, ag, f.cliente_id);
+    }
     // Clientes que una corrida anterior creó desde el GECOM y que el mapa ahora manda a otro
     // cliente: quedaron vacíos (sin envíos, liquidaciones ni comprobantes) → se borran.
     const huerfanos = await db.prepare(`
@@ -393,6 +400,8 @@ async function main() {
       const ag = agendasUsadas.find((x) => x === (clientes.find((c) => c.id === h.id) || {}).gecom_agenda_cf || x === (clientes.find((c) => c.id === h.id) || {}).gecom_agenda_sf);
       const m = ag ? mapa.get(ag) : null;
       if (!m || m.accion !== 'usar' || m.cliente_id === h.id) continue;
+      // Los envíos históricos que tenía a su nombre pasan al cliente verdadero.
+      await db.prepare('UPDATE envios_historicos SET cliente_id = ? WHERE cliente_id = ?').run(m.cliente_id, h.id);
       await db.prepare('DELETE FROM clientes_razones_sociales WHERE cliente_id = ?').run(h.id);
       await db.prepare('DELETE FROM clientes WHERE id = ?').run(h.id);
       console.log(`  cliente vacío borrado: #${h.id} ${h.nombre} (su agenda ahora va al cliente ${m.cliente_id})`);
