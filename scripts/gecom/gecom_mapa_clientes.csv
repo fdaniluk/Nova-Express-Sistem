@@ -186,3 +186,7 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000353;MODRI SRL;30718165233;usar;112;Modri Srl;cruce por CUIT;89.13
 00000354;SILVESTRE;20444477831;usar;110;;cruce por nombre revisado;2260.79
 00000355;FLORENCIA SCOTTI;27232589138;usar;123;Florencia Ceramicas;confirmado por Felipe 22/09;0.0
+00000357;INTERALMAR S.A.;30714314587;usar;225;INTERALMAR SA;cruce por nombre (16/12);
+00000358;GIANASTACIO CAÑAS;20127851779;usar;3;GIANNASTACIO;cuenta aparte del mismo cliente por otro servicio sin factura (Felipe, 16/12);
+00000360;GOMEZ FERNANDO ALBERTO;20141818539;usar;43;Fernando Gomez;cruce por nombre (16/12);
+00000370;JUAN MARTIN GUTIERREZ TOOMEY;20304484994;usar;245;JUAN MARTIN G. TOOMEY;cruce por nombre (16/12);
