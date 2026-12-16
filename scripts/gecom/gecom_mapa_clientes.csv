@@ -53,7 +53,7 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000112;ALFREDO AUBONE;55000002126;usar;116;AUBONE;cruce por nombre revisado;0.0
 00000113;BERNARDO;2329490647;usar;24;BERNARDO;mismo nombre;-12.96
 00000119;ISABEL ZAPATOS;258382323;usar;66;ISABEL ZAPATOS;mismo nombre;0
-00000122;BESTING LTD;50000004267;crear;;;no existe en el sistema: se crea;0.0
+00000122;BESTING LTD;50000004267;usar;78;BESTING LTD;mismo nombre y CUIT (16/12);0.0
 00000132;ERNESTO FECCHINO;20316411992;usar;9;CAVALIER;cruce por CUIT;5630.57
 00000136;CHIFFONS SRL JUAN CRUZ;30708549122;usar;8;CHIFFONS SRL;cruce por CUIT;1097.17
 00000138;GLOBAL EXPRESS;33706038979;crear;;;no existe en el sistema: se crea;0
@@ -130,7 +130,7 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000294;SANTIAGO PASI;20389929132;crear;;;no existe en el sistema: se crea;0
 00000295;REED SRL;30712219900;crear;;;no existe en el sistema: se crea;2810543.03
 00000296;EXPORTALO GUSTAVO OLPARTS;23266919069;usar;27;Gustavo Olguin/Olparts;cruce por nombre revisado;150.03
-00000297;EXPORTALO CHICO;20339886386;crear;;;no existe en el sistema: se crea;0.0
+00000297;EXPORTALO CHICO;20339886386;usar;65;EXPORTALO CHICHO;mismo nombre y mismos importes (16/12);0.0
 00000298;TYD ELECTRICA SRL;30709183253;usar;121;TyD ELECTRICA;mismo nombre;0
 00000299;EXPORTALO NUDA;27392449693;usar;14;Nuda;cruce por CUIT;0
 00000300;EXPORTALO OTRA ONDA SRL;30714829935;usar;22;OTRA ONDA SR;cruce por CUIT;0
@@ -175,12 +175,12 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000341;EXPORTALO MARCELO ESTENGURT;20244091572;crear;;;Estengurt: NO es Vierheller (Felipe 22/09);0
 00000342;EXPORTALO CAMMAROTTA SILVINA;27264793527;usar;19;Silvina Inés Cammarotta;cruce por CUIT;0
 00000343;PUGIL PROFESSIONAL BOXING;1111111111;usar;20;PUGIL PROFESSIONAL BOXING;mismo nombre;0.0
-00000344;EXPORTALO BATTLO;27372041124;usar;91;CHINI;cruce por CUIT;1173.8
+00000344;EXPORTALO BATTLO;27372041124;usar;23;Battlo;mismo CUIT y mismos importes (16/12);1173.8
 00000345;GUATES CARPINCHOS;30691655713;crear;;;no existe en el sistema: se crea;0
 00000346;EXPORTALO LEONARDO VINALS;20292788747;usar;71;EXPORTALO Leonardo Gaston Viñas;cruce por nombre revisado;0
 00000347;SERGIO GALLARDO;27247165601;usar;90;SERGIO GALLARDO;mismo nombre;0
 00000348;EXPORTALO MARIN SOUBIATE;20242208464;usar;85;Martin Soubiate;cruce por nombre revisado;0
-00000350;EXPORTALO BATTLO-CHINI;27372041124;usar;91;CHINI;cruce por CUIT;0.0
+00000350;EXPORTALO BATTLO-CHINI;27372041124;usar;92;Chini/Battlo;mismo nombre y mismos importes (16/12);0.0
 00000351;MICHELANGELLO S.A.;30708759003;crear;;;no existe en el sistema: se crea;0.0
 00000352;AE LEATHER;30719007119;crear;;;AE Leather: tercero al que Sipecsa pidió facturar (Felipe 22/09);0.0
 00000353;MODRI SRL;30718165233;usar;112;Modri Srl;cruce por CUIT;89.13
