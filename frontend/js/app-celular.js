@@ -16,6 +16,37 @@
 
   var registro = navigator.serviceWorker.register('/sw.js').catch(function () { return null; });
 
+  // Tocar un aviso (16/12/2026): el service worker dice a dónde ir de dos maneras, porque
+  // en iPhone no puede mover la ventana él mismo. (1) Un mensaje a la página abierta.
+  // (2) El destino anotado, por si la app arrancó en otra pantalla: vale 30 segundos.
+  function irA(url) {
+    try {
+      var d = new URL(url, location.origin);
+      if (d.origin !== location.origin) return;
+      if (d.pathname + d.search !== location.pathname + location.search) location.href = d.href;
+    } catch (e) { /* destino roto: no se hace nada */ }
+  }
+  function tomarDestino() {
+    if (!('caches' in window)) return;
+    caches.open('nova-destino-v1').then(function (c) {
+      return c.match('/__destino').then(function (r) {
+        if (!r) return null;
+        return r.json().then(function (j) { return c.delete('/__destino').then(function () { return j; }); });
+      });
+    }).then(function (j) {
+      if (j && j.url && Date.now() - j.t < 30000) irA(j.url);
+    }).catch(function () {});
+  }
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    if (e.data && e.data.tipo === 'nova-ir' && e.data.url) {
+      if ('caches' in window) caches.open('nova-destino-v1').then(function (c) { return c.delete('/__destino'); }).catch(function () {});
+      irA(e.data.url);
+    }
+  });
+  tomarDestino();
+  // Al volver a la app desde el aviso (estaba en segundo plano).
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) tomarDestino(); });
+
   var ua = navigator.userAgent || '';
   var esIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

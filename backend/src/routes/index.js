@@ -77,6 +77,19 @@ router.use('/configuracion', configuracionRoutes);
 router.use('/pickups', pickupsRoutes);
 // Avisos al celular (app instalable, 14/12/2026).
 router.use('/push', pushRoutes);
+// Pantalla "Resumen del día" (16/12/2026): los números del Dashboard de un solo día. La ve
+// quien ve el Dashboard, un admin, o quien recibe el resumen por aviso.
+router.get('/resumen-dia', async (req, res, next) => {
+  try {
+    const u = req.usuario;
+    if (u.rol !== 'admin' && u.ver_dashboard !== 1 && u.resumen_diario !== 1) {
+      return res.status(403).json({ error: 'No tenés permiso para ver el resumen del día' });
+    }
+    const hoy = require('../utils/fecha').hoyLocal();
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(req.query.fecha || '') ? req.query.fecha : hoy;
+    res.json({ hoy, ...(await require('../services/resumen-diario.service').pantalla(fecha)) });
+  } catch (e) { next(e); }
+});
 router.use('/operaciones', operacionesRoutes);
 router.use('/tracking', trackingRoutes);
 router.use('/facturas', facturasRoutes);

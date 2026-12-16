@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resumen del día – Nova Express</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logos/isotipo.svg">
+  <!-- App del celular (14/12/2026): instalable con el ícono de Nova y a pantalla completa. -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2A3661">
+  <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nova">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <!-- Cambio de módulo sin salto (03/11/2026): el opt-in a las view transitions va acá,
+       inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link rel="stylesheet" href="../css/main.css?v=20261215a">
+  <link rel="stylesheet" href="../css/modules/resumen-dia.css?v=20261216a">
+</head>
+<body>
+<div class="app-layout">
+
+  <aside class="sidebar">
+    <a class="sidebar-brand" href="../index.html">
+      <span class="sidebar-logo"><img src="/assets/logos/isotipo.svg" alt="Nova Express"></span>
+      <svg class="sidebar-wordmark" viewBox="0 0 4200 1784" role="img" aria-label="Nova Express"><use href="/assets/logos/nova-sobre-azul.svg?v=20261214h#logo"/></svg>
+    </a>
+    <nav class="sidebar-nav">
+      <a href="../index.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
+        <span>Dashboard</span>
+      </a>
+      <a href="clientes.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <span>Clientes</span>
+      </a>
+      <a href="envios.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+        <span>Envíos</span>
+      </a>
+      <a href="guias.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="10" y1="8" x2="10" y2="16"/><line x1="13" y1="8" x2="13" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg></span>
+        <span>Guías</span>
+      </a>
+      <a href="salidas.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/><line x1="17" y1="18" x2="22" y2="18"/><polyline points="19 15 22 18 19 21"/></svg></span>
+        <span>Salidas</span>
+      </a>
+      <a href="liquidaciones.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+        <span>Liquidaciones</span>
+      </a>
+      <a href="cobranzas.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg></span>
+        <span>Cobranzas</span>
+      </a>
+      <a href="comisiones.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="18"/></svg></span>
+        <span>Comisiones</span>
+      </a>
+      <a href="puntos-venta.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/><line x1="3" y1="9" x2="21" y2="9"/></svg></span>
+        <span>Puntos de venta</span>
+      </a>
+      <a href="cobros-pickup.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+        <span>Cobros en pickup</span>
+      </a>
+      <a href="costos.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg></span>
+        <span>Costos</span>
+      </a>
+      <a href="cotizador.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+        <span>Cotizador</span>
+      </a>
+      <a href="asistente.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <span>Asistente</span>
+      </a>
+      <a href="consultas.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 10h8M8 14h5"/><path d="M21 12a9 9 0 0 1-13.4 7.8L3 21l1.2-4.6A9 9 0 1 1 21 12z"/></svg></span>
+        <span>Consultas</span>
+      </a>
+      <a href="pickups.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        <span>Pickups</span>
+      </a>
+      <a href="operaciones.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1" ry="1"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <span>Operaciones</span>
+      </a>
+      <a href="facturas.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></span>
+        <span>Facturas</span>
+      </a>
+      <a href="usuarios.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></span>
+        <span>Usuarios</span>
+      </a>
+      <a href="configuracion.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+        <span>Configuración</span>
+      </a>
+      <a href="salud.html" class="nav-item">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
+        <span>Salud</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item nav-logout" id="btn-logout">
+        <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+        <span>Cerrar sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="page-content">
+
+    <!-- Resumen del día (16/12/2026): lo que dice el aviso de las 19:00 y un poco más. -->
+    <div class="page-header rd-header">
+      <h1>Resumen del día</h1>
+      <div class="rd-nav">
+        <button type="button" class="rd-flecha" id="rd-ant" aria-label="Día anterior">‹</button>
+        <button type="button" class="rd-fecha" id="rd-fecha-btn"><span id="rd-fecha-txt">—</span></button>
+        <input type="date" id="rd-fecha" class="rd-fecha-input" aria-label="Elegir día">
+        <button type="button" class="rd-flecha" id="rd-sig" aria-label="Día siguiente">›</button>
+      </div>
+    </div>
+
+    <div id="alert-box"></div>
+
+    <main class="rd" id="rd" hidden>
+      <section class="rd-bloque">
+        <h2 class="rd-titulo">Pickups</h2>
+        <div class="rd-tarjetas rd-tarjetas-4">
+          <div class="rd-tarjeta"><span class="rd-num" id="rd-pk-total">0</span><span class="rd-lbl">pickups</span></div>
+          <div class="rd-tarjeta"><span class="rd-num" id="rd-pk-lev">0</span><span class="rd-lbl">levantados</span></div>
+          <div class="rd-tarjeta"><span class="rd-num" id="rd-pk-dep">0</span><span class="rd-lbl">en depósito</span></div>
+          <div class="rd-tarjeta" id="rd-pk-pend-caja"><span class="rd-num" id="rd-pk-pend">0</span><span class="rd-lbl">pendientes</span></div>
+        </div>
+      </section>
+
+      <section class="rd-bloque">
+        <h2 class="rd-titulo">Envíos del día</h2>
+        <div class="rd-tarjetas rd-tarjetas-2">
+          <div class="rd-tarjeta"><span class="rd-num" id="rd-envios">0</span><span class="rd-lbl">envíos</span></div>
+          <div class="rd-tarjeta"><span class="rd-num" id="rd-kg">0</span><span class="rd-lbl">kilos</span></div>
+        </div>
+        <p class="rd-nota" id="rd-sin-precio" hidden></p>
+      </section>
+
+      <section class="rd-bloque">
+        <h2 class="rd-titulo">Valor del kilo</h2>
+        <div class="rd-tarjetas rd-tarjetas-3">
+          <div class="rd-tarjeta"><span class="rd-num rd-num-plata" id="rd-compra-kg">—</span><span class="rd-lbl">compra</span></div>
+          <div class="rd-tarjeta"><span class="rd-num rd-num-plata" id="rd-venta-kg">—</span><span class="rd-lbl">venta</span></div>
+          <div class="rd-tarjeta rd-tarjeta-fuerte"><span class="rd-num rd-num-plata" id="rd-dejo-kg">—</span><span class="rd-lbl">dejó</span></div>
+        </div>
+        <table class="rd-tabla">
+          <thead><tr><th></th><th>Hoy</th><th id="rd-mes-th">Mes</th></tr></thead>
+          <tbody>
+            <tr><td>Envíos</td><td id="rd-t-env-d"></td><td id="rd-t-env-m"></td></tr>
+            <tr><td>Kilos</td><td id="rd-t-kg-d"></td><td id="rd-t-kg-m"></td></tr>
+            <tr><td>Compra por kilo</td><td id="rd-t-ck-d"></td><td id="rd-t-ck-m"></td></tr>
+            <tr><td>Venta por kilo</td><td id="rd-t-vk-d"></td><td id="rd-t-vk-m"></td></tr>
+            <tr><td>Dejó por kilo</td><td id="rd-t-dk-d"></td><td id="rd-t-dk-m"></td></tr>
+            <tr><td>Venta</td><td id="rd-t-v-d"></td><td id="rd-t-v-m"></td></tr>
+            <tr class="rd-fila-total"><td>Dejó</td><td id="rd-t-d-d"></td><td id="rd-t-d-m"></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="rd-bloque" id="rd-clientes-bloque">
+        <h2 class="rd-titulo">Clientes del día</h2>
+        <table class="rd-tabla rd-tabla-clientes">
+          <thead><tr><th>Cliente</th><th>Envíos</th><th>Kilos</th><th>Venta</th></tr></thead>
+          <tbody id="rd-clientes"></tbody>
+        </table>
+      </section>
+
+      <section class="rd-bloque" id="rd-lista-bloque">
+        <h2 class="rd-titulo">Pickups uno por uno</h2>
+        <ul class="rd-lista" id="rd-lista"></ul>
+      </section>
+
+      <p class="rd-pie">Los números de envíos y plata son los mismos del Dashboard.</p>
+    </main>
+
+  </div>
+</div>
+
+<script src="/js/auth-guard.js?v=20261201a"></script>
+<script src="../js/api.js?v=20261110a"></script>
+<script src="../js/main.js?v=20261214h"></script>
+<script src="/js/app-celular.js?v=20261216a"></script>
+<script src="../js/modules/resumen-dia.js?v=20261216a"></script>
+</body>
+</html>
