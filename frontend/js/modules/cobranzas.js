@@ -44,6 +44,7 @@
 
   // ---------- estado ----------
   let filas = [];
+  let modoPlazos = false;   // carga rápida de plazos: la columna Estado es un casillero
   let clienteActual = null;
   let libroHist = 'CF';
   let plazoActual = 0;      // plazo de pago del cliente abierto (0 = sin plazo)
@@ -159,7 +160,7 @@
         <td class="num">${monto(r.saldo_sf, 'USD')}${r.a_favor_sf > 0.005 ? `<div class="cob-favor">a favor ${money(r.a_favor_sf, 'USD')}</div>` : ''}</td>
         <td class="num">${r.abiertos || '<span class="cob-cero">—</span>'}</td>
         <td>${r.fecha_mas_vieja ? `${formatDate(r.fecha_mas_vieja)} <span class="cliente-sub">(${r.antiguedad_dias} días)</span>` : '<span class="cob-cero">—</span>'}</td>
-        <td>${estadoBadge(r)}</td>
+        <td>${modoPlazos ? `<label class="pl-celda"><input type="number" class="pl-input" min="0" max="365" step="1" value="${tienePlazo(r) ? Number(r.plazo_pago_dias) : ''}" data-plazo="${r.cliente_id}" aria-label="Plazo de pago de ${esc(r.cliente)} en días"> días</label>` : estadoBadge(r)}</td>
         <td>${r.ultimo_reclamo ? esc(formatDate(r.ultimo_reclamo.slice(0, 10)) + r.ultimo_reclamo.slice(10)) : '<span class="cob-cero">nunca</span>'}${r.promesa_pago && r.abiertos > 0 ? `<span class="cob-promesa${r.promesa_pago < hoyLocal() ? ' vencida' : ''}">${r.promesa_pago < hoyLocal() ? 'prometió pagar el' : 'promete pagar el'} ${formatDate(r.promesa_pago)}</span>` : ''}</td>
         <td class="cob-ver"><button class="cob-ver-btn">Ver cuenta <span>›</span></button></td>
       </tr>`).join('');
@@ -279,8 +280,57 @@
 
   // ---------- eventos ----------
   ['f-libro', 'f-tipo', 'f-todos'].forEach((id) => $(id).addEventListener('change', cargarSaldos));
-  ['f-buscar', 'f-orden', 'f-vencidos'].forEach((id) => $(id).addEventListener('input', renderTabla));
+  ['f-buscar', 'f-orden', 'f-vencidos'].forEach((id) => $(id).addEventListener('input', () => { renderTabla(); if (modoPlazos) contarSinPlazo(); }));
+  // ---------- Carga rápida de plazos de pago (16/12/2026) ----------
+  function contarSinPlazo() { $('pl-cuantos').textContent = filasVisibles().filter((r) => !tienePlazo(r)).length; }
+  function ponerModoPlazos(ver) {
+    modoPlazos = ver;
+    $('pl-barra').classList.toggle('hidden', !ver);
+    $('pl-abrir').classList.toggle('hidden', ver);
+    $('pl-aviso').textContent = '';
+    if (ver) { contarSinPlazo(); renderTabla(); } else cargarSaldos(); // al salir se recalcula quién está vencido
+  }
+  async function guardarPlazo(input) {
+    const id = Number(input.dataset.plazo);
+    const txt = input.value.trim();
+    const dias = txt === '' ? null : Number(txt);
+    input.classList.remove('guardado', 'error');
+    if (dias !== null && (!Number.isInteger(dias) || dias < 0 || dias > 365)) { input.classList.add('error'); $('pl-aviso').textContent = 'El plazo va en días enteros, de 0 a 365.'; return; }
+    try {
+      await api.cobranzas.guardarPlazos([{ cliente_id: id, dias }]);
+      const r = filas.find((x) => Number(x.cliente_id) === id);
+      if (r) r.plazo_pago_dias = dias || null;
+      input.classList.add('guardado'); $('pl-aviso').textContent = '';
+      contarSinPlazo();
+    } catch (e) { input.classList.add('error'); $('pl-aviso').textContent = e.message || 'No se pudo guardar'; }
+  }
+  $('pl-abrir').addEventListener('click', () => ponerModoPlazos(true));
+  $('pl-listo').addEventListener('click', () => ponerModoPlazos(false));
+  $('tabla-saldos').addEventListener('change', (e) => { if (e.target.matches('.pl-input')) guardarPlazo(e.target); });
+  $('pl-aplicar').addEventListener('click', async () => {
+    const dias = Number($('pl-dias').value);
+    const sin = filasVisibles().filter((r) => !tienePlazo(r));
+    if (!Number.isInteger(dias) || dias < 1 || dias > 365) { $('pl-aviso').textContent = 'Poné los días (de 1 a 365).'; return; }
+    if (!sin.length) { $('pl-aviso').textContent = 'En esta lista todos tienen plazo.'; return; }
+    const btn = $('pl-aplicar');
+    // Dos toques: el primero avisa a cuántos clientes les cambia, el segundo lo hace.
+    if (btn.dataset.confirmar !== String(dias) + ':' + sin.length) {
+      btn.dataset.confirmar = String(dias) + ':' + sin.length;
+      btn.textContent = `Confirmar: ${dias} días a ${sin.length} clientes`;
+      setTimeout(() => { btn.textContent = 'Aplicar'; delete btn.dataset.confirmar; }, 6000);
+      return;
+    }
+    delete btn.dataset.confirmar; btn.textContent = 'Aplicar'; btn.disabled = true;
+    try {
+      await api.cobranzas.guardarPlazos(sin.map((r) => ({ cliente_id: r.cliente_id, dias })));
+      sin.forEach((r) => { r.plazo_pago_dias = dias; });
+      $('pl-aviso').textContent = '';
+      renderTabla(); contarSinPlazo();
+    } catch (e) { $('pl-aviso').textContent = e.message || 'No se pudo guardar'; } finally { btn.disabled = false; }
+  });
+
   $('tabla-saldos').addEventListener('click', (e) => {
+    if (e.target.closest('.pl-celda')) return;   // tocar el casillero del plazo no abre la cuenta
     const tr = e.target.closest('tr.fila-cliente');
     if (tr) abrirFicha(tr.dataset.id);
   });

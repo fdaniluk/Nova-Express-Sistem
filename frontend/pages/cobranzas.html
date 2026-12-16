@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261216b">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261216c">
 </head>
 <body>
 <div class="app-layout">
@@ -214,6 +214,17 @@
           </select>
           <label class="cob-toggle"><input type="checkbox" id="f-vencidos"><span>Solo vencidos</span></label>
           <label class="cob-toggle"><input type="checkbox" id="f-todos"><span>Incluir sin saldo</span></label>
+          <button class="btn btn-secondary btn-sm" id="pl-abrir" type="button">Cargar plazos de pago</button>
+        </div>
+
+        <!-- Carga rápida de plazos (16/12/2026): la columna Estado se vuelve un casillero por cliente. -->
+        <div class="pl-barra hidden" id="pl-barra">
+          <div class="pl-texto"><b>Cargando plazos de pago.</b> Escribí los días en cada cliente (ej. 30) y se guarda solo. Vacío = sin plazo. <span id="pl-aviso"></span></div>
+          <div class="pl-todos">
+            <span>Poner</span><input type="number" id="pl-dias" min="1" max="365" step="1" value="30" aria-label="Días"><span>días a los <b id="pl-cuantos">0</b> de esta lista que no tienen plazo</span>
+            <button class="btn btn-secondary btn-sm" id="pl-aplicar" type="button">Aplicar</button>
+            <button class="btn btn-primary btn-sm" id="pl-listo" type="button">Listo</button>
+          </div>
         </div>
 
         <div class="card">
@@ -401,10 +412,10 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261216a"></script>
+<script src="../js/api.js?v=20261216c"></script>
 <script src="../js/main.js?v=20261214h"></script>
 <script src="/js/app-celular.js?v=20261215a"></script>
-<script src="../js/modules/cobranzas.js?v=20261216b"></script>
+<script src="../js/modules/cobranzas.js?v=20261216c"></script>
 <script src="../js/modules/cobranzas-pagos.js?v=20261214g"></script>
 <script src="../js/modules/cobranzas-reclamos.js?v=20261216a"></script>
 </body>

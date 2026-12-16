@@ -153,6 +153,9 @@ const sincronizarEntrantes = conError(async (req, res) => {
     throw e;
   }
 });
+// Plazos de pago de varios clientes a la vez (16/12/2026).
+const guardarPlazos = conError(async (req, res) => { res.json(await cc.guardarPlazos((req.body || {}).plazos)); });
+
 // Reclamos de cobranza (16/12/2026): la memoria de cuándo y cómo se le reclamó a un cliente.
 const listarReclamos = conError(async (req, res) => { res.json({ reclamos: await cc.listarReclamos(Number(req.params.id)) }); });
 const crearReclamo = conError(async (req, res) => {
@@ -181,5 +184,5 @@ module.exports = {
   saldos, pendientes, historial, crearComprobante, listarTC, guardarTC,
   cargarPago, bandejaPagos, obtenerPago, confirmarPago, eliminarPago, pagosCliente, adjunto,
   listarEntrantes, sincronizarEntrantes, sugerenciaEntrante, clienteEntrante, descartarEntrante, reabrirEntrante,
-  gecomEstado, listarReclamos, crearReclamo,
+  gecomEstado, listarReclamos, crearReclamo, guardarPlazos,
 };

@@ -505,6 +505,7 @@ api.cobranzas = {
   eliminarPago: (id, motivo) => api.post(`/cobranzas/pagos/${id}/eliminar`, { motivo }),
   // Pagos que entraron solos (Mercado Pago; después Galicia)
   entrantes: (estado) => api.get(`/cobranzas/entrantes${estado ? `?estado=${estado}` : ''}`),
+  guardarPlazos: (plazos) => api.post('/cobranzas/plazos', { plazos }),
   reclamos: (clienteId) => api.get(`/cobranzas/clientes/${clienteId}/reclamos`),
   crearReclamo: (clienteId, datos) => api.post(`/cobranzas/clientes/${clienteId}/reclamos`, datos),
   gecomEstado: () => api.get('/cobranzas/gecom-estado'),

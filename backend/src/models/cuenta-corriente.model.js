@@ -106,6 +106,44 @@ async function crearComprobante({
   });
 }
 
+// ── Vencimiento por plazo de pago (16/12/2026) ───────────────────────────────────────────────
+// Una deuda vence a los N días de su fecha, con el plazo que el cliente tiene cargado HOY. No se
+// usa el vencimiento guardado en el comprobante: lo importado del GECOM trae vencimiento = fecha
+// (allá no se cargan plazos) y lo propio guardó el plazo del día en que se creó. Así, cargar o
+// corregir el plazo de un cliente cambia en el acto qué está vencido, sin tocar comprobantes.
+function vencePorPlazo(fecha, plazoDias) {
+  const n = Number(plazoDias);
+  if (!fecha || !(n > 0)) return null;
+  const d = new Date(fecha + 'T12:00:00Z');
+  if (Number.isNaN(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// Carga de plazos de a varios clientes (pantalla Cobranzas). dias vacío/null = sin plazo.
+async function guardarPlazos(lista, db = getDb()) {
+  const err = (m) => { const e = new Error(m); e.status = 400; return e; };
+  if (!Array.isArray(lista) || !lista.length) throw err('No hay plazos para guardar');
+  if (lista.length > 1000) throw err('Demasiados clientes de una vez');
+  const limpios = lista.map((x) => {
+    const id = Number(x && x.cliente_id);
+    const vacio = x.dias === null || x.dias === undefined || x.dias === '';
+    const dias = vacio ? null : Number(x.dias);
+    if (!Number.isInteger(id) || id <= 0) throw err('Cliente inválido');
+    if (dias !== null && (!Number.isInteger(dias) || dias < 0 || dias > 365)) throw err('El plazo tiene que ser en días enteros, entre 0 y 365');
+    return { id, dias: dias === 0 ? null : dias };
+  });
+  let cambiados = 0;
+  await db.transaction(async () => {
+    for (const x of limpios) {
+      const r = await db.prepare('UPDATE clientes SET plazo_pago_dias = ? WHERE id = ?').run(x.dias, x.id);
+      if (!r.changes) throw err(`El cliente ${x.id} no existe`);
+      cambiados += r.changes;
+    }
+  });
+  return { guardados: cambiados };
+}
+
 // Pantalla 1: saldo por cliente en los dos libros + antigüedad + último reclamo.
 async function saldosPorCliente({ libro = null, soloConSaldo = true, tipo_cobro = null } = {}) {
   const db = getDb();
@@ -137,7 +175,9 @@ async function saldosPorCliente({ libro = null, soloConSaldo = true, tipo_cobro 
       saldo_cf: r2(r.saldo_cf), saldo_sf: r2(r.saldo_sf),
       a_favor_cf: r2(r.a_favor_cf), a_favor_sf: r2(r.a_favor_sf),
       antiguedad_dias: dias(r.fecha_mas_vieja),
-      dias_vencido: r.vencimiento_mas_viejo && r.vencimiento_mas_viejo < hoy ? dias(r.vencimiento_mas_viejo) : 0,
+      // Vence a los N días de la fecha, con el plazo que el cliente tiene HOY (ver vencePorPlazo).
+      vencimiento_mas_viejo: vencePorPlazo(r.fecha_mas_vieja, r.plazo_pago_dias) || r.vencimiento_mas_viejo,
+      dias_vencido: (() => { const v = vencePorPlazo(r.fecha_mas_vieja, r.plazo_pago_dias); return v && v < hoy ? dias(v) : 0; })(),
     };
   });
   // Math.abs: un cliente que pagó de más tiene saldo negativo en el GECOM y también hay que verlo.
@@ -182,10 +222,12 @@ async function pendientesCliente(clienteId) {
        AND ((cc.tipo IN ('FA','LQ','ND') AND cc.saldo > 0.005) OR (cc.tipo IN ('AC','NC') AND cc.saldo > 0.005))
      ORDER BY cc.libro, cc.fecha, cc.id`
   ).all(clienteId);
+  const cli = await db.prepare('SELECT plazo_pago_dias FROM clientes WHERE id = ?').get(clienteId);
   const porLibro = { CF: [], SF: [] };
   for (const r of rows) {
-    const mora = r.vencimiento && r.vencimiento < hoy ? Math.floor((new Date(hoy) - new Date(r.vencimiento)) / 86400000) : 0;
-    porLibro[r.libro].push({ ...r, mora_dias: mora });
+    const venc = DEBITOS.includes(r.tipo) ? (vencePorPlazo(r.fecha, cli && cli.plazo_pago_dias) || r.vencimiento) : r.vencimiento;
+    const mora = venc && venc < hoy ? Math.floor((new Date(hoy) - new Date(venc)) / 86400000) : 0;
+    porLibro[r.libro].push({ ...r, vencimiento: venc, mora_dias: mora });
   }
   const tot = (arr) => r2(arr.filter((x) => DEBITOS.includes(x.tipo)).reduce((a, x) => a + x.saldo, 0)
     - arr.filter((x) => (x.tipo === 'AC' || x.tipo === 'NC')).reduce((a, x) => a + x.saldo, 0));
@@ -270,6 +312,7 @@ async function crearReclamo({ cliente_id, fecha, medio, texto, respuesta_cliente
 }
 
 module.exports = {
+  vencePorPlazo, guardarPlazos,
   MEDIOS_RECLAMO, listarReclamos, crearReclamo, liquidacionesSinGecom, mandaGecom,
   DEBITOS, CREDITOS, LIBROS, MONEDA_LIBRO,
   registrarDebitoLiquidacion, crearComprobante, saldosPorCliente, pendientesCliente,
