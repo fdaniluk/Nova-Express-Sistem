@@ -233,7 +233,7 @@
       acum += cred ? -x.saldo : x.saldo;
       return `<tr class="${venc ? 'vencido' : ''}">
         <td>${formatDate(x.fecha)}</td>
-        <td><span class="badge badge-tipo ${x.tipo}">${x.tipo}</span> ${esc(comprobanteRef(x))}${x.envios ? ` <span class="cob-desc">${x.envios} envíos</span>` : ''}${detalle ? `<div class="cob-desc">${esc(detalle)}</div>` : ''}${x.origen === 'gecom' ? ' <span class="badge badge-origen">GECOM</span>' : ''}</td>
+        <td><span class="badge badge-tipo ${x.tipo}" title="${TIPO_LABEL[x.tipo] || x.tipo}">${x.tipo}</span> ${esc(comprobanteRef(x))}${x.envios ? ` <span class="cob-desc">${x.envios} envíos</span>` : ''}${detalle ? `<div class="cob-desc">${esc(detalle)}</div>` : ''}${x.origen === 'gecom' ? ' <span class="badge badge-origen" title="Este comprobante viene de la copia del GECOM">GECOM</span>' : ''}</td>
         <td class="num">${cred ? '-' : ''}${money(x.importe, moneda)}</td>
         <td class="num"><b>${cred ? '-' : ''}${money(x.saldo, moneda)}</b></td>
         <td class="num acum">${money(acum, moneda)}</td>
@@ -260,8 +260,8 @@
         const pend = m.anulado_at ? '' : (m.saldo > 0.005 ? money(m.saldo, moneda) : '<span class="cob-cero">—</span>');
         return `<tr class="${m.anulado_at ? 'anulado' : ''}">
           <td>${formatDate(m.fecha)}</td>
-          <td><span class="badge badge-tipo ${m.tipo}">${m.tipo}</span></td>
-          <td>${esc(comprobanteRef(m))}${m.origen === 'gecom' ? ' <span class="badge badge-origen">GECOM</span>' : ''}</td>
+          <td><span class="badge badge-tipo ${m.tipo}" title="${TIPO_LABEL[m.tipo] || m.tipo}">${m.tipo}</span></td>
+          <td>${esc(comprobanteRef(m))}${m.origen === 'gecom' ? ' <span class="badge badge-origen" title="Este comprobante viene de la copia del GECOM">GECOM</span>' : ''}</td>
           <td class="cob-desc">${esc(detalle)}${m.anulado_at ? ` · anulado${m.anulado_motivo ? ': ' + esc(m.anulado_motivo) : ''}` : ''}</td>
           <td class="num">${monto(m.debito, moneda)}</td>
           <td class="num">${monto(m.credito, moneda)}</td>

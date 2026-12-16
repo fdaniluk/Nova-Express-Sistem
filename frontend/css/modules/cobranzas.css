@@ -411,3 +411,6 @@
 .ob-lista .ob-meta { font-size: .75rem; color: var(--color-muted); margin-top: .15rem; }
 .ob-lista li.hecha .ob-txt { color: var(--color-muted); text-decoration: line-through; }
 .ob-lista .ob-check { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; white-space: nowrap; cursor: pointer; color: var(--color-muted); }
+
+/* Leyendas al pasar el mouse (16/12/2026): el título con explicación se marca con un punteado. */
+#vista-saldos th[title], #vista-ficha th[title], #sin-gecom th[title], .metric-label[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: rgba(42, 54, 97, .45); }
