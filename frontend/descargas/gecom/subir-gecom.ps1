@@ -50,7 +50,9 @@ try {
   if ($n -eq 0 -or -not (Test-Path (Join-Path $datos 'cuenta.fac'))) { throw "En $carpeta no estan los archivos del GECOM (cuenta.fac, ac1h....fac). Es la carpeta correcta?" }
 
   $zip = Join-Path $tmp 'gecom.zip'
-  Compress-Archive -Path (Join-Path $datos '*') -DestinationPath $zip -CompressionLevel Optimal
+  # ZipFile de .NET 4.5 y no Compress-Archive: tiene que andar en PowerShell 3 (Windows Server 2012).
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [System.IO.Compression.ZipFile]::CreateFromDirectory($datos, $zip)
   $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

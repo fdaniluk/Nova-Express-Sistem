@@ -4,7 +4,7 @@ instalar-tarea.ps1 - deja instalada, UNA sola vez, la copia diaria del GECOM en 
 
 Se baja y se corre con un solo renglon pegado en PowerShell (lo arma Claude con la carpeta y el token):
 
-    [Net.ServicePointManager]::SecurityProtocol='Tls12'; iwr https://sistema.novaexpress.com.ar/descargas/gecom/instalar-tarea.ps1 -OutFile $env:TEMP\nova-gecom.ps1 -UseBasicParsing; powershell -ExecutionPolicy Bypass -File $env:TEMP\nova-gecom.ps1 -Carpeta "\\servidor\gecom\nova2026" -Token "..."
+    [Net.ServicePointManager]::SecurityProtocol='Tls12'; (New-Object Net.WebClient).DownloadFile('https://sistema.novaexpress.com.ar/descargas/gecom/instalar-tarea.ps1', "$env:TEMP\nova-gecom.ps1"); powershell -ExecutionPolicy Bypass -File $env:TEMP\nova-gecom.ps1 -Carpeta "\\servidor\gecom\nova2026" -Token "..."
 
 Que hace: crea C:\NovaGecom, baja ahi subir-gecom.ps1, guarda la configuracion, crea la tarea
 programada "Nova - Copia del GECOM" (todos los dias a la hora indicada, con el usuario que la
@@ -18,8 +18,8 @@ param(
   [string]$Sistema = 'https://sistema.novaexpress.com.ar'
 )
 $ErrorActionPreference = 'Stop'
-if ($PSVersionTable.PSVersion.Major -lt 5) {
-  Write-Host "Esta PC tiene PowerShell $($PSVersionTable.PSVersion) y hace falta la 5 (Windows 10 o mas nuevo). Avisale a Claude: hay que instalarla en otra PC o adaptarla." -ForegroundColor Red
+if ($PSVersionTable.PSVersion.Major -lt 3) {
+  Write-Host "Esta PC tiene PowerShell $($PSVersionTable.PSVersion) y hace falta la 3 o mas nueva (Windows 8 / Server 2012 en adelante). Avisale a Claude: hay que instalarla en otra PC o adaptarla." -ForegroundColor Red
   exit 1
 }
 if (-not (Test-Path $Carpeta)) { Write-Host "No se puede abrir la carpeta $Carpeta desde esta PC." -ForegroundColor Red; exit 1 }
@@ -27,7 +27,7 @@ if (-not (Test-Path $Carpeta)) { Write-Host "No se puede abrir la carpeta $Carpe
 $Sistema = $Sistema.TrimEnd('/')
 $destino = 'C:\NovaGecom'
 New-Item -ItemType Directory -Path $destino -Force | Out-Null
-Invoke-WebRequest -Uri "$Sistema/descargas/gecom/subir-gecom.ps1" -OutFile (Join-Path $destino 'subir-gecom.ps1') -UseBasicParsing
+(New-Object Net.WebClient).DownloadFile("$Sistema/descargas/gecom/subir-gecom.ps1", (Join-Path $destino 'subir-gecom.ps1'))
 @{ carpeta = $Carpeta; url = "$Sistema/api/integraciones/gecom"; token = $Token } | ConvertTo-Json | Set-Content -Path (Join-Path $destino 'gecom-config.json') -Encoding UTF8
 
 $accion = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$destino\subir-gecom.ps1`""
