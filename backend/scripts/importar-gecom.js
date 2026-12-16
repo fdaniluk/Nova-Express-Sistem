@@ -255,7 +255,11 @@ async function main() {
   const cruces = await cruzarLiquidaciones(db, filas, APLICAR);
   console.log(`\nLiquidaciones del sistema cruzadas con su FAB del GECOM: ${cruces.unidas} · sin par en el GECOM (quedan como están): ${cruces.sinPar}`);
 
-  if (!APLICAR) { console.log('\n(simulación: agregá --aplicar para grabar)'); process.exit(0); }
+  if (!APLICAR) {
+    const enPesos = await cruzarFacturasEnPesos(db, false);
+    console.log(`Liquidaciones del sistema que en el GECOM están facturadas en pesos (con lo ya importado): ${enPesos.unidas}`);
+    console.log('\n(simulación: agregá --aplicar para grabar)'); process.exit(0);
+  }
 
   // ── Grabar ───────────────────────────────────────────────────────────────────────
   await db.transaction(async () => {
@@ -368,6 +372,8 @@ async function main() {
       const esperado = r2(porLibro[libro].saldo);
       if (Math.abs(r2(r.s) - esperado) > 0.011) throw new Error(`La base no quedó igual al GECOM en ${libro}: ${r2(r.s)} vs ${esperado}. No se grabó nada.`);
     }
+    const enPesos = await cruzarFacturasEnPesos(db, true);
+    console.log(`Liquidaciones del sistema unidas a su factura en pesos del GECOM: ${enPesos.unidas} · siguen sin encontrarse: ${enPesos.sinPar}`);
     // Guardar el código de agenda en el cliente para las próximas corridas
     for (const f of filas) {
       const col = f.libro === 'CF' ? 'gecom_agenda_cf' : 'gecom_agenda_sf';
@@ -431,6 +437,60 @@ async function cruzarLiquidaciones(db, filas, aplicar) {
     }
   }
   return { unidas, sinPar };
+}
+
+// ── Liquidaciones facturadas en PESOS en el GECOM (16/12/2026) ─────────────────────────────
+// A los clientes con factura la oficina les hace en el GECOM una factura A/B en pesos (punto
+// 0003), no una FAB 1900 en dólares; el sistema anotó esa misma liquidación en dólares. Visto
+// en la primera copia real: la factura guarda su equivalente en dólares (IMPDIVISA) y ese
+// número es el total de la liquidación o un poco más, porque lleva el IVA de los conceptos
+// gravados (lo más común +0 % a +3 %; hasta +21 % cuando todo está gravado), y casi siempre
+// tiene la misma fecha. Regla, a propósito conservadora:
+//   · mismo cliente, factura del GECOM en pesos todavía sin liquidación enlazada;
+//   · equivalente en dólares entre el total de la liquidación (−1) y ese total +6 %, con fecha
+//     a 15 días o menos; o hasta +21 % si la fecha es la misma (±1 día);
+//   · una factura para una liquidación: se asignan primero las de fecha más cercana y, a igual
+//     fecha, las de importe más parecido.
+// Igual que en el cruce en dólares, gana el GECOM: la factura queda enlazada a la liquidación y
+// el débito propio se anula con el motivo. Lo que no cumpla la regla queda en la lista de
+// control de Cobranzas para que lo mire una persona.
+async function cruzarFacturasEnPesos(db, aplicar) {
+  const lqs = await db.prepare(
+    `SELECT id, cliente_id, importe, fecha, liquidacion_id FROM cc_comprobantes
+     WHERE origen = 'sistema' AND tipo = 'LQ' AND liquidacion_id IS NOT NULL AND anulado_at IS NULL`
+  ).all();
+  const facturas = await db.prepare(
+    `SELECT id, cliente_id, fecha, importe_usd FROM cc_comprobantes
+     WHERE origen = 'gecom' AND libro = 'CF' AND tipo = 'FA' AND anulado_at IS NULL AND liquidacion_id IS NULL AND importe_usd > 0`
+  ).all();
+  const porCliente = new Map();
+  for (const f of facturas) porCliente.set(f.cliente_id, [...(porCliente.get(f.cliente_id) || []), f]);
+  const dias = (a, b) => Math.abs(Math.round((new Date(a) - new Date(b)) / 86400000));
+  const candidatos = [];
+  for (const lq of lqs) {
+    for (const f of porCliente.get(lq.cliente_id) || []) {
+      const d = dias(f.fecha, lq.fecha);
+      if (d > 15 || f.importe_usd < lq.importe - 1) continue;
+      const tope = lq.importe * (d <= 1 ? 1.21 : 1.06) + 1;
+      if (f.importe_usd > tope) continue;
+      candidatos.push({ lq, f, d, dif: Math.abs(f.importe_usd - lq.importe) });
+    }
+  }
+  candidatos.sort((a, b) => a.d - b.d || a.dif - b.dif);
+  const usadasLq = new Set(); const usadasFa = new Set();
+  let unidas = 0;
+  for (const c of candidatos) {
+    if (usadasLq.has(c.lq.id) || usadasFa.has(c.f.id)) continue;
+    usadasLq.add(c.lq.id); usadasFa.add(c.f.id); unidas++;
+    if (!aplicar) continue;
+    await db.prepare(
+      `UPDATE cc_comprobantes SET liquidacion_id = NULL, anulado_at = datetime('now','localtime'), anulado_por = 'importar-gecom',
+         anulado_motivo = 'Duplicada: la liquidación ' || ? || ' está facturada en pesos en el GECOM, que es donde se cobra',
+         descripcion = COALESCE(descripcion, '') || ' [LQ sistema ' || ? || ']' WHERE id = ?`
+    ).run(c.lq.liquidacion_id, c.lq.liquidacion_id, c.lq.id);
+    await db.prepare('UPDATE cc_comprobantes SET liquidacion_id = ? WHERE id = ?').run(c.lq.liquidacion_id, c.f.id);
+  }
+  return { unidas, sinPar: lqs.length - unidas };
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
