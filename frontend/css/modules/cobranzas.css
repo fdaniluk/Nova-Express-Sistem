@@ -33,7 +33,7 @@
 .cob-rs span { font-size: .75rem; background: #f1f5f9; border-radius: 4px; padding: .1rem .45rem; color: var(--color-text); }
 .cob-rs span b { color: var(--color-muted); font-weight: 500; }
 
-.cob-libros { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.cob-libros { display: grid; grid-template-columns: repeat(auto-fit, minmax(820px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
 .cob-libro { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .cob-libro-cab { display: flex; align-items: center; gap: .75rem; padding: .8rem 1.1rem; border-bottom: 1px solid var(--color-border); }
 .cob-libro-cab.CF { background: linear-gradient(90deg, #E4E8F4, #fff 70%); border-top: 3px solid var(--color-primary); }
@@ -398,3 +398,16 @@
 .pl-input.guardado { border-color: #2e9e5b; background: #f0faf4; }
 .pl-input.error { border-color: #c9483b; background: #fdf1ef; }
 #pl-aviso { color: #a4372c; font-weight: 600; }
+
+/* Observaciones de gestión en la cuenta del cliente (16/12/2026) */
+.cob-libro td.acum { color: var(--color-muted); }
+.ob-form { display: flex; gap: .6rem; align-items: flex-end; margin-bottom: .5rem; }
+.ob-form textarea { flex: 1; resize: vertical; min-height: 2.6rem; font: inherit; padding: .5rem .65rem; border: 1px solid var(--color-border); border-radius: 8px; }
+.ob-lista { list-style: none; margin: .5rem 0 0; padding: 0; }
+.ob-lista li { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem .1rem; border-top: 1px solid var(--color-border); }
+.ob-lista li.empty { color: var(--color-muted); font-size: .85rem; justify-content: center; padding: 1rem; }
+.ob-lista .ob-cuerpo { flex: 1; min-width: 0; }
+.ob-lista .ob-txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ob-lista .ob-meta { font-size: .75rem; color: var(--color-muted); margin-top: .15rem; }
+.ob-lista li.hecha .ob-txt { color: var(--color-muted); text-decoration: line-through; }
+.ob-lista .ob-check { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; white-space: nowrap; cursor: pointer; color: var(--color-muted); }

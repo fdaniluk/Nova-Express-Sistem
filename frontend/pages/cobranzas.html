@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261216c">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261216d">
 </head>
 <body>
 <div class="app-layout">
@@ -123,6 +123,7 @@
       <div class="actions" style="margin:0">
         <button class="btn btn-secondary btn-sm hidden" id="btn-volver">← Volver a saldos</button>
         <button class="btn btn-primary btn-sm hidden" id="btn-cargar-pago">+ Cargar pago</button>
+        <a class="btn btn-secondary btn-sm hidden" id="btn-estado" href="#" target="_blank" rel="noopener" title="La deuda comprobante por comprobante, lista para imprimir o guardar como PDF y mandársela al cliente">Estado de cuenta para el cliente</a>
         <a class="btn btn-secondary btn-sm hidden" id="btn-perfil" href="#">Ver perfil del cliente</a>
       </div>
     </div>
@@ -269,7 +270,7 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Fecha</th><th>Comprobante</th><th>Vence</th><th class="num">Importe</th><th class="num">Falta cobrar</th></tr></thead>
+                <thead><tr><th>Fecha</th><th>Comprobante</th><th class="num">Importe</th><th class="num">Falta cobrar</th><th class="num" title="Lo que debe sumando hasta este comprobante">Acumulado</th><th>Vence</th><th class="num" title="Días de atraso desde el vencimiento. Sin plazo de pago cargado, días desde la fecha del comprobante.">Mora</th></tr></thead>
                 <tbody id="fc-abiertos-cf"></tbody>
               </table>
             </div>
@@ -281,11 +282,24 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Fecha</th><th>Comprobante</th><th>Vence</th><th class="num">Importe</th><th class="num">Falta cobrar</th></tr></thead>
+                <thead><tr><th>Fecha</th><th>Comprobante</th><th class="num">Importe</th><th class="num">Falta cobrar</th><th class="num" title="Lo que debe sumando hasta este comprobante">Acumulado</th><th>Vence</th><th class="num" title="Días de atraso desde el vencimiento. Sin plazo de pago cargado, días desde la fecha del comprobante.">Mora</th></tr></thead>
                 <tbody id="fc-abiertos-sf"></tbody>
               </table>
             </div>
           </section>
+        </div>
+
+        <div class="card" id="card-observaciones">
+          <div class="pg-head">
+            <h2>Observaciones <span class="pg-head-n hidden" id="ob-n"></span></h2>
+          </div>
+          <p class="cob-desc" style="margin:-.35rem 0 .75rem">Para dejar anotado algo de la gestión de este cliente: una aclaración, algo que falta resolver o lo que hay que tener en cuenta en el próximo movimiento. Cuando ya se atendió, se marca como hecha.</p>
+          <form class="ob-form" id="ob-form" autocomplete="off">
+            <textarea id="ob-texto" rows="2" maxlength="1000" placeholder="ej. El pago del 10/12 fue por dos liquidaciones, falta que mande el comprobante de la segunda"></textarea>
+            <button type="submit" class="btn btn-primary btn-sm" id="ob-guardar">Anotar</button>
+          </form>
+          <div class="mp-error" id="ob-error"></div>
+          <ul class="ob-lista" id="ob-lista"></ul>
         </div>
 
         <div class="card" id="card-reclamos">
@@ -412,11 +426,12 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261216c"></script>
+<script src="../js/api.js?v=20261216d"></script>
 <script src="../js/main.js?v=20261214h"></script>
 <script src="/js/app-celular.js?v=20261216a"></script>
-<script src="../js/modules/cobranzas.js?v=20261216c"></script>
+<script src="../js/modules/cobranzas.js?v=20261216d"></script>
 <script src="../js/modules/cobranzas-pagos.js?v=20261214g"></script>
 <script src="../js/modules/cobranzas-reclamos.js?v=20261216a"></script>
+<script src="../js/modules/cobranzas-observaciones.js?v=20261216d"></script>
 </body>
 </html>

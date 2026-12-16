@@ -311,7 +311,35 @@ async function crearReclamo({ cliente_id, fecha, medio, texto, respuesta_cliente
   return db.prepare('SELECT * FROM cc_reclamos WHERE id = ?').get(r.lastInsertRowid);
 }
 
+// Observaciones de gestión (16/12/2026): notas libres de administración en la cuenta del
+// cliente. No tocan saldos y no se borran: la que ya se atendió se marca como hecha.
+async function listarObservaciones(clienteId, db = getDb()) {
+  return db.prepare(
+    `SELECT id, texto, usuario, creado_at, resuelta_at, resuelta_por
+     FROM cc_observaciones WHERE cliente_id = ? ORDER BY (resuelta_at IS NOT NULL), creado_at DESC, id DESC`
+  ).all(clienteId);
+}
+
+async function crearObservacion({ cliente_id, texto, usuario }, db = getDb()) {
+  const err = (m) => { const e = new Error(m); e.status = 400; return e; };
+  const cli = await db.prepare('SELECT id FROM clientes WHERE id = ?').get(cliente_id);
+  if (!cli) throw err('El cliente no existe');
+  const t = recortar(texto, 1000);
+  if (!t) throw err('Escribí la observación');
+  const r = await db.prepare('INSERT INTO cc_observaciones (cliente_id, texto, usuario) VALUES (?, ?, ?)').run(cliente_id, t, usuario || null);
+  return db.prepare('SELECT * FROM cc_observaciones WHERE id = ?').get(r.lastInsertRowid);
+}
+
+async function marcarObservacion(id, hecha, usuario, db = getDb()) {
+  const o = await db.prepare('SELECT id FROM cc_observaciones WHERE id = ?').get(id);
+  if (!o) { const e = new Error('La observación no existe'); e.status = 404; throw e; }
+  if (hecha) await db.prepare("UPDATE cc_observaciones SET resuelta_at = datetime('now','localtime'), resuelta_por = ? WHERE id = ?").run(usuario || null, id);
+  else await db.prepare('UPDATE cc_observaciones SET resuelta_at = NULL, resuelta_por = NULL WHERE id = ?').run(id);
+  return db.prepare('SELECT * FROM cc_observaciones WHERE id = ?').get(id);
+}
+
 module.exports = {
+  listarObservaciones, crearObservacion, marcarObservacion,
   vencePorPlazo, guardarPlazos,
   MEDIOS_RECLAMO, listarReclamos, crearReclamo, liquidacionesSinGecom, mandaGecom,
   DEBITOS, CREDITOS, LIBROS, MONEDA_LIBRO,

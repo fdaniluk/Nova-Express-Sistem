@@ -37,6 +37,10 @@ router.post('/plazos', ctrl.guardarPlazos);
 // Reclamos de cobranza: se anotan, no se borran (16/12/2026).
 router.get('/clientes/:id/reclamos', ctrl.listarReclamos);
 router.post('/clientes/:id/reclamos', ctrl.crearReclamo);
+// Observaciones de gestión: se anotan y se marcan hechas, no se borran (16/12/2026).
+router.get('/clientes/:id/observaciones', ctrl.listarObservaciones);
+router.post('/clientes/:id/observaciones', ctrl.crearObservacion);
+router.post('/observaciones/:id/hecha', ctrl.marcarObservacion);
 
 // Copia automática del GECOM: cuándo fue la última y cómo salió (solo lectura).
 router.get('/gecom-estado', ctrl.gecomEstado);

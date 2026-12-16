@@ -201,6 +201,8 @@
       if (lista.length) {
         $('fc-razones').innerHTML = lista.map((r) => `<span>${esc(r.razon_social)}${r.cuit ? ` <b>${esc(r.cuit)}</b>` : ''}${r.es_tercero ? ' <b>(tercero)</b>' : ''}</span>`).join('');
       }
+      $('btn-estado').href = `estado-cuenta.html?cliente=${clienteActual}`;
+      $('btn-estado').classList.remove('hidden');
       renderLibro('CF', pend.CF, pend.saldo_cf, 'ARS');
       renderLibro('SF', pend.SF, pend.saldo_sf, 'USD');
       // Pagos (cobranzas-pagos.js): lista del cliente y botón "Cargar pago".
@@ -222,17 +224,21 @@
     const favor = creditos.reduce((a, x) => a + x.saldo, 0);
     $(`fc-favor-${libro.toLowerCase()}`).textContent = favor > 0.005 ? `a favor ${money(favor, moneda)}` : '';
     const tb = $(`fc-abiertos-${libro.toLowerCase()}`);
-    if (!items.length) { tb.innerHTML = '<tr><td colspan="5" class="empty">Nada pendiente</td></tr>'; return; }
+    if (!items.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">Nada pendiente</td></tr>'; return; }
+    let acum = 0; // como el "Acumulado" del GECOM: lo que debe sumando hasta ese comprobante
     const fila = (x, cred) => {
       const venc = plazoActual > 0 && x.vencimiento && x.vencimiento < hoy && !cred;
       const dias = Math.floor((new Date(hoy) - new Date(x.fecha)) / 86400000);
       const detalle = [mostrarRS ? x.razon_social : null, x.descripcion].filter(Boolean).join(' · ');
+      acum += cred ? -x.saldo : x.saldo;
       return `<tr class="${venc ? 'vencido' : ''}">
         <td>${formatDate(x.fecha)}</td>
         <td><span class="badge badge-tipo ${x.tipo}">${x.tipo}</span> ${esc(comprobanteRef(x))}${x.envios ? ` <span class="cob-desc">${x.envios} envíos</span>` : ''}${detalle ? `<div class="cob-desc">${esc(detalle)}</div>` : ''}${x.origen === 'gecom' ? ' <span class="badge badge-origen">GECOM</span>' : ''}</td>
-        <td>${cred ? '—' : (plazoActual > 0 ? `${formatDate(x.vencimiento)}${venc ? ` <span class="badge badge-mora">${x.mora_dias} días</span>` : ''}` : `<span class="cob-desc">${dias} días</span>`)}</td>
         <td class="num">${cred ? '-' : ''}${money(x.importe, moneda)}</td>
         <td class="num"><b>${cred ? '-' : ''}${money(x.saldo, moneda)}</b></td>
+        <td class="num acum">${money(acum, moneda)}</td>
+        <td>${cred || !(plazoActual > 0) ? '<span class="cob-cero">—</span>' : formatDate(x.vencimiento)}</td>
+        <td class="num">${cred ? '' : (plazoActual > 0 ? (venc ? `<span class="badge badge-mora">${x.mora_dias} días</span>` : '<span class="cob-cero">—</span>') : `<span class="cob-desc">${dias} días</span>`)}</td>
       </tr>`;
     };
     tb.innerHTML = debitos.map((x) => fila(x, false)).join('') + creditos.map((x) => fila(x, true)).join('');
@@ -274,6 +280,7 @@
     $('vista-saldos').classList.remove('hidden');
     $('btn-volver').classList.add('hidden');
     $('btn-perfil').classList.add('hidden');
+    $('btn-estado').classList.add('hidden');
     $('titulo').textContent = 'Cobranzas';
     cargarSaldos();
   }
