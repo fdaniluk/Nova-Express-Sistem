@@ -14,7 +14,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(OFFLINE).then((c) => c.addAll(ARCHIVOS_OFFLINE)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== OFFLINE) await caches.delete(k);
+  for (const k of await caches.keys()) if (k !== OFFLINE && k !== 'nova-destino-v1') await caches.delete(k);
   await self.clients.claim();
 })()));
 
@@ -43,6 +43,13 @@ self.addEventListener('push', (event) => {
   }));
 });
 
+// Tocar un aviso. En Android alcanza con abrir o mover la ventana. En iPhone no: con la app
+// ya abierta, openWindow no hace nada y las ventanas no se dejan mover desde acá (16/12/2026:
+// Marcelo tocaba el resumen del día y no lo llevaba a ningún lado). Por eso, además:
+//   · a las ventanas abiertas se les manda un mensaje y la página se mueve sola;
+//   · se deja anotado el destino, por si la app abre en el inicio: la primera pantalla
+//     que carga lo lee y va (ver js/app-celular.js).
+const DESTINO = 'nova-destino-v1';
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
@@ -50,15 +57,19 @@ self.addEventListener('notificationclick', (event) => {
   if (data.marcarVisto) url += (url.includes('?') ? '&' : '?') + 'visto=1';
   const destino = new URL(url, self.location.origin).href;
   event.waitUntil((async () => {
-    const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of abiertas) {
-      if (c.url.startsWith(self.location.origin) && 'navigate' in c) {
-        try {
-          await c.focus();
-          return await c.navigate(destino);
-        } catch (e) { /* una pestaña que no controla el SW no se puede mover: se abre otra */ }
-      }
+    try {
+      const c = await caches.open(DESTINO);
+      await c.put('/__destino', new Response(JSON.stringify({ url: destino, t: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
+    } catch (e) { /* sin caché: quedan los otros caminos */ }
+    const abiertas = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .filter((c) => c.url.startsWith(self.location.origin));
+    if (abiertas.length) {
+      const c = abiertas.find((x) => x.focused) || abiertas[0];
+      c.postMessage({ tipo: 'nova-ir', url: destino });
+      try { await c.focus(); } catch (e) { /* iPhone a veces no deja enfocar */ }
+      try { if ('navigate' in c) await c.navigate(destino); } catch (e) { /* la página se mueve con el mensaje */ }
+      return;
     }
-    return self.clients.openWindow(destino);
+    await self.clients.openWindow(destino);
   })());
 });
