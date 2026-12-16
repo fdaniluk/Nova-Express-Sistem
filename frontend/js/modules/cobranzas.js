@@ -143,7 +143,7 @@
         <td class="num">${r.abiertos || '<span class="cob-cero">—</span>'}</td>
         <td>${r.fecha_mas_vieja ? `${formatDate(r.fecha_mas_vieja)} <span class="cliente-sub">(${r.antiguedad_dias} días)</span>` : '<span class="cob-cero">—</span>'}</td>
         <td>${estadoBadge(r)}</td>
-        <td>${r.ultimo_reclamo ? esc(formatDate(r.ultimo_reclamo.slice(0, 10)) + r.ultimo_reclamo.slice(10)) : '<span class="cob-cero">nunca</span>'}</td>
+        <td>${r.ultimo_reclamo ? esc(formatDate(r.ultimo_reclamo.slice(0, 10)) + r.ultimo_reclamo.slice(10)) : '<span class="cob-cero">nunca</span>'}${r.promesa_pago && r.abiertos > 0 ? `<span class="cob-promesa${r.promesa_pago < hoyLocal() ? ' vencida' : ''}">${r.promesa_pago < hoyLocal() ? 'prometió pagar el' : 'promete pagar el'} ${formatDate(r.promesa_pago)}</span>` : ''}</td>
         <td class="cob-ver"><button class="cob-ver-btn">Ver cuenta <span>›</span></button></td>
       </tr>`).join('');
     const sum = (k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);

@@ -372,3 +372,14 @@
 .cob-gecom.es-prueba::before { background: #9aa3ad; }
 .cob-gecom.es-error { color: #a4372c; }
 .cob-gecom.es-error::before { background: #c9483b; }
+
+/* Reclamos en la ficha (16/12/2026). */
+.rc-form { display: flex; flex-wrap: wrap; gap: .6rem .75rem; align-items: flex-end; padding: .85rem; margin-bottom: .85rem; background: var(--color-bg, #f6f7f9); border-radius: 10px; }
+.rc-form .form-group { margin: 0; }
+.rc-form .rc-ancho { flex: 1 1 260px; }
+.rc-form .rc-ancho input { width: 100%; }
+.rc-botones { display: flex; gap: .5rem; margin-left: auto; }
+.rc-form .mp-error { flex-basis: 100%; }
+.rc-promesa-vencida { color: #a4372c; font-weight: 600; }
+.cob-promesa { display: block; font-size: .75rem; color: var(--color-muted); }
+.cob-promesa.vencida { color: #a4372c; font-weight: 600; }

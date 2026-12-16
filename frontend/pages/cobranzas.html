@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261215a">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261216a">
 </head>
 <body>
 <div class="app-layout">
@@ -265,6 +265,40 @@
           </section>
         </div>
 
+        <div class="card" id="card-reclamos">
+          <div class="pg-head">
+            <h2>Reclamos <span class="pg-head-n hidden" id="rc-n"></span></h2>
+            <button class="btn btn-secondary btn-sm" id="rc-nuevo">+ Anotar reclamo</button>
+          </div>
+          <p class="cob-desc" style="margin:-.35rem 0 .75rem">Cada vez que se le reclama al cliente se anota acá: cuándo, por dónde, qué contestó y para cuándo prometió pagar. Así no hay que buscarlo en WhatsApp.</p>
+          <form class="rc-form hidden" id="rc-form" autocomplete="off">
+            <div class="form-group"><label for="rc-fecha">Fecha</label><input type="date" id="rc-fecha" required></div>
+            <div class="form-group"><label for="rc-medio">Por dónde</label>
+              <select id="rc-medio">
+                <option value="whatsapp">WhatsApp</option>
+                <option value="telefono">Teléfono</option>
+                <option value="mail">Mail</option>
+                <option value="en_persona">En persona</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+            <div class="form-group rc-ancho"><label for="rc-texto">Qué se le reclamó</label><input type="text" id="rc-texto" maxlength="500" placeholder="ej. liquidación de noviembre, USD 320"></div>
+            <div class="form-group rc-ancho"><label for="rc-respuesta">Qué contestó</label><input type="text" id="rc-respuesta" maxlength="500" placeholder="ej. paga el viernes por transferencia"></div>
+            <div class="form-group"><label for="rc-promesa">Prometió pagar el</label><input type="date" id="rc-promesa"></div>
+            <div class="rc-botones">
+              <button type="button" class="btn btn-secondary btn-sm" id="rc-cancelar">Cancelar</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="rc-guardar">Guardar reclamo</button>
+            </div>
+            <div class="mp-error" id="rc-error"></div>
+          </form>
+          <div class="table-wrap">
+            <table class="pg-tabla">
+              <thead><tr><th>Fecha</th><th>Por dónde</th><th>Qué se le reclamó</th><th>Qué contestó</th><th>Prometió pagar</th><th>Quién</th></tr></thead>
+              <tbody id="rc-lista"><tr><td colspan="6" class="empty">—</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="card">
           <div class="pg-head">
             <h2>Pagos <span class="pg-head-n" id="fc-pagos-n"></span></h2>
@@ -355,10 +389,11 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261215a"></script>
+<script src="../js/api.js?v=20261216a"></script>
 <script src="../js/main.js?v=20261214h"></script>
 <script src="/js/app-celular.js?v=20261215a"></script>
-<script src="../js/modules/cobranzas.js?v=20261215a"></script>
+<script src="../js/modules/cobranzas.js?v=20261216a"></script>
 <script src="../js/modules/cobranzas-pagos.js?v=20261214g"></script>
+<script src="../js/modules/cobranzas-reclamos.js?v=20261216a"></script>
 </body>
 </html>

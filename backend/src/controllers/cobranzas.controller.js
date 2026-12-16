@@ -153,6 +153,16 @@ const sincronizarEntrantes = conError(async (req, res) => {
     throw e;
   }
 });
+// Reclamos de cobranza (16/12/2026): la memoria de cuándo y cómo se le reclamó a un cliente.
+const listarReclamos = conError(async (req, res) => { res.json({ reclamos: await cc.listarReclamos(Number(req.params.id)) }); });
+const crearReclamo = conError(async (req, res) => {
+  const b = req.body || {};
+  res.status(201).json(await cc.crearReclamo({
+    cliente_id: Number(req.params.id), fecha: b.fecha, medio: b.medio, texto: b.texto,
+    respuesta_cliente: b.respuesta_cliente, promesa_pago_fecha: b.promesa_pago_fecha,
+    usuario: req.usuario ? req.usuario.usuario : null,
+  }));
+});
 // Copia automática del GECOM (15/12/2026): cuándo fue la última y cómo salió.
 const gecomEstado = conError(async (req, res) => { res.json(await require('../services/gecom-espejo.service').estado()); });
 const sugerenciaEntrante = conError(async (req, res) => { res.json(await entrantes.sugerencia(Number(req.params.id))); });
@@ -168,5 +178,5 @@ module.exports = {
   saldos, pendientes, historial, crearComprobante, listarTC, guardarTC,
   cargarPago, bandejaPagos, obtenerPago, confirmarPago, eliminarPago, pagosCliente, adjunto,
   listarEntrantes, sincronizarEntrantes, sugerenciaEntrante, clienteEntrante, descartarEntrante, reabrirEntrante,
-  gecomEstado,
+  gecomEstado, listarReclamos, crearReclamo,
 };

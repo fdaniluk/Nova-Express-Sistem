@@ -121,6 +121,7 @@ async function saldosPorCliente({ libro = null, soloConSaldo = true, tipo_cobro 
             MIN(CASE WHEN cc.tipo IN ('FA','LQ','ND') AND cc.saldo > 0.005 THEN cc.fecha END) AS fecha_mas_vieja,
             MIN(CASE WHEN cc.tipo IN ('FA','LQ','ND') AND cc.saldo > 0.005 THEN cc.vencimiento END) AS vencimiento_mas_viejo,
             (SELECT r.fecha || ' · ' || COALESCE(r.usuario,'') FROM cc_reclamos r WHERE r.cliente_id = c.id ORDER BY r.fecha DESC, r.id DESC LIMIT 1) AS ultimo_reclamo,
+            (SELECT r.promesa_pago_fecha FROM cc_reclamos r WHERE r.cliente_id = c.id ORDER BY r.fecha DESC, r.id DESC LIMIT 1) AS promesa_pago,
             (SELECT COUNT(*) FROM cc_cheques ch WHERE ch.cliente_id = c.id AND ch.estado = 'recibido') AS cheques_en_cartera
      FROM clientes c
      LEFT JOIN cc_comprobantes cc ON cc.cliente_id = c.id AND cc.anulado_at IS NULL
@@ -209,7 +210,40 @@ async function listarTipoCambio(limit = 60) {
   return getDb().prepare('SELECT * FROM cc_tipo_cambio ORDER BY fecha DESC LIMIT ?').all(limit);
 }
 
+// ── Reclamos de cobranza (16/12/2026) ───────────────────────────────────────────────
+// Lo que Victoria hoy busca en WhatsApp: cuándo se le reclamó a un cliente, por dónde, qué
+// contestó y para cuándo prometió pagar. No toca saldos: es la memoria del reclamo.
+const MEDIOS_RECLAMO = ['whatsapp', 'telefono', 'mail', 'en_persona', 'otro'];
+const esFechaIso = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+const recortar = (s, n) => { const t = String(s == null ? '' : s).trim(); return t ? t.slice(0, n) : null; };
+
+async function listarReclamos(clienteId, db = getDb()) {
+  return db.prepare(
+    `SELECT id, fecha, usuario, medio, texto, respuesta_cliente, promesa_pago_fecha, creado_at
+     FROM cc_reclamos WHERE cliente_id = ? ORDER BY fecha DESC, id DESC`
+  ).all(clienteId);
+}
+
+async function crearReclamo({ cliente_id, fecha, medio, texto, respuesta_cliente, promesa_pago_fecha, usuario }, db = getDb()) {
+  const err = (m) => { const e = new Error(m); e.status = 400; return e; };
+  const cli = await db.prepare('SELECT id FROM clientes WHERE id = ?').get(cliente_id);
+  if (!cli) throw err('El cliente no existe');
+  const f = fecha || hoyLocal();
+  if (!esFechaIso(f)) throw err('La fecha del reclamo no es válida');
+  if (f > hoyLocal()) throw err('La fecha del reclamo no puede ser futura');
+  if (!MEDIOS_RECLAMO.includes(medio)) throw err('Elegí por dónde se hizo el reclamo');
+  const promesa = promesa_pago_fecha ? String(promesa_pago_fecha) : null;
+  if (promesa && !esFechaIso(promesa)) throw err('La fecha en que prometió pagar no es válida');
+  if (promesa && promesa < f) throw err('La fecha en que prometió pagar no puede ser anterior al reclamo');
+  const r = await db.prepare(
+    `INSERT INTO cc_reclamos (cliente_id, fecha, usuario, medio, texto, respuesta_cliente, promesa_pago_fecha)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run(cliente_id, f, usuario || null, medio, recortar(texto, 500), recortar(respuesta_cliente, 500), promesa);
+  return db.prepare('SELECT * FROM cc_reclamos WHERE id = ?').get(r.lastInsertRowid);
+}
+
 module.exports = {
+  MEDIOS_RECLAMO, listarReclamos, crearReclamo,
   DEBITOS, CREDITOS, LIBROS, MONEDA_LIBRO,
   registrarDebitoLiquidacion, crearComprobante, saldosPorCliente, pendientesCliente,
   historialCliente, obtenerComprobante, tipoCambioPara, guardarTipoCambio, listarTipoCambio,
