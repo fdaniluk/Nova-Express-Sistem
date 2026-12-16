@@ -14,7 +14,7 @@ Para sacarla:   schtasks /Delete /TN "Nova - Copia del GECOM" /F
 param(
   [Parameter(Mandatory = $true)][string]$Carpeta,
   [Parameter(Mandatory = $true)][string]$Token,
-  [string]$Hora = '13:00',
+  [string]$Hora = '22:00',
   [string]$Sistema = 'https://sistema.novaexpress.com.ar'
 )
 $ErrorActionPreference = 'Stop'
@@ -31,7 +31,14 @@ New-Item -ItemType Directory -Path $destino -Force | Out-Null
 @{ carpeta = $Carpeta; url = "$Sistema/api/integraciones/gecom"; token = $Token } | ConvertTo-Json | Set-Content -Path (Join-Path $destino 'gecom-config.json') -Encoding UTF8
 
 $accion = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$destino\subir-gecom.ps1`""
-schtasks /Create /TN "Nova - Copia del GECOM" /TR $accion /SC DAILY /ST $Hora /F | Out-Null
+# Carpeta en un disco de ESTA PC: la tarea corre como SYSTEM, asi anda aunque nadie tenga la sesion
+# abierta. Carpeta de red (\\servidor\...): corre con el usuario que instala (SYSTEM no ve la red).
+if ($Carpeta -match '^[A-Za-z]:\\') {
+  schtasks /Create /TN "Nova - Copia del GECOM" /TR $accion /SC DAILY /ST $Hora /RU SYSTEM /RL HIGHEST /F | Out-Null
+} else {
+  schtasks /Create /TN "Nova - Copia del GECOM" /TR $accion /SC DAILY /ST $Hora /F | Out-Null
+}
+if ($LASTEXITCODE -ne 0) { Write-Host "No se pudo crear la tarea programada. Hay que abrir PowerShell como Administrador." -ForegroundColor Red; exit 1 }
 Write-Host "Tarea instalada: todos los dias a las $Hora."
 Write-Host "Primera subida de prueba..."
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$destino\subir-gecom.ps1"
