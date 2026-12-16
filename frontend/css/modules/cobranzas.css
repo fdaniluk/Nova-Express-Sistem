@@ -383,3 +383,9 @@
 .rc-promesa-vencida { color: #a4372c; font-weight: 600; }
 .cob-promesa { display: block; font-size: .75rem; color: var(--color-muted); }
 .cob-promesa.vencida { color: #a4372c; font-weight: 600; }
+
+/* Liquidaciones que no están en el GECOM: lista de control plegada (16/12/2026). */
+.cob-singecom { margin: 0 0 .9rem; border: 1px solid var(--color-border, #e3e6ea); border-radius: 10px; background: #fff; padding: .55rem .9rem; }
+.cob-singecom summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: #92400e; }
+.cob-singecom[open] summary { margin-bottom: .5rem; }
+.cob-singecom .cob-desc { margin: 0 0 .6rem; }

@@ -164,7 +164,10 @@ const crearReclamo = conError(async (req, res) => {
   }));
 });
 // Copia automática del GECOM (15/12/2026): cuándo fue la última y cómo salió.
-const gecomEstado = conError(async (req, res) => { res.json(await require('../services/gecom-espejo.service').estado()); });
+const gecomEstado = conError(async (req, res) => {
+  const est = await require('../services/gecom-espejo.service').estado();
+  res.json({ ...est, manda_gecom: cc.mandaGecom(), sin_gecom: await cc.liquidacionesSinGecom() });
+});
 const sugerenciaEntrante = conError(async (req, res) => { res.json(await entrantes.sugerencia(Number(req.params.id))); });
 const clienteEntrante = conError(async (req, res) => {
   res.json(await entrantes.asignarCliente(Number(req.params.id), Number((req.body || {}).cliente_id)));

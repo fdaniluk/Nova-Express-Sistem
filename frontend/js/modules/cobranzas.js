@@ -73,7 +73,24 @@
     const box = $('gecom-estado');
     if (!box) return;
     try {
-      const { ultima } = await api.cobranzas.gecomEstado();
+      const { ultima, sin_gecom: sinGecom } = await api.cobranzas.gecomEstado();
+      const sg = $('sin-gecom');
+      if (sg) {
+        const lista = sinGecom || [];
+        sg.classList.toggle('hidden', !lista.length);
+        if (lista.length) {
+          const total = lista.reduce((a, r) => a + (Number(r.importe) || 0), 0);
+          $('sg-titulo').textContent = `${lista.length} liquidaciones del sistema que no están en el GECOM (${money(total, 'USD')})`;
+          $('sg-lista').innerHTML = lista.map((r) => `<tr>
+            <td>${formatDate(r.fecha)}</td>
+            <td><a href="cobranzas.html?cliente=${r.cliente_id}">${esc(r.cliente)}</a> <span class="cob-desc">${esc(tipoCobroLabel(r.tipo_cobro) || '')}</span></td>
+            <td>#${r.liquidacion_id}</td>
+            <td class="num">${money(r.importe, r.moneda)}</td>
+            <td>${r.dias} días</td>
+            <td>${r.cliente_en_gecom ? 'El cliente tiene cuenta: revisar importe o si se facturó en pesos' : '<b>El cliente no tiene nada cargado</b>'}</td>
+          </tr>`).join('');
+        }
+      }
       if (!ultima || !ultima.cuando) return;
       const cuando = (t) => (t ? `${formatDate(t.slice(0, 10))} a las ${t.slice(11, 16)}` : '');
       box.classList.remove('hidden', 'es-error', 'es-prueba');

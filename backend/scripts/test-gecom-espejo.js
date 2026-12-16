@@ -90,13 +90,47 @@ const BUENOS = ['datos/ac1h0926.fac', 'datos/ac1d0926.fac', 'datos/ac1h1226.fac'
   assert.strictEqual(await saldo('CF'), 63461104.12);
   ok('una segunda copia igual no duplica comprobantes, recibos ni clientes');
 
+  // 4b. Lo que ya no está en el GECOM: un saldo a favor viejo que hoy no vino se anula y los
+  // saldos de la base siguen dando lo del GECOM (pasó con la primera copia real, 16/12/2026).
+  const cualquiera = await db.prepare("SELECT cliente_id FROM cc_comprobantes WHERE origen = 'gecom' AND libro = 'SF' LIMIT 1").get();
+  const viejo = await db.prepare(`INSERT INTO cc_comprobantes (cliente_id, libro, tipo, numero, fecha, moneda, importe, saldo, origen, gecom_punto, gecom_tipo, gecom_numero, gecom_agenda, creado_por)
+    VALUES (?, 'SF', 'AC', '00009999', '2026-08-15', 'USD', 500, 500, 'gecom', '01900', '05AC', '00009999', '00000001', 'test')`).run(cualquiera.cliente_id);
+  assert.notStrictEqual(await saldo('SF'), 92203.65);
+  e = await espejo.recibir(await armarZip(BUENOS), { origen: 'test' });
+  assert.strictEqual(e.aplicado, true, e.mensaje);
+  const v = await db.prepare('SELECT saldo, anulado_at, anulado_motivo FROM cc_comprobantes WHERE id = ?').get(viejo.lastInsertRowid);
+  assert.ok(v.anulado_at && /Ya no está en el GECOM/.test(v.anulado_motivo) && v.saldo === 0);
+  assert.strictEqual(await saldo('SF'), 92203.65); assert.strictEqual(await saldo('CF'), 63461104.12);
+  ok('un saldo a favor que ya no está en el GECOM se anula y la base vuelve a dar lo del GECOM');
+
+  // 4c. Con la copia grabando (GECOM_APLICAR=1) la deuda es la del GECOM: el débito propio de una
+  // liquidación del sistema no se suma, va a la lista de control.
+  const cc = require('../src/models/cuenta-corriente.model');
+  await db.prepare("INSERT INTO liquidaciones (id, cliente_id, periodo_desde, periodo_hasta, total, estado) VALUES (987654, ?, '2026-08-25', '2026-08-31', 777, 'confirmada')").run(cualquiera.cliente_id);
+  await db.prepare(`INSERT INTO cc_comprobantes (cliente_id, libro, tipo, fecha, moneda, importe, saldo, origen, liquidacion_id, creado_por)
+    VALUES (?, 'SF', 'LQ', '2026-09-01', 'USD', 777, 777, 'sistema', 987654, 'test')`).run(cualquiera.cliente_id);
+  const totalSF = async () => Math.round((await cc.saldosPorCliente({})).reduce((a, r) => a + r.saldo_sf, 0) * 100) / 100;
+  delete process.env.GECOM_APLICAR;
+  const conPropias = await totalSF();
+  assert.deepStrictEqual(await cc.liquidacionesSinGecom(), []);
+  process.env.GECOM_APLICAR = '1';
+  const soloGecom = await totalSF();
+  assert.strictEqual(Math.round((conPropias - soloGecom) * 100) / 100, 777);
+  const lista = await cc.liquidacionesSinGecom();
+  assert.ok(lista.length === 1 && lista[0].importe === 777 && lista[0].cliente_en_gecom === true);
+  const pend = await cc.pendientesCliente(cualquiera.cliente_id);
+  assert.ok(!pend.SF.some((x) => x.origen === 'sistema'));
+  delete process.env.GECOM_APLICAR;
+  await db.prepare("UPDATE cc_comprobantes SET anulado_at = '2026-09-02' WHERE liquidacion_id = 987654").run();
+  ok('con la copia grabando, la liquidación del sistema no se suma a la deuda y aparece en la lista de control');
+
   // 5. Freno: si los saldos no cierran, la base queda como estaba y se guarda el motivo.
   process.env.GECOM_TEST_ROMPER = '1';
   const buena = (await espejo.estado()).ultima.ultima_aplicada;
   e = await espejo.recibir(await armarZip(BUENOS), { origen: 'test' });
   delete process.env.GECOM_TEST_ROMPER;
   assert.strictEqual(e.ok, false); assert.strictEqual(e.aplicado, false); assert.match(e.mensaje, /no coinciden/);
-  assert.strictEqual(await contar(), n1); assert.strictEqual(await saldo('CF'), 63461104.12);
+  assert.strictEqual(await contar(), n1 + 1); assert.strictEqual(await saldo('CF'), 63461104.12); // +1: el saldo a favor viejo del paso 4b, anulado
   const est = await espejo.estado();
   assert.strictEqual(est.configurado, true); assert.strictEqual(est.ultima.ok, false);
   assert.strictEqual(est.ultima.ultima_aplicada, buena, 'se sigue sabiendo de cuándo son los saldos');

@@ -72,8 +72,11 @@ async function main() {
 
   // ── Clientes: agenda → CUIT → clientes.id ────────────────────────────────────────
   const agenda = new Map(); // codigo (8 dígitos) → { cuit, nombre }
-  if (fs.existsSync(AGENDA_CSV)) {
-    const txt = fs.readFileSync(AGENDA_CSV, 'utf8').replace(/^﻿/, '');
+  // Si la copia trae su propio listado de clientes (agenda.csv, leído de agenda.fac), manda ese:
+  // es el del día. El archivo fijo del repo (21/09/2026) queda de respaldo para copias viejas.
+  const agendaCsv = fs.existsSync(path.join(CARPETA, 'agenda.csv')) && fs.statSync(path.join(CARPETA, 'agenda.csv')).size > 0 ? path.join(CARPETA, 'agenda.csv') : AGENDA_CSV;
+  if (fs.existsSync(agendaCsv)) {
+    const txt = fs.readFileSync(agendaCsv, 'utf8').replace(/^﻿/, '');
     const [cab, ...rows] = txt.split(/\r?\n/).filter(Boolean).map((l) => l.split(';'));
     const ix = Object.fromEntries(cab.map((c, i) => [c, i]));
     for (const r of rows) agenda.set(String(r[ix.codigo]).padStart(8, '0'), { cuit: soloDigitos(r[ix.nro_doc]), nombre: r[ix.nombre] });
@@ -247,7 +250,7 @@ async function main() {
   // ── Liquidaciones que están dos veces: LQ del sistema (origen sistema) y FAB 1900 del GECOM ──
   // Regla (22/09): se queda la del GECOM, que es la que tiene los recibos imputados, enlazada a
   // la liquidación (liquidacion_id); la del sistema se anula con motivo. Cruce: mismo cliente,
-  // mismo importe (±0,01) y fecha a menos de 60 días. Corre también sobre lo ya grabado, así que
+  // mismo importe (±USD 1) y fecha a menos de 60 días. Corre también sobre lo ya grabado, así que
   // sirve tanto en la primera importación como en las nocturnas.
   const cruces = await cruzarLiquidaciones(db, filas, APLICAR);
   console.log(`\nLiquidaciones del sistema cruzadas con su FAB del GECOM: ${cruces.unidas} · sin par en el GECOM (quedan como están): ${cruces.sinPar}`);
@@ -331,6 +334,40 @@ async function main() {
         await db.prepare('INSERT INTO cc_recibo_imputaciones (recibo_id, comprobante_id, importe, estado) VALUES (?, ?, ?, ?)').run(rc.id, i.dest.id, r2(i.importe), 'aplicada');
       }
     }
+    // ── Lo que ya no está en el GECOM (16/12/2026) ─────────────────────────────────────────
+    // Una corrida trae la base entera del año, así que lo importado antes que hoy NO vino es
+    // algo que en el GECOM cambió: un recibo que la oficina borró, un saldo a favor que ya se
+    // aplicó (el "AC por resto" de una corrida anterior), una factura de arrastre que se terminó
+    // de cobrar. Si se deja como estaba, los saldos de la base no dan lo del GECOM aunque la
+    // simulación cierre (pasó con la primera copia real: $169.089 y USD 19.354 de créditos viejos).
+    //   · Sin saldo pendiente: saldo 0 (lo abierto es lo que dice cuenta.fac, y esto no está).
+    //   · Además, si es de los meses que trae esta corrida, se anula con el motivo: en el GECOM
+    //     no existe más. Lo anterior (arrastres de otros años) se deja como historial.
+    const tocados = new Set(filas.map((f) => f.id));
+    const desdeMes = comps.reduce((m, c) => (c.tiporeg !== '0' && c.fecha && c.fecha < m ? c.fecha : m), '9999-12-31').slice(0, 7) + '-01';
+    const viejos = await db.prepare("SELECT id, tipo, fecha, saldo FROM cc_comprobantes WHERE origen = 'gecom' AND anulado_at IS NULL").all();
+    let sinSaldo = 0, anulados = 0;
+    for (const v of viejos) {
+      if (tocados.has(v.id)) continue;
+      if (Math.abs(v.saldo) > 0.005) { await db.prepare('UPDATE cc_comprobantes SET saldo = 0 WHERE id = ?').run(v.id); sinSaldo++; }
+      if (v.fecha >= desdeMes) {
+        await db.prepare("UPDATE cc_comprobantes SET anulado_at = datetime('now','localtime'), anulado_por = 'importar-gecom', anulado_motivo = 'Ya no está en el GECOM (borrado o aplicado allá)' WHERE id = ?").run(v.id);
+        await db.prepare("UPDATE cc_recibo_imputaciones SET estado = 'revertida' WHERE recibo_id IN (SELECT id FROM cc_recibos WHERE comprobante_id = ?)").run(v.id);
+        anulados++;
+      }
+    }
+    // Algo que una corrida anterior anuló por este motivo y hoy volvió a venir: se reactiva.
+    await db.prepare(`UPDATE cc_comprobantes SET anulado_at = NULL, anulado_por = NULL, anulado_motivo = NULL
+      WHERE origen = 'gecom' AND anulado_por = 'importar-gecom' AND anulado_motivo LIKE 'Ya no está en el GECOM%' AND id IN (${[...tocados].join(',') || 0})`).run();
+    if (sinSaldo || anulados) console.log(`Ya no están en el GECOM: ${anulados} anulados · ${sinSaldo} con saldo puesto en 0`);
+    // Comprobación final, adentro de la transacción: lo que quedó en la base tiene que dar lo
+    // mismo que cuenta.fac. Si no, se deshace todo.
+    for (const libro of ['CF', 'SF']) {
+      const r = await db.prepare(`SELECT COALESCE(SUM(CASE WHEN tipo IN ('FA','LQ','ND') THEN saldo WHEN tipo IN ('NC','AC') THEN -saldo ELSE 0 END), 0) AS s
+        FROM cc_comprobantes WHERE origen = 'gecom' AND anulado_at IS NULL AND libro = ?`).get(libro);
+      const esperado = r2(porLibro[libro].saldo);
+      if (Math.abs(r2(r.s) - esperado) > 0.011) throw new Error(`La base no quedó igual al GECOM en ${libro}: ${r2(r.s)} vs ${esperado}. No se grabó nada.`);
+    }
     // Guardar el código de agenda en el cliente para las próximas corridas
     for (const f of filas) {
       const col = f.libro === 'CF' ? 'gecom_agenda_cf' : 'gecom_agenda_sf';
@@ -363,17 +400,21 @@ async function cruzarLiquidaciones(db, filas, aplicar) {
     `SELECT id, cliente_id, importe, fecha, liquidacion_id, saldo FROM cc_comprobantes
      WHERE origen = 'sistema' AND tipo = 'LQ' AND liquidacion_id IS NOT NULL AND anulado_at IS NULL`
   ).all();
+  // Tolerancia de USD 1 (16/12/2026): la oficina a veces carga la FAB redondeada o con centavos
+  // distintos (6.822,54 en el sistema, 6.822,98 en el GECOM). Entre varias, la de importe más parecido.
+  const TOL = 1.0;
   let unidas = 0, sinPar = 0;
   for (const lq of sistema) {
     // Candidato en lo ya grabado (corridas anteriores) o en lo que se va a grabar ahora.
     let par = await db.prepare(
       `SELECT id FROM cc_comprobantes WHERE origen = 'gecom' AND tipo = 'LQ' AND cliente_id = ? AND anulado_at IS NULL
-         AND ABS(importe - ?) < 0.011 AND ABS(julianday(fecha) - julianday(?)) <= 60 AND (liquidacion_id IS NULL OR liquidacion_id = ?)
-       ORDER BY ABS(julianday(fecha) - julianday(?)) LIMIT 1`
-    ).get(lq.cliente_id, lq.importe, lq.fecha, lq.liquidacion_id, lq.fecha);
+         AND ABS(importe - ?) <= ${TOL} AND ABS(julianday(fecha) - julianday(?)) <= 60 AND (liquidacion_id IS NULL OR liquidacion_id = ?)
+       ORDER BY ABS(importe - ?), ABS(julianday(fecha) - julianday(?)) LIMIT 1`
+    ).get(lq.cliente_id, lq.importe, lq.fecha, lq.liquidacion_id, lq.importe, lq.fecha);
     if (!par) {
-      const f = filas.find((x) => x.tipo === 'LQ' && (x.cli.id === lq.cliente_id) && Math.abs(x.importe - lq.importe) < 0.011
-        && Math.abs((new Date(x.fecha) - new Date(lq.fecha)) / 86400000) <= 60 && !x.liquidacion_id);
+      const f = filas.filter((x) => x.tipo === 'LQ' && (x.cli.id === lq.cliente_id) && Math.abs(x.importe - lq.importe) <= TOL
+        && Math.abs((new Date(x.fecha) - new Date(lq.fecha)) / 86400000) <= 60 && !x.liquidacion_id)
+        .sort((a, b) => Math.abs(a.importe - lq.importe) - Math.abs(b.importe - lq.importe))[0];
       if (f) { f.liquidacion_id = lq.liquidacion_id; par = f; }
     }
     if (!par) { sinPar++; continue; }

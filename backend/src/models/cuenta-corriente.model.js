@@ -124,7 +124,7 @@ async function saldosPorCliente({ libro = null, soloConSaldo = true, tipo_cobro 
             (SELECT r.promesa_pago_fecha FROM cc_reclamos r WHERE r.cliente_id = c.id ORDER BY r.fecha DESC, r.id DESC LIMIT 1) AS promesa_pago,
             (SELECT COUNT(*) FROM cc_cheques ch WHERE ch.cliente_id = c.id AND ch.estado = 'recibido') AS cheques_en_cartera
      FROM clientes c
-     LEFT JOIN cc_comprobantes cc ON cc.cliente_id = c.id AND cc.anulado_at IS NULL
+     LEFT JOIN cc_comprobantes cc ON cc.cliente_id = c.id AND cc.anulado_at IS NULL${SOLO_GECOM('cc')}
        ${libro ? 'AND cc.libro = ?' : ''}
      WHERE 1=1 ${tipo_cobro ? 'AND c.tipo_cobro = ?' : ''}
      GROUP BY c.id
@@ -140,7 +140,34 @@ async function saldosPorCliente({ libro = null, soloConSaldo = true, tipo_cobro 
       dias_vencido: r.vencimiento_mas_viejo && r.vencimiento_mas_viejo < hoy ? dias(r.vencimiento_mas_viejo) : 0,
     };
   });
-  return soloConSaldo ? out.filter((r) => r.saldo_cf > 0.005 || r.saldo_sf > 0.005 || r.a_favor_cf > 0.005 || r.a_favor_sf > 0.005) : out;
+  // Math.abs: un cliente que pagó de más tiene saldo negativo en el GECOM y también hay que verlo.
+  return soloConSaldo ? out.filter((r) => Math.abs(r.saldo_cf) > 0.005 || Math.abs(r.saldo_sf) > 0.005 || r.a_favor_cf > 0.005 || r.a_favor_sf > 0.005) : out;
+}
+
+// ── Mientras la oficina carga en el GECOM, la deuda es la del GECOM (16/12/2026) ─────────────
+// Cada liquidación confirmada deja sola su débito en la cuenta corriente. Pero los pagos se
+// siguen cargando en el GECOM, que además tiene esa misma deuda (como FAB 1900 en dólares o
+// como factura en pesos): el débito del sistema quedaría abierto para siempre y la deuda se
+// contaría dos veces (al 16/12 eran 134 liquidaciones, USD 148.000 de más). Con la copia
+// diaria del GECOM grabando (GECOM_APLICAR=1), saldos, pendientes e historial muestran solo
+// lo del GECOM; los débitos propios de liquidaciones que el importador no pudo unir con el
+// GECOM van a una lista de control aparte (liquidacionesSinGecom), no a la deuda.
+// El día que los recibos se carguen en el sistema, se saca GECOM_APLICAR y vuelve todo.
+const mandaGecom = () => process.env.GECOM_APLICAR === '1';
+const SOLO_GECOM = (alias) => (mandaGecom() ? ` AND NOT (${alias}.origen = 'sistema' AND ${alias}.tipo = 'LQ' AND ${alias}.liquidacion_id IS NOT NULL)` : '');
+
+async function liquidacionesSinGecom() {
+  if (!mandaGecom()) return [];
+  const hoy = hoyLocal();
+  const rows = await getDb().prepare(
+    `SELECT cc.id, cc.cliente_id, COALESCE(NULLIF(c.nombre_nova,''), c.nombre) AS cliente, c.tipo_cobro,
+            cc.liquidacion_id, cc.fecha, cc.importe, cc.moneda,
+            (SELECT COUNT(*) FROM cc_comprobantes g WHERE g.cliente_id = cc.cliente_id AND g.origen = 'gecom') AS movimientos_gecom
+     FROM cc_comprobantes cc JOIN clientes c ON c.id = cc.cliente_id
+     WHERE cc.origen = 'sistema' AND cc.tipo = 'LQ' AND cc.liquidacion_id IS NOT NULL AND cc.anulado_at IS NULL AND cc.saldo > 0.005
+     ORDER BY cc.fecha DESC, cc.id DESC`
+  ).all();
+  return rows.map((r) => ({ ...r, dias: Math.floor((new Date(hoy) - new Date(r.fecha)) / 86400000), cliente_en_gecom: r.movimientos_gecom > 0 }));
 }
 
 // Pantalla 3: débitos abiertos del cliente, por libro, con envíos que los componen.
@@ -151,7 +178,7 @@ async function pendientesCliente(clienteId) {
     `SELECT cc.*, rs.razon_social, rs.cuit AS razon_social_cuit,
             (SELECT COUNT(*) FROM liquidacion_items li WHERE li.liquidacion_id = cc.liquidacion_id) AS envios
      FROM cc_comprobantes cc LEFT JOIN clientes_razones_sociales rs ON rs.id = cc.razon_social_id
-     WHERE cc.cliente_id = ? AND cc.anulado_at IS NULL
+     WHERE cc.cliente_id = ? AND cc.anulado_at IS NULL${SOLO_GECOM('cc')}
        AND ((cc.tipo IN ('FA','LQ','ND') AND cc.saldo > 0.005) OR (cc.tipo IN ('AC','NC') AND cc.saldo > 0.005))
      ORDER BY cc.libro, cc.fecha, cc.id`
   ).all(clienteId);
@@ -169,7 +196,7 @@ async function pendientesCliente(clienteId) {
 async function historialCliente(clienteId, { libro = null, desde = null, hasta = null, incluirAnulados = false } = {}) {
   const db = getDb();
   const params = [clienteId];
-  let where = 'cc.cliente_id = ?';
+  let where = 'cc.cliente_id = ?' + SOLO_GECOM('cc');
   if (!incluirAnulados) where += ' AND cc.anulado_at IS NULL';
   if (libro) { where += ' AND cc.libro = ?'; params.push(libro); }
   if (desde) { where += ' AND cc.fecha >= ?'; params.push(desde); }
@@ -243,7 +270,7 @@ async function crearReclamo({ cliente_id, fecha, medio, texto, respuesta_cliente
 }
 
 module.exports = {
-  MEDIOS_RECLAMO, listarReclamos, crearReclamo,
+  MEDIOS_RECLAMO, listarReclamos, crearReclamo, liquidacionesSinGecom, mandaGecom,
   DEBITOS, CREDITOS, LIBROS, MONEDA_LIBRO,
   registrarDebitoLiquidacion, crearComprobante, saldosPorCliente, pendientesCliente,
   historialCliente, obtenerComprobante, tipoCambioPara, guardarTipoCambio, listarTipoCambio,
