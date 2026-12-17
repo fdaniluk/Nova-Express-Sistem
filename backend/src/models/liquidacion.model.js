@@ -149,6 +149,8 @@ async function calcularItem(envio, adicional = 0, cargosDetalle = [], fuelExtra 
     // el comportamiento de siempre.
     seguro: envio.seguro_venta ?? envio.seguro,
     adicionales: envio.adicionales,
+    // GoGreen que se le cobra al cliente y no está en el costo (15/12/2026).
+    gogreen_venta: envio.gogreen_venta,
     derechos: envio.derechos,
     otros: envio.otros,
     fuel_pct: fuelPct,
@@ -656,7 +658,7 @@ async function buscarPorId(id) {
               e.peso_facturable, e.fob, e.courier, e.total_cobrado,
               e.extras_json, e.adicionales AS envio_adicionales, e.derechos AS envio_derechos,
               e.otros AS envio_otros, e.seguro AS envio_seguro, e.seguro_venta AS envio_seguro_venta,
-              e.venta_json AS envio_venta_json,
+              e.venta_json AS envio_venta_json, e.gogreen_venta AS envio_gogreen_venta,
               COALESCE(d.nombre, e.destinatario_nombre) AS destinatario_nombre
        FROM liquidacion_items li
        JOIN envios e ON e.id = li.envio_id
@@ -692,13 +694,14 @@ async function buscarPorId(id) {
       it.adicional_detalle = cerrarDetalle(congelado, it.adicional);
       it.fuel_diferencia = redondear2((fuelPorEnvio[it.envio_id] || []).reduce((s, c) => s + Number(c.monto), 0));
       delete it.extras_json; delete it.envio_adicionales; delete it.envio_derechos;
-      delete it.envio_otros; delete it.envio_seguro; delete it.envio_seguro_venta; delete it.envio_venta_json; delete it.adicional_detalle_json;
+      delete it.envio_otros; delete it.envio_seguro; delete it.envio_seguro_venta; delete it.envio_venta_json; delete it.envio_gogreen_venta; delete it.adicional_detalle_json;
       continue;
     }
     const detalle = detallarAdicional({
       total_cobrado: it.total_cobrado,
       seguro: it.envio_seguro_venta ?? it.envio_seguro,
       adicionales: it.envio_adicionales,
+      gogreen_venta: it.envio_gogreen_venta,
       derechos: it.envio_derechos,
       otros: it.envio_otros,
       fuel_pct: it.fuel_pct_usado,
@@ -751,7 +754,7 @@ async function buscarPorId(id) {
     it.adicional_detalle = cerrarDetalle(detalle, it.adicional);
     it.fuel_diferencia = fuelDif;
     delete it.extras_json; delete it.envio_adicionales; delete it.envio_derechos;
-    delete it.envio_otros; delete it.envio_seguro; delete it.envio_seguro_venta; delete it.envio_venta_json; delete it.adicional_detalle_json;
+    delete it.envio_otros; delete it.envio_seguro; delete it.envio_seguro_venta; delete it.envio_venta_json; delete it.envio_gogreen_venta; delete it.adicional_detalle_json;
   }
 
   const total_envios = redondear2(items.reduce((s, it) => s + (Number(it.total_usd) || 0), 0));

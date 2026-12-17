@@ -83,6 +83,7 @@ async function listarSalidas({ desde, hasta } = {}) {
       e.descuento,
       e.seguro,
       e.seguro_venta,
+      e.gogreen_venta,
       e.fuel_pct_venta,
       e.descuento_venta_pct,
       e.fuel,
@@ -278,6 +279,8 @@ async function listarSalidas({ desde, hasta } = {}) {
       // congelado al alta (seguro_venta), no la escala de lista (seguro = COSTO).
       seguro: row.seguro_venta ?? row.seguro,
       adicionales: row.adicionales,
+      // GoGreen que se le cobra al cliente y no está en el costo (15/12/2026).
+      gogreen_venta: row.gogreen_venta,
       derechos: row.derechos,
       otros: row.otros,
       // Fuel de la VENTA: el congelado del cliente con fuel propio (fuel_pct_venta) o, si no
@@ -326,6 +329,8 @@ async function listarSalidas({ desde, hasta } = {}) {
     // Tarifa DHL +50 kg: este envío se despacha por la OTRA cuenta de DHL. La grilla lo
     // marca para que la oficina sepa contra qué cuenta emitir la guía.
     tarifa_50: row.tarifa_50 ? 1 : 0,
+    // GoGreen que se cobra al cliente y no está en el costo (15/12/2026); null en lo viejo.
+    gogreen_venta: row.gogreen_venta ?? null,
     // Impuestos DDP facturados por UPS (aparte del costo del flete). NULL = todavía no
     // llegó la factura de impuestos; llega 1-2 meses después de la entrega.
     impuestos_facturados: row.impuestos_facturados ?? null,
@@ -756,6 +761,8 @@ router.post('/:id/recalcular', async (req, res, next) => {
       // chip y la guía se emitiría contra la cuenta equivocada. Regla siete del proyecto:
       // un guardado de dos pasos se olvida siempre.
       tarifa_50: desglose.tarifa_50,
+      // Igual que tarifa_50: el GoGreen de venta es parte de la misma foto (15/12/2026).
+      gogreen_venta: desglose.gogreen_venta ?? 0,
     });
   } catch (err) {
     next(err);
@@ -781,6 +788,8 @@ const SALIDAS_EDITABLE = [
   // tarifa_50 viaja junto al desglose, y SOLO después de un Recalcular (igual que
   // extras_json): es parte de la misma foto del costo, no un campo que se tipee.
   'tarifa_50',
+  // GoGreen de venta que no está en el costo: misma regla, solo después de un Recalcular.
+  'gogreen_venta',
 ];
 
 const { esFechaValida } = require('../utils/fecha');
@@ -819,6 +828,13 @@ router.patch('/:id', async (req, res, next) => {
       } else {
         delete picked.extras_json;
       }
+    }
+
+    // gogreen_venta: un importe >= 0. Cualquier otra cosa se descarta sin tocar la columna.
+    if (Object.prototype.hasOwnProperty.call(picked, 'gogreen_venta')) {
+      const v = Number(picked.gogreen_venta);
+      if (picked.gogreen_venta === null || picked.gogreen_venta === '' || !Number.isFinite(v) || v < 0) delete picked.gogreen_venta;
+      else picked.gogreen_venta = Math.round(v * 100) / 100;
     }
 
     // tarifa_50 es 0 o 1 y la columna es NOT NULL. Cualquier otra cosa se descarta en vez
@@ -948,7 +964,7 @@ router.patch('/:id', async (req, res, next) => {
         'adicionales', 'otros', 'derechos', 'descuento', 'profit', 'porcentaje',
         // tarifa_50 va acá porque dice con qué tarifa se calculó el flete congelado: si el
         // flete de un envío liquidado no se puede tocar, la tarifa que lo produjo tampoco.
-        'peso_facturable', 'fob', 'tarifa_50'];
+        'peso_facturable', 'fob', 'tarifa_50', 'gogreen_venta'];
       const cambiaPlata = CAMPOS_PLATA.filter((c) =>
         Object.prototype.hasOwnProperty.call(picked, c)
         && Number(picked[c]) !== Number(existing[c]));
@@ -1007,6 +1023,8 @@ router.patch('/:id', async (req, res, next) => {
         // Solo cuando el guardado toca courier/servicio o la fila todavía tiene la marca:
         // editar las observaciones de un UPS no escribe columnas de plata (29/09/2026).
         if (tocaServicio || existing.tarifa_50) picked.tarifa_50 = 0;
+        // El GoGreen también es solo de DHL: un envío que queda en UPS no lo cobra.
+        if (tocaServicio || existing.gogreen_venta) picked.gogreen_venta = 0;
       }
     }
     // Valor declarado: número >= 0. null se acepta y se guarda 0 (envío sin valor declarado).

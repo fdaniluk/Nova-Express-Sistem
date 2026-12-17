@@ -40,7 +40,17 @@ function surgeDe(extras) {
     .reduce((s, e) => s + (Number(e.monto) || 0), 0);
 }
 
-// datos: { total_cobrado, seguro, adicionales, derechos, otros, fuel_pct, extras }
+// GoGreen de VENTA (15/12/2026). DHL dejó de cobrarle el GoGreen a Nova, así que salió del
+// costo (`adicionales` / extras_json), pero al cliente se le sigue cobrando hasta 50 kg. Ese
+// monto queda congelado en envios.gogreen_venta y acá se suma al Adicional de la venta, con
+// su renglón "GoGreen", para que el flete siga siendo kg × precio (o flete × (1 + profit)).
+// NULL o 0 = envío anterior al cambio (el GoGreen ya viene dentro de `adicionales`) o sin GoGreen.
+function gogreenVentaDe(datos) {
+  const n = Number(datos && datos.gogreen_venta);
+  return n > 0 ? redondear2(n) : 0;
+}
+
+// datos: { total_cobrado, seguro, adicionales, derechos, otros, fuel_pct, extras, gogreen_venta }
 // fuel_pct: porcentaje congelado del envío (ej. 27.5). Si es null/undefined se trata como 0
 //           (el que quiera el comportamiento histórico de fallback a config debe resolverlo antes).
 // extras:   el desglose por tipo del envío (array o el JSON crudo de envios.extras_json).
@@ -101,7 +111,7 @@ function descomponerVenta(datos = {}) {
   }
   // Adicionales itemizados guardados (surge en extras_json, derechos, otros) + el fuel del surge.
   const adicional = redondear2(
-    adicionalesBase + (datos.derechos || 0) + (datos.otros || 0) + fuelSurge
+    adicionalesBase + (datos.derechos || 0) + (datos.otros || 0) + fuelSurge + gogreenVentaDe(datos)
   );
 
   // flete+fuel balancean el resto del total cobrado, respetando la proporción de fuel.
@@ -172,6 +182,9 @@ function detallarAdicional(datos = {}) {
   if (!lineas.length && Number(datos.adicionales) > 0) {
     lineas.push({ tipo: 'adicionales', label: 'Recargos del courier', monto: redondear2(datos.adicionales) });
   }
+  // GoGreen que se cobra al cliente y no está en el costo (ver gogreenVentaDe).
+  const ggVenta = gogreenVentaDe(datos);
+  if (ggVenta > 0) lineas.push({ tipo: 'gogreen', label: LABEL_ADICIONAL.gogreen, monto: ggVenta });
   if (Number(datos.derechos) > 0) lineas.push({ tipo: 'derechos', label: 'Derechos / impuestos', monto: redondear2(datos.derechos) });
   if (Number(datos.otros) > 0) lineas.push({ tipo: 'otros', label: 'Otros', monto: redondear2(datos.otros) });
 
@@ -196,4 +209,4 @@ function detallarAdicional(datos = {}) {
 }
 
 module.exports = {
-  ventaManualDe, descomponerVenta, surgeDe, detallarAdicional, LABEL_ADICIONAL };
+  ventaManualDe, descomponerVenta, surgeDe, detallarAdicional, gogreenVentaDe, LABEL_ADICIONAL };
