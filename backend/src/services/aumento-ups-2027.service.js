@@ -161,7 +161,9 @@ async function aplicarCliente(clienteId) {
     // Mismo formato que aumento-tarifa.service, para que el historial y "Deshacer" de la
     // ficha del cliente lo entiendan. Las filas creadas van con su "antes" = el % general que
     // regía: deshacer las deja valiendo eso, que es el mismo precio de antes.
-    const fila = (f) => ({ id: f.id, servicio: f.servicio, tipo: f.tipo, zona: f.zona, peso_min: f.peso_min, peso_max: f.peso_max, antes: f.antes, despues: f.despues });
+    // La fila que estaba pisada por el % general queda mandando (toma su fecha): "Deshacer"
+    // tiene que devolverla a lo que el cliente PAGABA (el general), no a su valor viejo.
+    const fila = (f) => ({ id: f.id, servicio: f.servicio, tipo: f.tipo, zona: f.zona, peso_min: f.peso_min, peso_max: f.peso_max, antes: f.desde_general !== undefined ? f.desde_general : f.antes, despues: f.despues });
     const detalle = JSON.stringify({
       origen: MARCA,
       nota: 'Aumento UPS 2027: 7 % final al cliente (UPS sube 6 % expo y 5 % impo; el resto va a la ganancia). Precios por kilo × 1,07.',
