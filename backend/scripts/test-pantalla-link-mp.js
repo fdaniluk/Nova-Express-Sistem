@@ -90,6 +90,8 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
   check('arma el link y lo muestra para copiar', /mercadopago\.com\.ar.*pref-1/.test(url1) && !(await page.$eval('#lk-listo', (x) => x.classList.contains('hidden'))), url1);
   const p1 = prefs[0] || { items: [{}] };
   check('a Mercado Pago le llega el monto exacto en pesos, la referencia del cliente y el vencimiento', p1.items[0].unit_price === 150000.5 && p1.items[0].currency_id === 'ARS' && /^nova-c\d+-l\d+$/.test(p1.external_reference) && p1.expires === true && p1.expiration_date_to.startsWith(dia(7)), JSON.stringify(p1));
+  const excl = ((p1.payment_methods || {}).excluded_payment_types || []).map((x) => x.id);
+  check('el link sale sin tarjeta de crédito, débito ni cuotas', ['credit_card', 'debit_card', 'prepaid_card'].every((x) => excl.includes(x)) && p1.payment_methods.installments === 1, JSON.stringify(p1.payment_methods));
   const wa = await page.getAttribute('#lk-whatsapp', 'href');
   check('el botón de WhatsApp va al número del cliente con el link en el mensaje', wa.startsWith('https://wa.me/5491155550000?text=') && decodeURIComponent(wa).includes(url1) && /150\.000,50/.test(decodeURIComponent(wa)), wa);
   if (process.env.CAPTURA) await (await page.$('#modal-link .modal-box')).screenshot({ path: process.env.CAPTURA });

@@ -128,6 +128,8 @@ function linkDe(ref) {
   return m ? { cliente_id: Number(m[1]), link_id: Number(m[2]) } : null;
 }
 
+const MEDIOS_EXCLUIDOS = ['credit_card', 'debit_card', 'prepaid_card', 'ticket'];
+
 // Crea en Mercado Pago un link por `importeArs` pesos. Devuelve { id, url }.
 async function crearPreferencia({ titulo, importeArs, referencia, vence }) {
   if (!configurado()) throw Object.assign(new Error('Mercado Pago todavía no está conectado (falta el token en el servidor)'), { status: 409 });
@@ -135,6 +137,9 @@ async function crearPreferencia({ titulo, importeArs, referencia, vence }) {
     items: [{ id: referencia, title: String(titulo).slice(0, 250), quantity: 1, unit_price: Math.round(importeArs * 100) / 100, currency_id: 'ARS' }],
     external_reference: referencia,
     statement_descriptor: 'NOVA EXPRESS',
+    // Felipe (17/12/2026): por ahora sin tarjetas ni cuotas, hasta averiguar las comisiones.
+    // Queda el dinero en cuenta de Mercado Pago (que no se puede sacar) y la transferencia.
+    payment_methods: { excluded_payment_types: MEDIOS_EXCLUIDOS.map((id) => ({ id })), installments: 1 },
     expires: true,
     expiration_date_to: `${vence}T23:59:59.000-03:00`,
   });
