@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261216e">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261217a">
 </head>
 <body>
 <div class="app-layout">
@@ -123,6 +123,7 @@
       <div class="actions" style="margin:0">
         <button class="btn btn-secondary btn-sm hidden" id="btn-volver">← Volver a saldos</button>
         <button class="btn btn-primary btn-sm hidden" id="btn-cargar-pago">+ Cargar pago</button>
+        <button class="btn btn-secondary btn-sm hidden" id="btn-link-mp" title="Arma un link de Mercado Pago con el monto que debe el cliente, para mandárselo y que pague desde ahí">Link de Mercado Pago</button>
         <a class="btn btn-secondary btn-sm hidden" id="btn-estado" href="#" target="_blank" rel="noopener" title="La deuda comprobante por comprobante, lista para imprimir o guardar como PDF y mandársela al cliente">Estado de cuenta para el cliente</a>
         <a class="btn btn-secondary btn-sm hidden" id="btn-perfil" href="#">Ver perfil del cliente</a>
       </div>
@@ -425,13 +426,63 @@
   </div>
 </div>
 
+<!-- ===== Modal: link de pago de Mercado Pago (17/12/2026) ===== -->
+<div class="modal-overlay hidden" id="modal-link">
+  <div class="modal-box lk-box" role="dialog" aria-labelledby="lk-titulo">
+    <div class="modal-header">
+      <h2 id="lk-titulo">Link de Mercado Pago · <span id="lk-cliente"></span></h2>
+      <button class="modal-close" id="lk-cerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="lk-aviso hidden" id="lk-sin-conectar">Mercado Pago todavía no está conectado al sistema, por eso no se pueden armar links. Avisale a Felipe.</div>
+      <div id="lk-form">
+        <p class="cob-desc" style="margin:0 0 .75rem">El sistema arma un link de Mercado Pago con el monto ya cargado. Se lo mandás al cliente y paga desde ahí. Cuando paga, el cobro aparece solo en "Pagos que entraron", ya con su nombre.</p>
+        <div class="mp-fila">
+          <div class="mp-seg" id="lk-libro">
+            <button type="button" data-libro="CF">Con factura · $</button>
+            <button type="button" data-libro="SF">Sin factura · US$</button>
+          </div>
+        </div>
+        <div class="mp-fila" style="margin-top:.75rem">
+          <div class="form-group"><label for="lk-importe" id="lk-importe-l">Cuánto se cobra</label><input type="number" id="lk-importe" min="0" step="0.01" inputmode="decimal"></div>
+          <div class="form-group hidden" id="lk-tc-g"><label for="lk-tc" title="Mercado Pago cobra en pesos. Los dólares se pasan a pesos con este tipo de cambio. Viene el del día y se puede corregir.">Tipo de cambio ($ por US$)</label><input type="number" id="lk-tc" min="0" step="0.01" inputmode="decimal"></div>
+          <div class="lk-total"><span>El cliente va a pagar</span><b id="lk-total">—</b></div>
+        </div>
+        <div class="cob-desc" id="lk-nota" style="margin-top:.5rem"></div>
+        <div class="mp-error" id="lk-error"></div>
+      </div>
+      <div class="lk-listo hidden" id="lk-listo">
+        <div class="lk-listo-t">Link listo por <b id="lk-listo-monto"></b>. Vence el <span id="lk-listo-vence"></span>.</div>
+        <div class="lk-url"><input type="text" id="lk-url" readonly><button type="button" class="btn btn-primary btn-sm" id="lk-copiar">Copiar link</button></div>
+        <div class="lk-acciones">
+          <a class="btn btn-secondary btn-sm" id="lk-whatsapp" href="#" target="_blank" rel="noopener">Mandar por WhatsApp</a>
+          <button type="button" class="btn btn-secondary btn-sm" id="lk-copiar-msj">Copiar mensaje con el link</button>
+          <span class="cob-desc" id="lk-copiado"></span>
+        </div>
+      </div>
+      <div id="lk-anteriores-box" class="hidden">
+        <h3 class="lk-h3">Links ya armados para este cliente</h3>
+        <div class="table-wrap"><table class="pg-tabla">
+          <thead><tr><th>Armado</th><th>Por</th><th class="num">Importe</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="lk-anteriores"></tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="lk-cancelar">Cerrar</button>
+      <button class="btn btn-primary" id="lk-generar">Armar link</button>
+    </div>
+  </div>
+</div>
+
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261216d"></script>
+<script src="../js/api.js?v=20261217a"></script>
 <script src="../js/main.js?v=20261214h"></script>
 <script src="/js/app-celular.js?v=20261216a"></script>
-<script src="../js/modules/cobranzas.js?v=20261216e"></script>
+<script src="../js/modules/cobranzas.js?v=20261217a"></script>
 <script src="../js/modules/cobranzas-pagos.js?v=20261214g"></script>
 <script src="../js/modules/cobranzas-reclamos.js?v=20261216a"></script>
 <script src="../js/modules/cobranzas-observaciones.js?v=20261216d"></script>
+<script src="../js/modules/cobranzas-link-mp.js?v=20261217a"></script>
 </body>
 </html>

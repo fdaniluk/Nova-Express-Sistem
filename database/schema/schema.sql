@@ -1410,6 +1410,26 @@ CREATE TABLE IF NOT EXISTS pagos_entrantes (
       UNIQUE (fuente, id_externo)
     );
 
+-- Links de pago de Mercado Pago (17/12/2026): un link con el monto ya cargado que la oficina
+-- le manda al cliente. Cuando el cliente paga, el cobro entra a pagos_entrantes ya con su cliente.
+CREATE TABLE IF NOT EXISTS mp_links (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id     INTEGER NOT NULL REFERENCES clientes(id),
+      libro          TEXT NOT NULL CHECK (libro IN ('CF','SF')),
+      importe        REAL NOT NULL,
+      tc             REAL,
+      importe_ars    REAL NOT NULL,
+      referencia     TEXT,
+      preferencia_id TEXT,
+      url            TEXT,
+      vence          TEXT,
+      entrante_id    INTEGER REFERENCES pagos_entrantes(id),
+      pagado_at      TEXT,
+      creado_por     TEXT,
+      creado_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+CREATE INDEX IF NOT EXISTS idx_mp_links_cliente ON mp_links(cliente_id, creado_at);
+
 CREATE TABLE IF NOT EXISTS pdv_pedidos (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,
       estado        TEXT NOT NULL DEFAULT 'enviado',

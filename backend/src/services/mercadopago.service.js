@@ -1,5 +1,6 @@
-// Mercado Pago → pagos_entrantes (24/09/2026). SOLO LECTURA: consulta los cobros que
-// entraron a la cuenta de Nova; no crea pagos, no transfiere, no toca nada en MP.
+// Mercado Pago → pagos_entrantes (24/09/2026). Consulta los cobros que entraron a la cuenta
+// de Nova. No transfiere ni mueve plata. Desde el 17/12/2026 también arma links de pago
+// (crearPreferencia): un link con el monto cargado para que el cliente le pague a Nova.
 //
 // Credencial: MP_ACCESS_TOKEN en el .env del VPS (Access Token de PRODUCCIÓN de una
 // aplicación creada con la cuenta de Nova en mercadopago.com.ar/developers). Sin token,
@@ -10,12 +11,15 @@
 // Cada cobro se guarda con su id de MP: aunque se consulte diez veces, entra una sola.
 const { getDb } = require('../db');
 
-const API = 'https://api.mercadopago.com';
+// MP_API_BASE solo lo usan las pruebas, para apuntar a un Mercado Pago de mentira.
+const API = (process.env.MP_API_BASE || 'https://api.mercadopago.com').replace(/\/$/, '');
 const token = () => (process.env.MP_ACCESS_TOKEN || '').trim();
 const configurado = () => Boolean(token());
 
-async function llamar(path) {
-  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token()}` } });
+async function llamar(path, cuerpo) {
+  const res = await fetch(`${API}${path}`, cuerpo
+    ? { method: 'POST', headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }
+    : { headers: { Authorization: `Bearer ${token()}` } });
   const txt = await res.text();
   let data = null;
   try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
@@ -66,6 +70,7 @@ function aEntrante(p, collectorId) {
     nombre_emisor: nombre,
     email_emisor: payer.email || null,
     referencia: p.description || p.external_reference || null,
+    link_ref: p.external_reference || null,
     medio_detalle: [p.operation_type, p.payment_method_id, p.payment_type_id].filter(Boolean).join(' · '),
     crudo: JSON.stringify(p).slice(0, 20000),
   };
@@ -100,6 +105,8 @@ async function sincronizar({ dias = 3 } = {}) {
       ).run(e.fuente, e.id_externo, e.fecha, e.importe, e.moneda, e.cuit_emisor, e.nombre_emisor,
         e.email_emisor, e.referencia, e.medio_detalle, e.crudo);
       if (r.changes) nuevos++;
+      // Si el cobro viene de un link que armó la oficina, ya se sabe de qué cliente es.
+      if (linkDe(e.link_ref)) await require('../models/mp-links.model').registrarCobro(linkDe(e.link_ref), e, db);
     }
     const total = data && data.paging ? Number(data.paging.total) : resultados.length;
     offset += LIMITE;
@@ -111,6 +118,28 @@ async function sincronizar({ dias = 3 } = {}) {
      ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado_at = excluded.actualizado_at`
   ).run(JSON.stringify({ nuevos, vistos, ok: true }), ahora);
   return { configurado: true, nuevos, vistos, at: ahora };
+}
+
+// ── Links de pago ───────────────────────────────────────────────────────────────────
+// La referencia viaja con el cobro: así, cuando entra, se sabe de qué link (y cliente) es.
+const refLink = (clienteId, linkId) => `nova-c${clienteId}-l${linkId}`;
+function linkDe(ref) {
+  const m = /^nova-c(\d+)-l(\d+)$/.exec(String(ref || ''));
+  return m ? { cliente_id: Number(m[1]), link_id: Number(m[2]) } : null;
+}
+
+// Crea en Mercado Pago un link por `importeArs` pesos. Devuelve { id, url }.
+async function crearPreferencia({ titulo, importeArs, referencia, vence }) {
+  if (!configurado()) throw Object.assign(new Error('Mercado Pago todavía no está conectado (falta el token en el servidor)'), { status: 409 });
+  const data = await llamar('/checkout/preferences', {
+    items: [{ id: referencia, title: String(titulo).slice(0, 250), quantity: 1, unit_price: Math.round(importeArs * 100) / 100, currency_id: 'ARS' }],
+    external_reference: referencia,
+    statement_descriptor: 'NOVA EXPRESS',
+    expires: true,
+    expiration_date_to: `${vence}T23:59:59.000-03:00`,
+  });
+  if (!data || !data.init_point) throw Object.assign(new Error('Mercado Pago no devolvió el link'), { status: 502 });
+  return { id: data.id, url: data.init_point };
 }
 
 async function estado() {
@@ -126,4 +155,4 @@ async function registrarError(msg) {
   ).run(JSON.stringify({ ok: false, error: String(msg).slice(0, 300) }), ahora);
 }
 
-module.exports = { configurado, sincronizar, estado, registrarError, aEntrante };
+module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe };

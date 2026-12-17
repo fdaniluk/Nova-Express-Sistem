@@ -41,7 +41,7 @@ async function clientePorCuit(cuit, db = getDb()) {
 // Libro: si paga en pesos y tiene deuda con factura, CF; si no, SF (dólares, con el TC del
 // día). Dentro del libro: si el importe coincide con una deuda (±1 % en SF por el TC), esa;
 // si no, las más viejas primero hasta cubrir el pago. Es SOLO una sugerencia.
-async function sugerirImputacion(clienteId, entrante, db = getDb()) {
+async function sugerirImputacion(clienteId, entrante, db = getDb(), link = null) {
   const abiertos = await db.prepare(
     `SELECT id, libro, tipo, numero, fecha, saldo, liquidacion_id, descripcion
      FROM cc_comprobantes WHERE cliente_id = ? AND anulado_at IS NULL AND tipo IN ('FA','LQ','ND') AND saldo > 0.005
@@ -60,15 +60,17 @@ async function sugerirImputacion(clienteId, entrante, db = getDb()) {
   const cf = vivos.filter((a) => a.libro === 'CF');
   const sf = vivos.filter((a) => a.libro === 'SF');
   let libro;
-  if (entrante.moneda === 'USD') libro = 'SF';
+  // Si vino de un link de pago, el libro y el tipo de cambio son los del link.
+  if (link) libro = link.libro;
+  else if (entrante.moneda === 'USD') libro = 'SF';
   else libro = cf.length || !sf.length ? 'CF' : 'SF';
   const deudas = libro === 'CF' ? cf : sf;
 
   let tc = null;
   let totalLibro = entrante.importe;
   if ((libro === 'SF' && entrante.moneda === 'ARS') || (libro === 'CF' && entrante.moneda === 'USD')) {
-    const row = await tipoCambioPara(entrante.fecha, db);
-    tc = row ? (row.venta || row.promedio) : null;
+    const row = link && link.tc ? null : await tipoCambioPara(entrante.fecha, db);
+    tc = link && link.tc ? link.tc : (row ? (row.venta || row.promedio) : null);
     totalLibro = tc ? r2(libro === 'SF' ? entrante.importe / tc : entrante.importe * tc) : null;
   }
   if (!deudas.length) return { libro, tc, imputaciones: [], motivo: 'No tiene deuda abierta: quedaría todo a favor.' };
@@ -100,7 +102,10 @@ async function conSugerencia(e, db = getDb()) {
   } else {
     cliente = await clientePorCuit(e.cuit_emisor, db);
   }
-  const sug = cliente ? await sugerirImputacion(cliente.id, e, db) : null;
+  const link = e.fuente === 'mercadopago' ? await db.prepare('SELECT id, libro, importe, tc, cliente_id FROM mp_links WHERE entrante_id = ?').get(e.id) : null;
+  const delLink = link && cliente && link.cliente_id === cliente.id ? link : null;
+  if (delLink) cliente.por = 'link de pago que le mandó la oficina';
+  const sug = cliente ? await sugerirImputacion(cliente.id, e, db, delLink) : null;
   const { crudo, ...resto } = e;
   return { ...resto, cliente_sugerido: cliente, sugerencia: sug };
 }

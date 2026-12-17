@@ -31,6 +31,10 @@ router.post('/entrantes/:id/cliente', ctrl.clienteEntrante);
 router.post('/entrantes/:id/descartar', ctrl.descartarEntrante);
 router.post('/entrantes/:id/reabrir', ctrl.reabrirEntrante);
 
+// Link de pago de Mercado Pago con el monto de lo que debe el cliente (17/12/2026).
+router.get('/clientes/:id/link-pago', ctrl.datosLinkPago);
+router.post('/clientes/:id/link-pago', ctrl.crearLinkPago);
+
 // Plazo de pago de uno o varios clientes (carga rápida desde la pantalla de saldos).
 router.post('/plazos', ctrl.guardarPlazos);
 

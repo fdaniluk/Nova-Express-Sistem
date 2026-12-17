@@ -281,6 +281,7 @@
     $('btn-volver').classList.add('hidden');
     $('btn-perfil').classList.add('hidden');
     $('btn-estado').classList.add('hidden');
+    $('btn-link-mp').classList.add('hidden');
     $('titulo').textContent = 'Cobranzas';
     cargarSaldos();
   }

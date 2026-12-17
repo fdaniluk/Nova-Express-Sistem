@@ -189,10 +189,19 @@ const marcarObservacion = conError(async (req, res) => {
   res.json(await cc.marcarObservacion(Number(req.params.id), !!(req.body || {}).hecha, req.usuario ? req.usuario.usuario : null));
 });
 
+// Links de pago de Mercado Pago con el monto cargado (17/12/2026).
+const mpLinks = require('../models/mp-links.model');
+const datosLinkPago = conError(async (req, res) => { res.json(await mpLinks.datos(Number(req.params.id))); });
+const crearLinkPago = conError(async (req, res) => {
+  const b = req.body || {};
+  res.status(201).json(await mpLinks.crear({ cliente_id: Number(req.params.id), libro: b.libro, importe: b.importe, tc: b.tc, usuario: req.usuario ? req.usuario.usuario : null }));
+});
+
 module.exports = {
   saldos, pendientes, historial, crearComprobante, listarTC, guardarTC,
   cargarPago, bandejaPagos, obtenerPago, confirmarPago, eliminarPago, pagosCliente, adjunto,
   listarEntrantes, sincronizarEntrantes, sugerenciaEntrante, clienteEntrante, descartarEntrante, reabrirEntrante,
   gecomEstado, listarReclamos, crearReclamo, guardarPlazos,
   listarObservaciones, crearObservacion, marcarObservacion,
+  datosLinkPago, crearLinkPago,
 };
