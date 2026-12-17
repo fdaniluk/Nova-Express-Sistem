@@ -122,13 +122,18 @@ function planTipo({ tipo, filasDb, general, tramos }) {
   // Paso A — el nivel de la zona: la fila de la zona, la de "toda la tabla" o el % general.
   for (const zona of ZONAS) {
     const base = resolver(origIdx, general, zona, null);
-    const factor = factorGanancia(tipo, zona, 'bajo');
     const antes = Number(base.profitPct) || 0;
-    if (!(antes > 0) || factor === 1) continue;
-    // Solo si ese nivel le pone precio a algún tramo de hasta 50 kg: si todo está cubierto
-    // por celdas o filas de tramo, no se crea una fila que no cobraría nada.
+    if (!(antes > 0)) continue;
+    // Tramos a los que ese nivel les pone precio hoy, hasta 50 kg y arriba de 50 kg. La fila
+    // de la zona toma el valor del grupo MÁS NUMEROSO y el otro grupo va en celdas: así se
+    // crean las menos filas posibles (un cliente con tramos de medio kilo tiene 100 tramos
+    // hasta 50 kg y 500 arriba; uno con los tramos de siempre, 8 y 1).
     const NIVEL = ['zona', 'tabla', 'cliente'];
-    if (!tramos.some((t) => rangoDe(t) === 'bajo' && NIVEL.includes(deseado.get(`${zona}|${t.min}`).ganador.origen))) continue;
+    const cuenta = { bajo: 0, alto: 0 };
+    for (const t of tramos) if (NIVEL.includes(deseado.get(`${zona}|${t.min}`).ganador.origen)) cuenta[rangoDe(t)]++;
+    if (!cuenta.bajo && !cuenta.alto) continue;
+    const factor = factorGanancia(tipo, zona, cuenta.alto > cuenta.bajo ? 'alto' : 'bajo');
+    if (factor === 1) continue;
     const valor = nuevoPct(antes, factor);
     const fz = buscar(zona, null);
     if (fz) { fz.valor = valor; fz.desde = base.desde; fz.vuelve_a = antes; }
