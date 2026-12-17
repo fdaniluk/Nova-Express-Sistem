@@ -76,6 +76,14 @@ const F = (tipo, zona, rango) => svc.factorGanancia(tipo, zona, rango);
     p = svc.planTipo({ tipo: 'export', filasDb: [{ id: 7, zona: 4, peso_min: 0, peso_max: 5, profit_pct: 20, vigente_desde: '2026-09-01T00:00:00.000Z' }], general: { valor: 60, desde: '2026-12-01T00:00:00.000Z' }, tramos });
     const c7 = p.cambian.find((f) => f.id === 7);
     check('celda pisada por el general: no cambia (la fila de zona nueva ya le gana por fecha)', !c7 && p.nuevas.some((f) => f.zona === 4 && f.peso_min == null && f.despues === svc.nuevoPct(60, F('export', 4, 'bajo')) && f.vigente_desde === '2026-12-01T00:00:00.000Z'), JSON.stringify({ c7, n: p.nuevas.filter((f) => f.zona === 4) }));
+    // Tramos de medio kilo hasta 300 kg (100 hasta 50 kg, 501 arriba): la fila de la zona
+    // lleva el valor del grupo más grande, para crear la menor cantidad de filas.
+    const finos = []; for (let m = 0; m < 300; m += 0.5) finos.push({ min: m, max: m + 0.5 }); finos.push({ min: 300, max: null });
+    p = svc.planTipo({ tipo: 'export', filasDb: [], general: gen, tramos: finos });
+    const pi = svc.planTipo({ tipo: 'import', filasDb: [], general: gen, tramos: finos });
+    check('tramos de medio kilo, solo general: expo crea 402 filas e impo 600 (no miles)', p.nuevas.length === 402 && pi.nuevas.length === 600, `${p.nuevas.length} / ${pi.nuevas.length}`);
+    check('tramos de medio kilo: a Brasil la fila de zona lleva el valor de más de 50 kg (50,97) y hasta 50 kg va en celdas (50,46)', p.nuevas.some((f) => f.zona === 1 && f.peso_min == null && f.despues === 50.97) && p.nuevas.filter((f) => f.zona === 1 && f.peso_min != null).every((f) => f.peso_min < 50 && f.despues === 50.46));
+    check('tramos de medio kilo: a Europa no hay fila de zona, solo celdas hasta 50 kg en 51,96', !p.nuevas.some((f) => f.zona === 4 && f.peso_min == null) && p.nuevas.filter((f) => f.zona === 4).length === 100 && p.nuevas.filter((f) => f.zona === 4).every((f) => f.despues === 51.96));
     // A costo: nada.
     p = svc.planTipo({ tipo: 'import', filasDb: [], general: { valor: 0, desde: null }, tramos });
     check('a costo: no se crea ni cambia nada y se informa', p.nuevas.length === 0 && p.cambian.length === 0 && p.aCosto.length === 18);

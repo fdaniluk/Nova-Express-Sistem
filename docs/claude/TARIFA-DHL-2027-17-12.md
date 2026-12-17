@@ -43,7 +43,9 @@ z5 China/Japón/India · z6 Australia/África/Medio Oriente.) Documentos expo: 8
 - Dónde se escribe: se respeta "manda lo último que se cargó". La celda, fila de zona, fila de
   tramo, tabla o % general que hoy le pone precio a cada zona y tramo pasa a valer su valor ×
   factor. El % general del cliente no se toca (rige para UPS): se crea la fila de la zona con
-  la fecha del valor que reemplaza. Antes de devolver el plan se comprueba en memoria que cada
+  la fecha del valor que reemplaza. La fila de la zona lleva el valor del grupo de tramos más
+  numeroso (hasta 50 kg o más de 50 kg) y el otro grupo va en celdas, para crear las menos
+  filas posibles (la primera vista previa real daba 229.358 filas nuevas; con esto, unas 45.000). Antes de devolver el plan se comprueba en memoria que cada
   zona y tramo queda con el % buscado; si no, ese cliente falla y no se le aplica nada.
 - Precio por kilo de DHL: × 1,07. Ganancia 0 (a costo): no se toca y se informa.
 - Vista previa por defecto (no escribe). `--aplicar` hace copia de la base, se niega antes del
