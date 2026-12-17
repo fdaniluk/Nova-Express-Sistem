@@ -1175,6 +1175,19 @@ CREATE TABLE IF NOT EXISTS cc_reclamos (
 );
 CREATE INDEX IF NOT EXISTS idx_cc_reclamos_cliente ON cc_reclamos(cliente_id, fecha);
 
+-- Observaciones de gestión en la cuenta del cliente (16/12/2026): notas de administración
+-- para aclarar algo o dejarlo anotado para el próximo movimiento. No se borran; se marcan hechas.
+CREATE TABLE IF NOT EXISTS cc_observaciones (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  cliente_id    INTEGER NOT NULL REFERENCES clientes(id),
+  texto         TEXT NOT NULL,
+  usuario       TEXT,
+  creado_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  resuelta_at   TEXT,
+  resuelta_por  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_cc_observaciones_cliente ON cc_observaciones(cliente_id, creado_at);
+
 -- Tipo de cambio por día (Nación). Un valor por fecha.
 CREATE TABLE IF NOT EXISTS cc_tipo_cambio (
   fecha     TEXT PRIMARY KEY,

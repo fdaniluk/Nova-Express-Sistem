@@ -1,0 +1,74 @@
+/* Resumen del día (16/12/2026). Pensada primero para el celular: tarjetas grandes con el
+   número y debajo qué es. Colores del manual: azul para todo, naranja solo en "dejó". */
+.rd-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.rd-nav { display: flex; align-items: center; gap: 6px; position: relative; }
+.rd-flecha {
+  width: 44px; height: 44px; border: 1px solid var(--color-border); border-radius: 10px; background: #fff;
+  color: var(--color-primary); font-size: 1.5rem; line-height: 1; cursor: pointer;
+}
+.rd-flecha:disabled { opacity: 0.35; cursor: default; }
+.rd-fecha {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 10px; background: #fff;
+  color: var(--color-primary); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.rd-fecha-input { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.rd { max-width: 760px; margin: 0 auto; padding: 0.5rem 1rem 2rem; }
+.rd-bloque { margin-top: 1.25rem; }
+.rd-titulo {
+  margin: 0 0 0.5rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--color-muted);
+}
+.rd-tarjetas { display: grid; gap: 8px; }
+.rd-tarjetas-4 { grid-template-columns: repeat(4, 1fr); }
+.rd-tarjetas-3 { grid-template-columns: repeat(3, 1fr); }
+.rd-tarjetas-2 { grid-template-columns: repeat(2, 1fr); }
+.rd-tarjeta {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 12px 10px; min-width: 0;
+  background: #fff; border: 1px solid var(--color-border); border-radius: 12px;
+}
+.rd-num { font-size: 1.7rem; font-weight: 800; line-height: 1.1; color: var(--color-primary); white-space: nowrap; }
+.rd-num-plata { font-size: 1.2rem; }
+.rd-lbl { font-size: 0.8rem; color: var(--color-muted); }
+.rd-tarjeta-fuerte { background: var(--color-primary); border-color: var(--color-primary); }
+.rd-tarjeta-fuerte .rd-num { color: var(--color-accent); }
+.rd-tarjeta-fuerte .rd-lbl { color: #fff; }
+.rd-tarjeta-alerta { border-color: var(--color-accent); }
+.rd-tarjeta-alerta .rd-num { color: var(--color-accent); }
+.rd-nota { margin: 8px 0 0; font-size: 0.85rem; color: var(--color-muted); }
+
+.rd-tabla { width: 100%; margin-top: 10px; border-collapse: collapse; background: #fff; border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; }
+.rd-tabla th, .rd-tabla td { padding: 9px 12px; font-size: 0.9rem; text-align: right; border-top: 1px solid var(--color-ice); }
+.rd-tabla thead th { border-top: 0; background: var(--color-primary); color: #fff; font-weight: 700; font-size: 0.8rem; }
+.rd-tabla th:first-child, .rd-tabla td:first-child { text-align: left; color: var(--color-text); }
+.rd-tabla td { color: var(--color-primary); font-weight: 500; }
+.rd-tabla tbody tr:nth-child(even) td { background: var(--color-ice); }
+.rd-fila-total td { font-weight: 800; }
+.rd-fila-total td:not(:first-child) { color: var(--color-accent); }
+
+.rd-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rd-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;
+  background: #fff; border: 1px solid var(--color-border); border-left: 4px solid var(--color-gray-globe); border-radius: 10px;
+}
+.rd-item-txt { min-width: 0; display: flex; flex-direction: column; }
+.rd-item-txt strong { color: var(--color-primary); font-size: 0.95rem; }
+.rd-item-txt span { color: var(--color-muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-chip { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: var(--color-ice); color: var(--color-primary); white-space: nowrap; }
+.rd-est-sin_confirmar { border-left-color: var(--color-accent); }
+.rd-est-sin_confirmar .rd-chip { background: #fdece8; color: var(--color-accent-dark); }
+.rd-est-en_camioneta { border-left-color: var(--color-primary-light); }
+.rd-est-en_deposito, .rd-est-entregado { border-left-color: var(--color-primary); }
+.rd-est-en_deposito .rd-chip, .rd-est-entregado .rd-chip { background: var(--color-primary); color: #fff; }
+.rd-pie { margin: 1.5rem 0 0; font-size: 0.8rem; color: var(--color-muted); text-align: center; }
+.rd-pie a { color: var(--color-accent-dark); }
+
+@media (max-width: 700px) {
+  .rd { padding: 0.25rem 0.75rem 2rem; }
+  .rd-header h1 { font-size: 1.25rem; }
+  .rd-nav { width: 100%; }
+  .rd-fecha { flex: 1; }
+  .rd-tarjetas-4 { grid-template-columns: repeat(2, 1fr); }
+  .rd-num-plata { font-size: 1.05rem; }
+  .rd-tabla th, .rd-tabla td { padding: 8px 8px; font-size: 0.85rem; }
+}

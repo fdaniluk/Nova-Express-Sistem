@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261214e">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261216e">
 </head>
 <body>
 <div class="app-layout">
@@ -123,6 +123,7 @@
       <div class="actions" style="margin:0">
         <button class="btn btn-secondary btn-sm hidden" id="btn-volver">← Volver a saldos</button>
         <button class="btn btn-primary btn-sm hidden" id="btn-cargar-pago">+ Cargar pago</button>
+        <a class="btn btn-secondary btn-sm hidden" id="btn-estado" href="#" target="_blank" rel="noopener" title="La deuda comprobante por comprobante, lista para imprimir o guardar como PDF y mandársela al cliente">Estado de cuenta para el cliente</a>
         <a class="btn btn-secondary btn-sm hidden" id="btn-perfil" href="#">Ver perfil del cliente</a>
       </div>
     </div>
@@ -151,24 +152,39 @@
           <div id="bandeja-lista"></div>
         </section>
 
+        <!-- Copia automática del GECOM: solo aparece cuando ya corrió alguna vez. -->
+        <div class="cob-gecom hidden" id="gecom-estado"></div>
+        <!-- Con la copia del GECOM grabando: liquidaciones confirmadas en el sistema que no se
+             encontraron en el GECOM. No cuentan como deuda; son para controlar. -->
+        <details class="cob-singecom hidden" id="sin-gecom">
+          <summary><span id="sg-titulo">Liquidaciones que no están en el GECOM</span></summary>
+          <p class="cob-desc">Están confirmadas en el sistema pero no se encontró en el GECOM una deuda del mismo cliente por el mismo importe. No se suman a la deuda de arriba. Puede faltar cargarlas, estar cargadas con otro importe o facturadas en pesos.</p>
+          <div class="table-wrap">
+            <table class="pg-tabla">
+              <thead><tr><th title="Fecha de la liquidación en el sistema.">Fecha</th><th title="Cliente al que se le hizo la liquidación.">Cliente</th><th title="Número de la liquidación en el sistema. Todavía no aparece cargada en el GECOM.">Liquidación</th><th class="num" title="Total de la liquidación, en dólares. No está sumado a la deuda de arriba hasta que se cargue en el GECOM.">Importe</th><th title="Días que pasaron desde la fecha de la liquidación.">Hace</th><th title="Si el cliente tiene cuenta en el GECOM. Si no la tiene, puede estar con otro nombre o no haberse cargado nunca.">En el GECOM</th></tr></thead>
+              <tbody id="sg-lista"></tbody>
+            </table>
+          </div>
+        </details>
+
         <div class="cob-resumen">
           <div class="metric-card">
-            <div class="metric-label">Deuda con factura</div>
+            <div class="metric-label" title="Suma de lo que deben todos los clientes por facturas A o B, en pesos. Es el mismo número que da el GECOM.">Deuda con factura</div>
             <div class="metric-value" id="tot-cf">—</div>
             <div class="metric-sub" id="tot-cf-sub">pesos · libro CF</div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Deuda sin factura</div>
+            <div class="metric-label" title="Suma de lo que deben todos los clientes por liquidaciones sin factura, en dólares. Es el mismo número que da el GECOM.">Deuda sin factura</div>
             <div class="metric-value" id="tot-sf">—</div>
             <div class="metric-sub" id="tot-sf-sub">dólares · libro SF</div>
           </div>
           <div class="metric-card" id="card-venc">
-            <div class="metric-label">Vencido</div>
+            <div class="metric-label" title="Parte de la deuda que ya pasó su fecha de vencimiento. Solo cuenta a los clientes que tienen plazo de pago cargado.">Vencido</div>
             <div class="metric-value" id="tot-venc">—</div>
             <div class="metric-sub" id="tot-venc-sub">clientes con algo vencido</div>
           </div>
           <div class="metric-card favor">
-            <div class="metric-label">A favor de clientes</div>
+            <div class="metric-label" title="Plata que los clientes ya pagaron y todavía no se aplicó a ninguna factura: pagos a cuenta y notas de crédito sin usar.">A favor de clientes</div>
             <div class="metric-value" id="tot-favor">—</div>
             <div class="metric-sub" id="tot-favor-sub">créditos sin aplicar</div>
           </div>
@@ -197,8 +213,19 @@
             <option value="mora">Orden: más días vencido</option>
             <option value="antiguedad">Orden: más antiguo</option>
           </select>
-          <label class="cob-toggle"><input type="checkbox" id="f-vencidos"><span>Solo vencidos</span></label>
-          <label class="cob-toggle"><input type="checkbox" id="f-todos"><span>Incluir sin saldo</span></label>
+          <label class="cob-toggle"><input type="checkbox" id="f-vencidos"><span title="Muestra solo los clientes que tienen algo vencido según su plazo de pago.">Solo vencidos</span></label>
+          <label class="cob-toggle"><input type="checkbox" id="f-todos"><span title="Muestra también los clientes que hoy no deben nada.">Incluir sin saldo</span></label>
+          <button class="btn btn-secondary btn-sm" id="pl-abrir" type="button">Cargar plazos de pago</button>
+        </div>
+
+        <!-- Carga rápida de plazos (16/12/2026): la columna Estado se vuelve un casillero por cliente. -->
+        <div class="pl-barra hidden" id="pl-barra">
+          <div class="pl-texto"><b>Cargando plazos de pago.</b> Escribí los días en cada cliente (ej. 30) y se guarda solo. Vacío = sin plazo. <span id="pl-aviso"></span></div>
+          <div class="pl-todos">
+            <span>Poner</span><input type="number" id="pl-dias" min="1" max="365" step="1" value="30" aria-label="Días"><span>días a los <b id="pl-cuantos">0</b> de esta lista que no tienen plazo</span>
+            <button class="btn btn-secondary btn-sm" id="pl-aplicar" type="button">Aplicar</button>
+            <button class="btn btn-primary btn-sm" id="pl-listo" type="button">Listo</button>
+          </div>
         </div>
 
         <div class="card">
@@ -206,13 +233,13 @@
             <table class="cob-tabla">
               <thead>
                 <tr>
-                  <th>Cliente</th>
-                  <th class="num">Con factura ($)</th>
-                  <th class="num">Sin factura (USD)</th>
-                  <th class="num">Abiertos</th>
-                  <th>Más viejo</th>
-                  <th>Estado</th>
-                  <th>Último reclamo</th>
+                  <th title="Nombre del cliente y cada cuánto se le cobra (diario, semanal, quincenal o cuenta corriente). Tocá el renglón para abrir su cuenta.">Cliente</th>
+                  <th class="num" title="Lo que debe por facturas A o B, en pesos. Sale del GECOM. Si tiene saldo a favor aparece en negativo.">Con factura ($)</th>
+                  <th class="num" title="Lo que debe por liquidaciones sin factura, en dólares. Sale del GECOM.">Sin factura (USD)</th>
+                  <th class="num" title="Cantidad de comprobantes que todavía no terminó de pagar.">Abiertos</th>
+                  <th title="Fecha del comprobante impago más antiguo y cuántos días pasaron desde entonces.">Más viejo</th>
+                  <th title="Al día: nada vencido. Vencido: días desde que venció lo más viejo, según el plazo de pago del cliente. Sin plazo definido: falta cargarle el plazo, por eso no se puede saber si está vencido.">Estado</th>
+                  <th title="Cuándo se le reclamó por última vez y quién lo anotó. Si prometió pagar en una fecha, aparece debajo.">Último reclamo</th>
                   <th></th>
                 </tr>
               </thead>
@@ -243,7 +270,7 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Fecha</th><th>Comprobante</th><th>Vence</th><th class="num">Importe</th><th class="num">Falta cobrar</th></tr></thead>
+                <thead><tr><th title="Fecha del comprobante.">Fecha</th><th title="FA es factura, LQ liquidación, ND nota de débito, NC nota de crédito y AC un pago a cuenta que todavía no se aplicó a ninguna factura. La etiqueta GECOM indica que viene del GECOM.">Comprobante</th><th class="num" title="Importe original del comprobante.">Importe</th><th class="num" title="Lo que queda sin pagar de ese comprobante, descontados los pagos parciales.">Falta cobrar</th><th class="num" title="Lo que debe sumando desde el primer renglón hasta este. El último renglón es el total de la deuda.">Acumulado</th><th title="Fecha del comprobante más el plazo de pago del cliente. Sin plazo cargado queda vacío.">Vence</th><th class="num" title="Días de atraso desde el vencimiento. Si el cliente no tiene plazo de pago cargado, son los días desde la fecha del comprobante.">Mora</th></tr></thead>
                 <tbody id="fc-abiertos-cf"></tbody>
               </table>
             </div>
@@ -255,21 +282,68 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Fecha</th><th>Comprobante</th><th>Vence</th><th class="num">Importe</th><th class="num">Falta cobrar</th></tr></thead>
+                <thead><tr><th title="Fecha del comprobante.">Fecha</th><th title="FA es factura, LQ liquidación, ND nota de débito, NC nota de crédito y AC un pago a cuenta que todavía no se aplicó a ninguna factura. La etiqueta GECOM indica que viene del GECOM.">Comprobante</th><th class="num" title="Importe original del comprobante.">Importe</th><th class="num" title="Lo que queda sin pagar de ese comprobante, descontados los pagos parciales.">Falta cobrar</th><th class="num" title="Lo que debe sumando desde el primer renglón hasta este. El último renglón es el total de la deuda.">Acumulado</th><th title="Fecha del comprobante más el plazo de pago del cliente. Sin plazo cargado queda vacío.">Vence</th><th class="num" title="Días de atraso desde el vencimiento. Si el cliente no tiene plazo de pago cargado, son los días desde la fecha del comprobante.">Mora</th></tr></thead>
                 <tbody id="fc-abiertos-sf"></tbody>
               </table>
             </div>
           </section>
         </div>
 
+        <div class="card" id="card-observaciones">
+          <div class="pg-head">
+            <h2>Observaciones <span class="pg-head-n hidden" id="ob-n"></span></h2>
+          </div>
+          <p class="cob-desc" style="margin:-.35rem 0 .75rem">Para dejar anotado algo de la gestión de este cliente: una aclaración, algo que falta resolver o lo que hay que tener en cuenta en el próximo movimiento. Cuando ya se atendió, se marca como hecha.</p>
+          <form class="ob-form" id="ob-form" autocomplete="off">
+            <textarea id="ob-texto" rows="2" maxlength="1000" placeholder="ej. El pago del 10/12 fue por dos liquidaciones, falta que mande el comprobante de la segunda"></textarea>
+            <button type="submit" class="btn btn-primary btn-sm" id="ob-guardar">Anotar</button>
+          </form>
+          <div class="mp-error" id="ob-error"></div>
+          <ul class="ob-lista" id="ob-lista"></ul>
+        </div>
+
+        <div class="card" id="card-reclamos">
+          <div class="pg-head">
+            <h2>Reclamos <span class="pg-head-n hidden" id="rc-n"></span></h2>
+            <button class="btn btn-secondary btn-sm" id="rc-nuevo">+ Anotar reclamo</button>
+          </div>
+          <p class="cob-desc" style="margin:-.35rem 0 .75rem">Cada vez que se le reclama al cliente se anota acá: cuándo, por dónde, qué contestó y para cuándo prometió pagar. Así no hay que buscarlo en WhatsApp.</p>
+          <form class="rc-form hidden" id="rc-form" autocomplete="off">
+            <div class="form-group"><label for="rc-fecha">Fecha</label><input type="date" id="rc-fecha" required></div>
+            <div class="form-group"><label for="rc-medio">Por dónde</label>
+              <select id="rc-medio">
+                <option value="whatsapp">WhatsApp</option>
+                <option value="telefono">Teléfono</option>
+                <option value="mail">Mail</option>
+                <option value="en_persona">En persona</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+            <div class="form-group rc-ancho"><label for="rc-texto">Qué se le reclamó</label><input type="text" id="rc-texto" maxlength="500" placeholder="ej. liquidación de noviembre, USD 320"></div>
+            <div class="form-group rc-ancho"><label for="rc-respuesta">Qué contestó</label><input type="text" id="rc-respuesta" maxlength="500" placeholder="ej. paga el viernes por transferencia"></div>
+            <div class="form-group"><label for="rc-promesa">Prometió pagar el</label><input type="date" id="rc-promesa"></div>
+            <div class="rc-botones">
+              <button type="button" class="btn btn-secondary btn-sm" id="rc-cancelar">Cancelar</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="rc-guardar">Guardar reclamo</button>
+            </div>
+            <div class="mp-error" id="rc-error"></div>
+          </form>
+          <div class="table-wrap">
+            <table class="pg-tabla">
+              <thead><tr><th title="Día en que se le reclamó.">Fecha</th><th title="Medio por el que se le reclamó: WhatsApp, teléfono, mail o en persona.">Por dónde</th><th title="Lo que se le pidió que pague.">Qué se le reclamó</th><th title="La respuesta del cliente.">Qué contestó</th><th title="Fecha en la que el cliente dijo que iba a pagar. Si pasó y sigue debiendo, se marca que no cumplió.">Prometió pagar</th><th title="Usuario que anotó el reclamo.">Quién</th></tr></thead>
+              <tbody id="rc-lista"><tr><td colspan="6" class="empty">—</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="card">
           <div class="pg-head">
             <h2>Pagos <span class="pg-head-n" id="fc-pagos-n"></span></h2>
-            <label class="cob-toggle"><input type="checkbox" id="p-eliminados"><span>Ver eliminados</span></label>
+            <label class="cob-toggle"><input type="checkbox" id="p-eliminados"><span title="Muestra también los pagos que se anularon, con quién los anuló y por qué.">Ver eliminados</span></label>
           </div>
           <div class="table-wrap">
             <table class="pg-tabla">
-              <thead><tr><th>Fecha</th><th>Libro</th><th>Con qué pagó</th><th class="num">Total</th><th>Se aplicó a</th><th>Estado</th><th></th></tr></thead>
+              <thead><tr><th title="Fecha del pago.">Fecha</th><th title="Si el pago fue por deuda con factura (pesos) o sin factura (dólares).">Libro</th><th title="Medio de pago: transferencia, efectivo, cheque, Mercado Pago, etc.">Con qué pagó</th><th class="num" title="Importe total del pago.">Total</th><th title="A qué facturas o liquidaciones se descontó este pago. Lo que no se aplicó queda como pago a cuenta.">Se aplicó a</th><th title="Sin confirmar: está cargado pero todavía no bajó la deuda. Confirmado: ya se verificó que entró y bajó la deuda. Eliminado: se anuló, con el motivo.">Estado</th><th></th></tr></thead>
               <tbody id="fc-pagos"><tr><td colspan="7" class="empty">—</td></tr></tbody>
             </table>
           </div>
@@ -290,7 +364,7 @@
           <div class="table-wrap">
             <table class="cob-hist">
               <thead>
-                <tr><th>Fecha</th><th>Tipo</th><th>Comprobante</th><th>Detalle</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Pendiente</th></tr>
+                <tr><th title="Fecha del movimiento.">Fecha</th><th title="FA factura, LQ liquidación, ND nota de débito, NC nota de crédito, RC recibo de un pago, AC pago a cuenta.">Tipo</th><th title="Número del comprobante. La etiqueta GECOM indica que viene del GECOM.">Comprobante</th><th title="Aclaraciones del movimiento: razón social, descripción o sobre qué factura se hizo.">Detalle</th><th class="num" title="Lo que el movimiento le suma a la deuda del cliente (facturas, liquidaciones, notas de débito).">Debe</th><th class="num" title="Lo que el movimiento le resta a la deuda (pagos y notas de crédito).">Haber</th><th class="num" title="Lo que todavía falta cobrar de ese comprobante. Una raya significa que ya está pagado.">Pendiente</th></tr>
               </thead>
               <tbody id="fc-historial"><tr><td colspan="7" class="empty">Cargando…</td></tr></tbody>
             </table>
@@ -352,10 +426,12 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261110a"></script>
+<script src="../js/api.js?v=20261216d"></script>
 <script src="../js/main.js?v=20261214h"></script>
-<script src="/js/app-celular.js?v=20261215a"></script>
-<script src="../js/modules/cobranzas.js?v=20260924b"></script>
+<script src="/js/app-celular.js?v=20261216a"></script>
+<script src="../js/modules/cobranzas.js?v=20261216e"></script>
 <script src="../js/modules/cobranzas-pagos.js?v=20261214g"></script>
+<script src="../js/modules/cobranzas-reclamos.js?v=20261216a"></script>
+<script src="../js/modules/cobranzas-observaciones.js?v=20261216d"></script>
 </body>
 </html>

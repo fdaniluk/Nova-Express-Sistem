@@ -30,6 +30,7 @@ const botRoutes = require('./bot');
 const botWebhookRoutes = require('./bot-webhook');
 const consultasRoutes = require('./consultas.routes');
 const pushRoutes = require('./push.routes');
+const gecomEspejoRoutes = require('./gecom-espejo.routes');
 const { requireAuth, requireDashboard, requireSalud, requireAdmin } = require('../middleware/auth');
 
 const router = Router();
@@ -45,6 +46,10 @@ router.use('/publico', publicoRoutes);
 // persona logueada: van sin sesión, con el secreto de cada canal, y un teléfono sin
 // vínculo activo no obtiene NADA (ver bot-canales.service.js).
 router.use('/bot/webhook', botWebhookRoutes);
+
+// La copia diaria del GECOM que manda la PC de la oficina (15/12/2026): sin sesión, con
+// su token, y lo único que acepta es un ZIP (ver gecom-espejo.routes.js).
+router.use('/integraciones/gecom', gecomEspejoRoutes);
 
 // A partir de acá todo requiere sesión válida
 router.use(requireAuth);
@@ -72,6 +77,19 @@ router.use('/configuracion', configuracionRoutes);
 router.use('/pickups', pickupsRoutes);
 // Avisos al celular (app instalable, 14/12/2026).
 router.use('/push', pushRoutes);
+// Pantalla "Resumen del día" (16/12/2026): los números del Dashboard de un solo día. La ve
+// quien ve el Dashboard, un admin, o quien recibe el resumen por aviso.
+router.get('/resumen-dia', async (req, res, next) => {
+  try {
+    const u = req.usuario;
+    if (u.rol !== 'admin' && u.ver_dashboard !== 1 && u.resumen_diario !== 1) {
+      return res.status(403).json({ error: 'No tenés permiso para ver el resumen del día' });
+    }
+    const hoy = require('../utils/fecha').hoyLocal();
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(req.query.fecha || '') ? req.query.fecha : hoy;
+    res.json({ hoy, ...(await require('../services/resumen-diario.service').pantalla(fecha)) });
+  } catch (e) { next(e); }
+});
 router.use('/operaciones', operacionesRoutes);
 router.use('/tracking', trackingRoutes);
 router.use('/facturas', facturasRoutes);

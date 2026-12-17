@@ -6,6 +6,7 @@ database/nova.db-shm
 database/*.db
 database/backups/
 database/adjuntos/
+database/gecom/
 .env
 backend/.env
 *.log

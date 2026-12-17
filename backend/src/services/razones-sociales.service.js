@@ -157,7 +157,7 @@ async function quienConservaTarifa(db, origenId, destinoId) {
 // tabla, para que el admin vea qué se mueve antes de confirmar.
 const TABLAS_LEGIBLES = {
   envios: 'envíos', liquidaciones: 'liquidaciones', cotizaciones: 'cotizaciones', pickups: 'pickups',
-  cc_comprobantes: 'movimientos de cuenta corriente', cc_recibos: 'recibos', cc_cheques: 'cheques', cc_reclamos: 'reclamos',
+  cc_comprobantes: 'movimientos de cuenta corriente', cc_recibos: 'recibos', cc_cheques: 'cheques', cc_reclamos: 'reclamos', cc_observaciones: 'observaciones',
   clientes_razones_sociales: 'razones sociales', cliente_direcciones: 'direcciones', remitentes: 'remitentes', destinatarios: 'destinatarios',
   profit_overrides: 'celdas de la matriz de tarifas', cliente_tramos: 'tramos de peso', tarifa_kg_overrides: 'precios por kilo',
   cotizador_links: 'links de cotización', tarifario_emitidos: 'tarifarios emitidos', cobros_pickup: 'cobros en pickup',

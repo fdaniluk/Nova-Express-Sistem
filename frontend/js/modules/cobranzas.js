@@ -44,6 +44,7 @@
 
   // ---------- estado ----------
   let filas = [];
+  let modoPlazos = false;   // carga rápida de plazos: la columna Estado es un casillero
   let clienteActual = null;
   let libroHist = 'CF';
   let plazoActual = 0;      // plazo de pago del cliente abierto (0 = sin plazo)
@@ -52,6 +53,7 @@
   // ---------- Vista 1: saldos ----------
   async function cargarSaldos() {
     window.dispatchEvent(new CustomEvent('cob:saldos'));
+    cargarGecomEstado();
     const libro = $('f-libro').value;
     const tipo_cobro = $('f-tipo').value;
     const todos = $('f-todos').checked;
@@ -64,6 +66,48 @@
       showAlert(alertBox, e.message || 'No se pudieron cargar los saldos');
       $('tabla-saldos').innerHTML = '<tr><td colspan="8" class="empty">Error al cargar</td></tr>';
     }
+  }
+
+  // Copia automática del GECOM: cuándo se actualizaron los saldos por última vez. Si nunca
+  // corrió no se muestra nada; si la de hoy falló, se dice, con la fecha de la última buena.
+  async function cargarGecomEstado() {
+    const box = $('gecom-estado');
+    if (!box) return;
+    try {
+      const { ultima, sin_gecom: sinGecom } = await api.cobranzas.gecomEstado();
+      const sg = $('sin-gecom');
+      if (sg) {
+        const lista = sinGecom || [];
+        sg.classList.toggle('hidden', !lista.length);
+        if (lista.length) {
+          const total = lista.reduce((a, r) => a + (Number(r.importe) || 0), 0);
+          $('sg-titulo').textContent = `${lista.length} liquidaciones del sistema que no están en el GECOM (${money(total, 'USD')})`;
+          $('sg-lista').innerHTML = lista.map((r) => `<tr>
+            <td>${formatDate(r.fecha)}</td>
+            <td><a href="cobranzas.html?cliente=${r.cliente_id}">${esc(r.cliente)}</a> <span class="cob-desc">${esc(tipoCobroLabel(r.tipo_cobro) || '')}</span></td>
+            <td>#${r.liquidacion_id}</td>
+            <td class="num">${money(r.importe, r.moneda)}</td>
+            <td>${r.dias} días</td>
+            <td>${r.cliente_en_gecom ? 'El cliente tiene cuenta: revisar importe o si se facturó en pesos' : '<b>El cliente no tiene nada cargado</b>'}</td>
+          </tr>`).join('');
+        }
+      }
+      if (!ultima || !ultima.cuando) return;
+      const cuando = (t) => (t ? `${formatDate(t.slice(0, 10))} a las ${t.slice(11, 16)}` : '');
+      box.classList.remove('hidden', 'es-error', 'es-prueba');
+      if (ultima.aplicado) {
+        box.textContent = `Saldos del GECOM actualizados el ${cuando(ultima.cuando)}.`
+          + (ultima.sin_identificar && ultima.sin_identificar.length ? ` Hay ${ultima.sin_identificar.length} cliente(s) del GECOM sin reconocer: ${ultima.sin_identificar.map((c) => c.nombre).join(', ')}.` : '');
+      } else if (ultima.ok) {
+        box.classList.add('es-prueba');
+        box.textContent = `Copia del GECOM en prueba: la del ${cuando(ultima.cuando)} cerró bien, todavía no se graba.`
+          + (ultima.ultima_aplicada ? ` Saldos actualizados por última vez el ${cuando(ultima.ultima_aplicada)}.` : '');
+      } else {
+        box.classList.add('es-error');
+        box.textContent = `La copia del GECOM del ${cuando(ultima.cuando)} no se pudo hacer: ${ultima.mensaje || 'error'}`
+          + (ultima.ultima_aplicada ? ` Los saldos son los del ${cuando(ultima.ultima_aplicada)}.` : '');
+      }
+    } catch (_) { /* si no se puede leer el estado, la pantalla sigue igual que siempre */ }
   }
 
   function renderResumen(rows) {
@@ -116,8 +160,8 @@
         <td class="num">${monto(r.saldo_sf, 'USD')}${r.a_favor_sf > 0.005 ? `<div class="cob-favor">a favor ${money(r.a_favor_sf, 'USD')}</div>` : ''}</td>
         <td class="num">${r.abiertos || '<span class="cob-cero">—</span>'}</td>
         <td>${r.fecha_mas_vieja ? `${formatDate(r.fecha_mas_vieja)} <span class="cliente-sub">(${r.antiguedad_dias} días)</span>` : '<span class="cob-cero">—</span>'}</td>
-        <td>${estadoBadge(r)}</td>
-        <td>${r.ultimo_reclamo ? esc(formatDate(r.ultimo_reclamo.slice(0, 10)) + r.ultimo_reclamo.slice(10)) : '<span class="cob-cero">nunca</span>'}</td>
+        <td>${modoPlazos ? `<label class="pl-celda"><input type="number" class="pl-input" min="0" max="365" step="1" value="${tienePlazo(r) ? Number(r.plazo_pago_dias) : ''}" data-plazo="${r.cliente_id}" aria-label="Plazo de pago de ${esc(r.cliente)} en días"> días</label>` : estadoBadge(r)}</td>
+        <td>${r.ultimo_reclamo ? esc(formatDate(r.ultimo_reclamo.slice(0, 10)) + r.ultimo_reclamo.slice(10)) : '<span class="cob-cero">nunca</span>'}${r.promesa_pago && r.abiertos > 0 ? `<span class="cob-promesa${r.promesa_pago < hoyLocal() ? ' vencida' : ''}">${r.promesa_pago < hoyLocal() ? 'prometió pagar el' : 'promete pagar el'} ${formatDate(r.promesa_pago)}</span>` : ''}</td>
         <td class="cob-ver"><button class="cob-ver-btn">Ver cuenta <span>›</span></button></td>
       </tr>`).join('');
     const sum = (k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
@@ -157,6 +201,8 @@
       if (lista.length) {
         $('fc-razones').innerHTML = lista.map((r) => `<span>${esc(r.razon_social)}${r.cuit ? ` <b>${esc(r.cuit)}</b>` : ''}${r.es_tercero ? ' <b>(tercero)</b>' : ''}</span>`).join('');
       }
+      $('btn-estado').href = `estado-cuenta.html?cliente=${clienteActual}`;
+      $('btn-estado').classList.remove('hidden');
       renderLibro('CF', pend.CF, pend.saldo_cf, 'ARS');
       renderLibro('SF', pend.SF, pend.saldo_sf, 'USD');
       // Pagos (cobranzas-pagos.js): lista del cliente y botón "Cargar pago".
@@ -178,17 +224,21 @@
     const favor = creditos.reduce((a, x) => a + x.saldo, 0);
     $(`fc-favor-${libro.toLowerCase()}`).textContent = favor > 0.005 ? `a favor ${money(favor, moneda)}` : '';
     const tb = $(`fc-abiertos-${libro.toLowerCase()}`);
-    if (!items.length) { tb.innerHTML = '<tr><td colspan="5" class="empty">Nada pendiente</td></tr>'; return; }
+    if (!items.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">Nada pendiente</td></tr>'; return; }
+    let acum = 0; // como el "Acumulado" del GECOM: lo que debe sumando hasta ese comprobante
     const fila = (x, cred) => {
       const venc = plazoActual > 0 && x.vencimiento && x.vencimiento < hoy && !cred;
       const dias = Math.floor((new Date(hoy) - new Date(x.fecha)) / 86400000);
       const detalle = [mostrarRS ? x.razon_social : null, x.descripcion].filter(Boolean).join(' · ');
+      acum += cred ? -x.saldo : x.saldo;
       return `<tr class="${venc ? 'vencido' : ''}">
         <td>${formatDate(x.fecha)}</td>
-        <td><span class="badge badge-tipo ${x.tipo}">${x.tipo}</span> ${esc(comprobanteRef(x))}${x.envios ? ` <span class="cob-desc">${x.envios} envíos</span>` : ''}${detalle ? `<div class="cob-desc">${esc(detalle)}</div>` : ''}${x.origen === 'gecom' ? ' <span class="badge badge-origen">GECOM</span>' : ''}</td>
-        <td>${cred ? '—' : (plazoActual > 0 ? `${formatDate(x.vencimiento)}${venc ? ` <span class="badge badge-mora">${x.mora_dias} días</span>` : ''}` : `<span class="cob-desc">${dias} días</span>`)}</td>
+        <td><span class="badge badge-tipo ${x.tipo}" title="${TIPO_LABEL[x.tipo] || x.tipo}">${x.tipo}</span> ${esc(comprobanteRef(x))}${x.envios ? ` <span class="cob-desc">${x.envios} envíos</span>` : ''}${detalle ? `<div class="cob-desc">${esc(detalle)}</div>` : ''}${x.origen === 'gecom' ? ' <span class="badge badge-origen" title="Este comprobante viene de la copia del GECOM">GECOM</span>' : ''}</td>
         <td class="num">${cred ? '-' : ''}${money(x.importe, moneda)}</td>
         <td class="num"><b>${cred ? '-' : ''}${money(x.saldo, moneda)}</b></td>
+        <td class="num acum">${money(acum, moneda)}</td>
+        <td>${cred || !(plazoActual > 0) ? '<span class="cob-cero">—</span>' : formatDate(x.vencimiento)}</td>
+        <td class="num">${cred ? '' : (plazoActual > 0 ? (venc ? `<span class="badge badge-mora">${x.mora_dias} días</span>` : '<span class="cob-cero">—</span>') : `<span class="cob-desc">${dias} días</span>`)}</td>
       </tr>`;
     };
     tb.innerHTML = debitos.map((x) => fila(x, false)).join('') + creditos.map((x) => fila(x, true)).join('');
@@ -210,8 +260,8 @@
         const pend = m.anulado_at ? '' : (m.saldo > 0.005 ? money(m.saldo, moneda) : '<span class="cob-cero">—</span>');
         return `<tr class="${m.anulado_at ? 'anulado' : ''}">
           <td>${formatDate(m.fecha)}</td>
-          <td><span class="badge badge-tipo ${m.tipo}">${m.tipo}</span></td>
-          <td>${esc(comprobanteRef(m))}${m.origen === 'gecom' ? ' <span class="badge badge-origen">GECOM</span>' : ''}</td>
+          <td><span class="badge badge-tipo ${m.tipo}" title="${TIPO_LABEL[m.tipo] || m.tipo}">${m.tipo}</span></td>
+          <td>${esc(comprobanteRef(m))}${m.origen === 'gecom' ? ' <span class="badge badge-origen" title="Este comprobante viene de la copia del GECOM">GECOM</span>' : ''}</td>
           <td class="cob-desc">${esc(detalle)}${m.anulado_at ? ` · anulado${m.anulado_motivo ? ': ' + esc(m.anulado_motivo) : ''}` : ''}</td>
           <td class="num">${monto(m.debito, moneda)}</td>
           <td class="num">${monto(m.credito, moneda)}</td>
@@ -230,14 +280,64 @@
     $('vista-saldos').classList.remove('hidden');
     $('btn-volver').classList.add('hidden');
     $('btn-perfil').classList.add('hidden');
+    $('btn-estado').classList.add('hidden');
     $('titulo').textContent = 'Cobranzas';
     cargarSaldos();
   }
 
   // ---------- eventos ----------
   ['f-libro', 'f-tipo', 'f-todos'].forEach((id) => $(id).addEventListener('change', cargarSaldos));
-  ['f-buscar', 'f-orden', 'f-vencidos'].forEach((id) => $(id).addEventListener('input', renderTabla));
+  ['f-buscar', 'f-orden', 'f-vencidos'].forEach((id) => $(id).addEventListener('input', () => { renderTabla(); if (modoPlazos) contarSinPlazo(); }));
+  // ---------- Carga rápida de plazos de pago (16/12/2026) ----------
+  function contarSinPlazo() { $('pl-cuantos').textContent = filasVisibles().filter((r) => !tienePlazo(r)).length; }
+  function ponerModoPlazos(ver) {
+    modoPlazos = ver;
+    $('pl-barra').classList.toggle('hidden', !ver);
+    $('pl-abrir').classList.toggle('hidden', ver);
+    $('pl-aviso').textContent = '';
+    if (ver) { contarSinPlazo(); renderTabla(); } else cargarSaldos(); // al salir se recalcula quién está vencido
+  }
+  async function guardarPlazo(input) {
+    const id = Number(input.dataset.plazo);
+    const txt = input.value.trim();
+    const dias = txt === '' ? null : Number(txt);
+    input.classList.remove('guardado', 'error');
+    if (dias !== null && (!Number.isInteger(dias) || dias < 0 || dias > 365)) { input.classList.add('error'); $('pl-aviso').textContent = 'El plazo va en días enteros, de 0 a 365.'; return; }
+    try {
+      await api.cobranzas.guardarPlazos([{ cliente_id: id, dias }]);
+      const r = filas.find((x) => Number(x.cliente_id) === id);
+      if (r) r.plazo_pago_dias = dias || null;
+      input.classList.add('guardado'); $('pl-aviso').textContent = '';
+      contarSinPlazo();
+    } catch (e) { input.classList.add('error'); $('pl-aviso').textContent = e.message || 'No se pudo guardar'; }
+  }
+  $('pl-abrir').addEventListener('click', () => ponerModoPlazos(true));
+  $('pl-listo').addEventListener('click', () => ponerModoPlazos(false));
+  $('tabla-saldos').addEventListener('change', (e) => { if (e.target.matches('.pl-input')) guardarPlazo(e.target); });
+  $('pl-aplicar').addEventListener('click', async () => {
+    const dias = Number($('pl-dias').value);
+    const sin = filasVisibles().filter((r) => !tienePlazo(r));
+    if (!Number.isInteger(dias) || dias < 1 || dias > 365) { $('pl-aviso').textContent = 'Poné los días (de 1 a 365).'; return; }
+    if (!sin.length) { $('pl-aviso').textContent = 'En esta lista todos tienen plazo.'; return; }
+    const btn = $('pl-aplicar');
+    // Dos toques: el primero avisa a cuántos clientes les cambia, el segundo lo hace.
+    if (btn.dataset.confirmar !== String(dias) + ':' + sin.length) {
+      btn.dataset.confirmar = String(dias) + ':' + sin.length;
+      btn.textContent = `Confirmar: ${dias} días a ${sin.length} clientes`;
+      setTimeout(() => { btn.textContent = 'Aplicar'; delete btn.dataset.confirmar; }, 6000);
+      return;
+    }
+    delete btn.dataset.confirmar; btn.textContent = 'Aplicar'; btn.disabled = true;
+    try {
+      await api.cobranzas.guardarPlazos(sin.map((r) => ({ cliente_id: r.cliente_id, dias })));
+      sin.forEach((r) => { r.plazo_pago_dias = dias; });
+      $('pl-aviso').textContent = '';
+      renderTabla(); contarSinPlazo();
+    } catch (e) { $('pl-aviso').textContent = e.message || 'No se pudo guardar'; } finally { btn.disabled = false; }
+  });
+
   $('tabla-saldos').addEventListener('click', (e) => {
+    if (e.target.closest('.pl-celda')) return;   // tocar el casillero del plazo no abre la cuenta
     const tr = e.target.closest('tr.fila-cliente');
     if (tr) abrirFicha(tr.dataset.id);
   });

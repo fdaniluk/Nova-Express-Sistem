@@ -505,6 +505,13 @@ api.cobranzas = {
   eliminarPago: (id, motivo) => api.post(`/cobranzas/pagos/${id}/eliminar`, { motivo }),
   // Pagos que entraron solos (Mercado Pago; después Galicia)
   entrantes: (estado) => api.get(`/cobranzas/entrantes${estado ? `?estado=${estado}` : ''}`),
+  guardarPlazos: (plazos) => api.post('/cobranzas/plazos', { plazos }),
+  reclamos: (clienteId) => api.get(`/cobranzas/clientes/${clienteId}/reclamos`),
+  crearReclamo: (clienteId, datos) => api.post(`/cobranzas/clientes/${clienteId}/reclamos`, datos),
+  observaciones: (clienteId) => api.get(`/cobranzas/clientes/${clienteId}/observaciones`),
+  crearObservacion: (clienteId, texto) => api.post(`/cobranzas/clientes/${clienteId}/observaciones`, { texto }),
+  marcarObservacion: (id, hecha) => api.post(`/cobranzas/observaciones/${id}/hecha`, { hecha }),
+  gecomEstado: () => api.get('/cobranzas/gecom-estado'),
   sincronizarEntrantes: () => api.post('/cobranzas/entrantes/sincronizar', {}),
   clienteEntrante: (id, clienteId) => api.post(`/cobranzas/entrantes/${id}/cliente`, { cliente_id: Number(clienteId) }),
   descartarEntrante: (id, motivo) => api.post(`/cobranzas/entrantes/${id}/descartar`, { motivo }),

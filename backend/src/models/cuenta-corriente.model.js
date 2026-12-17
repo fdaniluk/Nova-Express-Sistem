@@ -106,6 +106,44 @@ async function crearComprobante({
   });
 }
 
+// ── Vencimiento por plazo de pago (16/12/2026) ───────────────────────────────────────────────
+// Una deuda vence a los N días de su fecha, con el plazo que el cliente tiene cargado HOY. No se
+// usa el vencimiento guardado en el comprobante: lo importado del GECOM trae vencimiento = fecha
+// (allá no se cargan plazos) y lo propio guardó el plazo del día en que se creó. Así, cargar o
+// corregir el plazo de un cliente cambia en el acto qué está vencido, sin tocar comprobantes.
+function vencePorPlazo(fecha, plazoDias) {
+  const n = Number(plazoDias);
+  if (!fecha || !(n > 0)) return null;
+  const d = new Date(fecha + 'T12:00:00Z');
+  if (Number.isNaN(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// Carga de plazos de a varios clientes (pantalla Cobranzas). dias vacío/null = sin plazo.
+async function guardarPlazos(lista, db = getDb()) {
+  const err = (m) => { const e = new Error(m); e.status = 400; return e; };
+  if (!Array.isArray(lista) || !lista.length) throw err('No hay plazos para guardar');
+  if (lista.length > 1000) throw err('Demasiados clientes de una vez');
+  const limpios = lista.map((x) => {
+    const id = Number(x && x.cliente_id);
+    const vacio = x.dias === null || x.dias === undefined || x.dias === '';
+    const dias = vacio ? null : Number(x.dias);
+    if (!Number.isInteger(id) || id <= 0) throw err('Cliente inválido');
+    if (dias !== null && (!Number.isInteger(dias) || dias < 0 || dias > 365)) throw err('El plazo tiene que ser en días enteros, entre 0 y 365');
+    return { id, dias: dias === 0 ? null : dias };
+  });
+  let cambiados = 0;
+  await db.transaction(async () => {
+    for (const x of limpios) {
+      const r = await db.prepare('UPDATE clientes SET plazo_pago_dias = ? WHERE id = ?').run(x.dias, x.id);
+      if (!r.changes) throw err(`El cliente ${x.id} no existe`);
+      cambiados += r.changes;
+    }
+  });
+  return { guardados: cambiados };
+}
+
 // Pantalla 1: saldo por cliente en los dos libros + antigüedad + último reclamo.
 async function saldosPorCliente({ libro = null, soloConSaldo = true, tipo_cobro = null } = {}) {
   const db = getDb();
@@ -121,9 +159,10 @@ async function saldosPorCliente({ libro = null, soloConSaldo = true, tipo_cobro 
             MIN(CASE WHEN cc.tipo IN ('FA','LQ','ND') AND cc.saldo > 0.005 THEN cc.fecha END) AS fecha_mas_vieja,
             MIN(CASE WHEN cc.tipo IN ('FA','LQ','ND') AND cc.saldo > 0.005 THEN cc.vencimiento END) AS vencimiento_mas_viejo,
             (SELECT r.fecha || ' · ' || COALESCE(r.usuario,'') FROM cc_reclamos r WHERE r.cliente_id = c.id ORDER BY r.fecha DESC, r.id DESC LIMIT 1) AS ultimo_reclamo,
+            (SELECT r.promesa_pago_fecha FROM cc_reclamos r WHERE r.cliente_id = c.id ORDER BY r.fecha DESC, r.id DESC LIMIT 1) AS promesa_pago,
             (SELECT COUNT(*) FROM cc_cheques ch WHERE ch.cliente_id = c.id AND ch.estado = 'recibido') AS cheques_en_cartera
      FROM clientes c
-     LEFT JOIN cc_comprobantes cc ON cc.cliente_id = c.id AND cc.anulado_at IS NULL
+     LEFT JOIN cc_comprobantes cc ON cc.cliente_id = c.id AND cc.anulado_at IS NULL${SOLO_GECOM('cc')}
        ${libro ? 'AND cc.libro = ?' : ''}
      WHERE 1=1 ${tipo_cobro ? 'AND c.tipo_cobro = ?' : ''}
      GROUP BY c.id
@@ -136,10 +175,39 @@ async function saldosPorCliente({ libro = null, soloConSaldo = true, tipo_cobro 
       saldo_cf: r2(r.saldo_cf), saldo_sf: r2(r.saldo_sf),
       a_favor_cf: r2(r.a_favor_cf), a_favor_sf: r2(r.a_favor_sf),
       antiguedad_dias: dias(r.fecha_mas_vieja),
-      dias_vencido: r.vencimiento_mas_viejo && r.vencimiento_mas_viejo < hoy ? dias(r.vencimiento_mas_viejo) : 0,
+      // Vence a los N días de la fecha, con el plazo que el cliente tiene HOY (ver vencePorPlazo).
+      vencimiento_mas_viejo: vencePorPlazo(r.fecha_mas_vieja, r.plazo_pago_dias) || r.vencimiento_mas_viejo,
+      dias_vencido: (() => { const v = vencePorPlazo(r.fecha_mas_vieja, r.plazo_pago_dias); return v && v < hoy ? dias(v) : 0; })(),
     };
   });
-  return soloConSaldo ? out.filter((r) => r.saldo_cf > 0.005 || r.saldo_sf > 0.005 || r.a_favor_cf > 0.005 || r.a_favor_sf > 0.005) : out;
+  // Math.abs: un cliente que pagó de más tiene saldo negativo en el GECOM y también hay que verlo.
+  return soloConSaldo ? out.filter((r) => Math.abs(r.saldo_cf) > 0.005 || Math.abs(r.saldo_sf) > 0.005 || r.a_favor_cf > 0.005 || r.a_favor_sf > 0.005) : out;
+}
+
+// ── Mientras la oficina carga en el GECOM, la deuda es la del GECOM (16/12/2026) ─────────────
+// Cada liquidación confirmada deja sola su débito en la cuenta corriente. Pero los pagos se
+// siguen cargando en el GECOM, que además tiene esa misma deuda (como FAB 1900 en dólares o
+// como factura en pesos): el débito del sistema quedaría abierto para siempre y la deuda se
+// contaría dos veces (al 16/12 eran 134 liquidaciones, USD 148.000 de más). Con la copia
+// diaria del GECOM grabando (GECOM_APLICAR=1), saldos, pendientes e historial muestran solo
+// lo del GECOM; los débitos propios de liquidaciones que el importador no pudo unir con el
+// GECOM van a una lista de control aparte (liquidacionesSinGecom), no a la deuda.
+// El día que los recibos se carguen en el sistema, se saca GECOM_APLICAR y vuelve todo.
+const mandaGecom = () => process.env.GECOM_APLICAR === '1';
+const SOLO_GECOM = (alias) => (mandaGecom() ? ` AND NOT (${alias}.origen = 'sistema' AND ${alias}.tipo = 'LQ' AND ${alias}.liquidacion_id IS NOT NULL)` : '');
+
+async function liquidacionesSinGecom() {
+  if (!mandaGecom()) return [];
+  const hoy = hoyLocal();
+  const rows = await getDb().prepare(
+    `SELECT cc.id, cc.cliente_id, COALESCE(NULLIF(c.nombre_nova,''), c.nombre) AS cliente, c.tipo_cobro,
+            cc.liquidacion_id, cc.fecha, cc.importe, cc.moneda,
+            (SELECT COUNT(*) FROM cc_comprobantes g WHERE g.cliente_id = cc.cliente_id AND g.origen = 'gecom') AS movimientos_gecom
+     FROM cc_comprobantes cc JOIN clientes c ON c.id = cc.cliente_id
+     WHERE cc.origen = 'sistema' AND cc.tipo = 'LQ' AND cc.liquidacion_id IS NOT NULL AND cc.anulado_at IS NULL AND cc.saldo > 0.005
+     ORDER BY cc.fecha DESC, cc.id DESC`
+  ).all();
+  return rows.map((r) => ({ ...r, dias: Math.floor((new Date(hoy) - new Date(r.fecha)) / 86400000), cliente_en_gecom: r.movimientos_gecom > 0 }));
 }
 
 // Pantalla 3: débitos abiertos del cliente, por libro, con envíos que los componen.
@@ -150,14 +218,16 @@ async function pendientesCliente(clienteId) {
     `SELECT cc.*, rs.razon_social, rs.cuit AS razon_social_cuit,
             (SELECT COUNT(*) FROM liquidacion_items li WHERE li.liquidacion_id = cc.liquidacion_id) AS envios
      FROM cc_comprobantes cc LEFT JOIN clientes_razones_sociales rs ON rs.id = cc.razon_social_id
-     WHERE cc.cliente_id = ? AND cc.anulado_at IS NULL
+     WHERE cc.cliente_id = ? AND cc.anulado_at IS NULL${SOLO_GECOM('cc')}
        AND ((cc.tipo IN ('FA','LQ','ND') AND cc.saldo > 0.005) OR (cc.tipo IN ('AC','NC') AND cc.saldo > 0.005))
      ORDER BY cc.libro, cc.fecha, cc.id`
   ).all(clienteId);
+  const cli = await db.prepare('SELECT plazo_pago_dias FROM clientes WHERE id = ?').get(clienteId);
   const porLibro = { CF: [], SF: [] };
   for (const r of rows) {
-    const mora = r.vencimiento && r.vencimiento < hoy ? Math.floor((new Date(hoy) - new Date(r.vencimiento)) / 86400000) : 0;
-    porLibro[r.libro].push({ ...r, mora_dias: mora });
+    const venc = DEBITOS.includes(r.tipo) ? (vencePorPlazo(r.fecha, cli && cli.plazo_pago_dias) || r.vencimiento) : r.vencimiento;
+    const mora = venc && venc < hoy ? Math.floor((new Date(hoy) - new Date(venc)) / 86400000) : 0;
+    porLibro[r.libro].push({ ...r, vencimiento: venc, mora_dias: mora });
   }
   const tot = (arr) => r2(arr.filter((x) => DEBITOS.includes(x.tipo)).reduce((a, x) => a + x.saldo, 0)
     - arr.filter((x) => (x.tipo === 'AC' || x.tipo === 'NC')).reduce((a, x) => a + x.saldo, 0));
@@ -168,7 +238,7 @@ async function pendientesCliente(clienteId) {
 async function historialCliente(clienteId, { libro = null, desde = null, hasta = null, incluirAnulados = false } = {}) {
   const db = getDb();
   const params = [clienteId];
-  let where = 'cc.cliente_id = ?';
+  let where = 'cc.cliente_id = ?' + SOLO_GECOM('cc');
   if (!incluirAnulados) where += ' AND cc.anulado_at IS NULL';
   if (libro) { where += ' AND cc.libro = ?'; params.push(libro); }
   if (desde) { where += ' AND cc.fecha >= ?'; params.push(desde); }
@@ -209,7 +279,69 @@ async function listarTipoCambio(limit = 60) {
   return getDb().prepare('SELECT * FROM cc_tipo_cambio ORDER BY fecha DESC LIMIT ?').all(limit);
 }
 
+// ── Reclamos de cobranza (16/12/2026) ───────────────────────────────────────────────
+// Lo que Victoria hoy busca en WhatsApp: cuándo se le reclamó a un cliente, por dónde, qué
+// contestó y para cuándo prometió pagar. No toca saldos: es la memoria del reclamo.
+const MEDIOS_RECLAMO = ['whatsapp', 'telefono', 'mail', 'en_persona', 'otro'];
+const esFechaIso = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+const recortar = (s, n) => { const t = String(s == null ? '' : s).trim(); return t ? t.slice(0, n) : null; };
+
+async function listarReclamos(clienteId, db = getDb()) {
+  return db.prepare(
+    `SELECT id, fecha, usuario, medio, texto, respuesta_cliente, promesa_pago_fecha, creado_at
+     FROM cc_reclamos WHERE cliente_id = ? ORDER BY fecha DESC, id DESC`
+  ).all(clienteId);
+}
+
+async function crearReclamo({ cliente_id, fecha, medio, texto, respuesta_cliente, promesa_pago_fecha, usuario }, db = getDb()) {
+  const err = (m) => { const e = new Error(m); e.status = 400; return e; };
+  const cli = await db.prepare('SELECT id FROM clientes WHERE id = ?').get(cliente_id);
+  if (!cli) throw err('El cliente no existe');
+  const f = fecha || hoyLocal();
+  if (!esFechaIso(f)) throw err('La fecha del reclamo no es válida');
+  if (f > hoyLocal()) throw err('La fecha del reclamo no puede ser futura');
+  if (!MEDIOS_RECLAMO.includes(medio)) throw err('Elegí por dónde se hizo el reclamo');
+  const promesa = promesa_pago_fecha ? String(promesa_pago_fecha) : null;
+  if (promesa && !esFechaIso(promesa)) throw err('La fecha en que prometió pagar no es válida');
+  if (promesa && promesa < f) throw err('La fecha en que prometió pagar no puede ser anterior al reclamo');
+  const r = await db.prepare(
+    `INSERT INTO cc_reclamos (cliente_id, fecha, usuario, medio, texto, respuesta_cliente, promesa_pago_fecha)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run(cliente_id, f, usuario || null, medio, recortar(texto, 500), recortar(respuesta_cliente, 500), promesa);
+  return db.prepare('SELECT * FROM cc_reclamos WHERE id = ?').get(r.lastInsertRowid);
+}
+
+// Observaciones de gestión (16/12/2026): notas libres de administración en la cuenta del
+// cliente. No tocan saldos y no se borran: la que ya se atendió se marca como hecha.
+async function listarObservaciones(clienteId, db = getDb()) {
+  return db.prepare(
+    `SELECT id, texto, usuario, creado_at, resuelta_at, resuelta_por
+     FROM cc_observaciones WHERE cliente_id = ? ORDER BY (resuelta_at IS NOT NULL), creado_at DESC, id DESC`
+  ).all(clienteId);
+}
+
+async function crearObservacion({ cliente_id, texto, usuario }, db = getDb()) {
+  const err = (m) => { const e = new Error(m); e.status = 400; return e; };
+  const cli = await db.prepare('SELECT id FROM clientes WHERE id = ?').get(cliente_id);
+  if (!cli) throw err('El cliente no existe');
+  const t = recortar(texto, 1000);
+  if (!t) throw err('Escribí la observación');
+  const r = await db.prepare('INSERT INTO cc_observaciones (cliente_id, texto, usuario) VALUES (?, ?, ?)').run(cliente_id, t, usuario || null);
+  return db.prepare('SELECT * FROM cc_observaciones WHERE id = ?').get(r.lastInsertRowid);
+}
+
+async function marcarObservacion(id, hecha, usuario, db = getDb()) {
+  const o = await db.prepare('SELECT id FROM cc_observaciones WHERE id = ?').get(id);
+  if (!o) { const e = new Error('La observación no existe'); e.status = 404; throw e; }
+  if (hecha) await db.prepare("UPDATE cc_observaciones SET resuelta_at = datetime('now','localtime'), resuelta_por = ? WHERE id = ?").run(usuario || null, id);
+  else await db.prepare('UPDATE cc_observaciones SET resuelta_at = NULL, resuelta_por = NULL WHERE id = ?').run(id);
+  return db.prepare('SELECT * FROM cc_observaciones WHERE id = ?').get(id);
+}
+
 module.exports = {
+  listarObservaciones, crearObservacion, marcarObservacion,
+  vencePorPlazo, guardarPlazos,
+  MEDIOS_RECLAMO, listarReclamos, crearReclamo, liquidacionesSinGecom, mandaGecom,
   DEBITOS, CREDITOS, LIBROS, MONEDA_LIBRO,
   registrarDebitoLiquidacion, crearComprobante, saldosPorCliente, pendientesCliente,
   historialCliente, obtenerComprobante, tipoCambioPara, guardarTipoCambio, listarTipoCambio,

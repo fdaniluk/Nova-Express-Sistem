@@ -101,6 +101,52 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
   if (CAPTURAS) await page.screenshot({ path: path.join(CAPTURAS, 'android-aviso-abierto.png') });
   await ctx.close();
 
+  console.log('Resumen del día');
+  const fHoy = iso(new Date());
+  await J('POST', '/pickups', { cliente_id: cli.id, direccion: 'Calle de hoy 1', fecha: fHoy, hora_inicio: '09:00', hora_fin: '11:00' });
+  const p2 = (await J('POST', '/pickups', { cliente_id: cli.id, direccion: 'Calle de hoy 2', fecha: fHoy, hora_inicio: '12:00', hora_fin: '14:00' })).body;
+  await J('PATCH', `/pickups/${p2.id}`, { confirmar_ricardo: true, recolector: 'Juanqui' });
+  await J('PATCH', `/pickups/${p2.id}`, { confirmar_juanqui: true });
+  const rd = (await J('GET', `/resumen-dia?fecha=${fHoy}`)).body;
+  check('la API trae pickups, día y mes', rd.pickups && rd.pickups.total === 2 && rd.pickups.levantados === 1 && rd.dia && rd.mes && rd.hoy === fHoy, JSON.stringify(rd).slice(0, 200));
+  ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  await ctx.addCookies([cookie]);
+  page = await ctx.newPage();
+  const erroresJs = []; page.on('pageerror', (e) => erroresJs.push(e.message));
+  await page.goto(BASE + `/pages/resumen-dia.html?fecha=${fHoy}`);
+  await page.waitForSelector('#rd:not([hidden])', { timeout: 8000 }).catch(() => {});
+  check('la pantalla muestra los pickups del día', (await page.textContent('#rd-pk-total').catch(() => '')) === '2' && (await page.textContent('#rd-pk-pend').catch(() => '')) === '1');
+  check('lista uno por uno con su estado', (await page.locator('.rd-item').count()) === 2 && /En camioneta/.test(await page.locator('#rd-lista').innerText()));
+  check('el título dice Hoy', /^Hoy · /.test(await page.textContent('#rd-fecha-txt')));
+  check('no deja ir a mañana', await page.isDisabled('#rd-sig'));
+  check('nada se sale del ancho del celular', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  if (CAPTURAS) await page.screenshot({ path: path.join(CAPTURAS, 'resumen-dia.png'), fullPage: true });
+  await page.click('#rd-ant');
+  await esperar(600);
+  check('la flecha va al día anterior', !/^Hoy/.test(await page.textContent('#rd-fecha-txt')) && !(await page.isDisabled('#rd-sig')));
+  check('sin errores de JavaScript', erroresJs.length === 0, erroresJs.join(' | '));
+
+  console.log('Tocar el aviso con la app abierta (iPhone)');
+  // El service worker le avisa a la página a dónde ir; la página se mueve sola.
+  await page.goto(BASE + '/pages/pickups.html');
+  await esperar(500);
+  await page.evaluate((f) => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { tipo: 'nova-ir', url: `/pages/resumen-dia.html?fecha=${f}` } })), fHoy);
+  await page.waitForURL(/resumen-dia\.html/, { timeout: 8000 }).catch(() => {});
+  check('el mensaje del aviso lleva al resumen', /resumen-dia\.html\?fecha=/.test(page.url()), page.url());
+  // La app abrió en otra pantalla: lee el destino anotado y va.
+  await page.goto(BASE + '/pages/pickups.html');
+  await page.evaluate(async (f) => {
+    const c = await caches.open('nova-destino-v1');
+    await c.put('/__destino', new Response(JSON.stringify({ url: location.origin + `/pages/resumen-dia.html?fecha=${f}`, t: Date.now() })));
+  }, fHoy);
+  await page.goto(BASE + '/index.html');
+  await page.waitForURL(/resumen-dia\.html/, { timeout: 8000 }).catch(() => {});
+  check('el destino anotado lleva al resumen', /resumen-dia\.html\?fecha=/.test(page.url()), page.url());
+  await page.goto(BASE + '/pages/pickups.html');
+  await esperar(1500);
+  check('y se usa una sola vez', /pickups\.html/.test(page.url()), page.url());
+  await ctx.close();
+
   console.log('Usuario sin avisos');
   await J('PATCH', `/usuarios/${uid}`, { chofer: null });
   ctx = await browser.newContext({ ...devices['Pixel 7'] });

@@ -129,6 +129,33 @@ def leer_carpeta(d, T, out):
                                       moneda_cod=r['CODIGOMONEDA'], importe_moneda=r['MONEDAIMPORTE'], cancelado_moneda=r['MONEDACANCELADO']))
 
 
+def cp850(s):
+    """Los textos del GECOM vienen en la página de códigos de DOS: Ñ, acentos."""
+    try:
+        return s.encode('latin1').decode('cp850').strip()
+    except Exception:
+        return s.strip()
+
+
+def leer_agenda(d, T):
+    """agenda.fac: los clientes del GECOM (código → nombre y CUIT). Registros de 600 bytes
+    precedidos por 'B' + byte de estado, paso 616 (descifrado 16/12/2026 con el archivo real:
+    372 registros, coincide con el listado exportado a mano el 21/09)."""
+    af = os.path.join(d, 'agenda.fac')
+    if not os.path.exists(af) or 'AGENDA' not in T:
+        return []
+    F = T['AGENDA']['000']; b = open(af, 'rb').read()
+    filas = {}
+    for m in re.finditer(rb'B(.)(\d{8})(?=[\x20-\xff]{30})', b, re.S):
+        r = g.decode(F, b[m.start(2):m.start(2) + 600])
+        doc = r.get('NRODOCUMENTO')
+        filas[r['CODIGOAGENDA']] = dict(
+            codigo=int(r['CODIGOAGENDA']), nombre=cp850(r['NOMBRE']), nro_doc=str(int(doc)) if doc else '',
+            razon_social_legal=cp850(r.get('RSOCIALLEGAL') or ''), es_cliente=r.get('ESCLIENTE', ''),
+            es_proveedor=r.get('ESPROVEEDOR', ''), fecha_alta=r.get('FECHAALTA') or '')
+    return [filas[k] for k in sorted(filas)]
+
+
 def escribir(path, filas, campos=None):
     if not filas:
         open(path, 'w').close(); return
@@ -163,9 +190,12 @@ def main():
     escribir(os.path.join(outdir, 'compensa.csv'), out['compensa'])
     escribir(os.path.join(outdir, 'cuenta.csv'), out['cuenta'])
     escribir(os.path.join(outdir, 'otros.csv'), out['otros'], campos)
+    agenda = leer_agenda(args[0], T)
+    if agenda:
+        escribir(os.path.join(outdir, 'agenda.csv'), agenda)
     from collections import Counter
     print('comprobantes', len(comps), dict(Counter((r['punto'], r['tipo']) for r in comps)))
-    print('imputaciones', len(out['imputaciones']), 'valores', len(out['valores']), 'compensa', len(out['compensa']), 'cuenta', len(out['cuenta']), 'otros', len(out['otros']))
+    print('imputaciones', len(out['imputaciones']), 'valores', len(out['valores']), 'compensa', len(out['compensa']), 'cuenta', len(out['cuenta']), 'otros', len(out['otros']), 'agenda', len(agenda))
 
 
 if __name__ == '__main__':

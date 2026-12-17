@@ -10,7 +10,7 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000014;MARTIN BUSTAMANTE;30716978938;usar;83;BUSTAMANTE;cruce por nombre revisado;0.0
 00000015;MERCATOR;30711929467;crear;;;no existe en el sistema: se crea;75068.08
 00000016;JORGE BALVO;30714559172;crear;;;no existe en el sistema: se crea;0
-00000017;PAULA MAZZOCCHI;27211118070;crear;;;no existe en el sistema: se crea;0.0
+00000017;PAULA MAZZOCCHI;27211118070;usar;118;Adriana Mazzochi;mismo cliente, confirmado por Felipe (16/12);0.0
 00000018;PLUMARI;30561062338;usar;129;PLUMARI SA;mismo nombre;-78836.73
 00000020;PYAM;30643140159;usar;99;PYAM;mismo nombre;160948.76
 00000021;RUIZ DIAZ;30553840011;crear;;;no existe en el sistema: se crea;0.0
@@ -23,7 +23,7 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000031;LEATHER FACTORY;30697295646;crear;;;Leather Factory: misma empresa que Sipecsa con otro CUIT → unir como razon social cuando exista Sipecsa en el mapa (Felipe 22/09);0.0
 00000032;PAMPA LOGISTICA;33707252559;usar;103;Pampa Logistica;mismo nombre;0
 00000034;MIGUEL ACU¥A;27326393458;usar;11;MIGUEL ACUÑA;cruce por nombre revisado;0.0
-00000037;CIASE;20118763646;crear;;;no existe en el sistema: se crea;992.76
+00000037;CIASE;20118763646;usar;127;Mario Giusto;mismo cliente, confirmado por Felipe (16/12);992.76
 00000039;Z CUEROS SANTA CRUZ;30696305095;usar;6;Cueros Santa Cruz S.A.;cruce por CUIT;0.0
 00000040;GUTIERREZ;20174549630;crear;;;no existe en el sistema: se crea;69.8
 00000042;INES ESPINOSA;30715361465;crear;;;no existe en el sistema: se crea;0
@@ -42,7 +42,7 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000067;LYNX;30690806637;usar;89;LYNX;mismo nombre;0.0
 00000068;KARINA DIASPRO;20937777257;usar;12;DIASPRO;cruce por nombre revisado;4270.11
 00000072;EL TAQUERO;20241538681;usar;97;Carlos torres;mismo nombre;196.87
-00000080;ZANIN;30668971837;crear;;;no existe en el sistema: se crea;-75.0
+00000080;ZANIN;30668971837;usar;105;Jorge Marzoa;Marzoa trabaja para Zanin y sus envios van en la cuenta de Zanin (Felipe, 16/12);-75.0
 00000086;ISIDRO MI¥O;20186051166;crear;;;no existe en el sistema: se crea;519.45
 00000090;SIRVENT;20207004333;usar;93;Martin Sirvent;cruce por nombre revisado;660.08
 00000094;APEROS;30709785482;crear;;;no existe en el sistema: se crea;0.0
@@ -53,7 +53,7 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000112;ALFREDO AUBONE;55000002126;usar;116;AUBONE;cruce por nombre revisado;0.0
 00000113;BERNARDO;2329490647;usar;24;BERNARDO;mismo nombre;-12.96
 00000119;ISABEL ZAPATOS;258382323;usar;66;ISABEL ZAPATOS;mismo nombre;0
-00000122;BESTING LTD;50000004267;crear;;;no existe en el sistema: se crea;0.0
+00000122;BESTING LTD;50000004267;usar;78;BESTING LTD;mismo nombre y CUIT (16/12);0.0
 00000132;ERNESTO FECCHINO;20316411992;usar;9;CAVALIER;cruce por CUIT;5630.57
 00000136;CHIFFONS SRL JUAN CRUZ;30708549122;usar;8;CHIFFONS SRL;cruce por CUIT;1097.17
 00000138;GLOBAL EXPRESS;33706038979;crear;;;no existe en el sistema: se crea;0
@@ -130,7 +130,7 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000294;SANTIAGO PASI;20389929132;crear;;;no existe en el sistema: se crea;0
 00000295;REED SRL;30712219900;crear;;;no existe en el sistema: se crea;2810543.03
 00000296;EXPORTALO GUSTAVO OLPARTS;23266919069;usar;27;Gustavo Olguin/Olparts;cruce por nombre revisado;150.03
-00000297;EXPORTALO CHICO;20339886386;crear;;;no existe en el sistema: se crea;0.0
+00000297;EXPORTALO CHICO;20339886386;usar;65;EXPORTALO CHICHO;mismo nombre y mismos importes (16/12);0.0
 00000298;TYD ELECTRICA SRL;30709183253;usar;121;TyD ELECTRICA;mismo nombre;0
 00000299;EXPORTALO NUDA;27392449693;usar;14;Nuda;cruce por CUIT;0
 00000300;EXPORTALO OTRA ONDA SRL;30714829935;usar;22;OTRA ONDA SR;cruce por CUIT;0
@@ -175,14 +175,22 @@ agenda;nombre_gecom;cuit_gecom;accion;cliente_id;cliente_sistema;nota;saldo_neto
 00000341;EXPORTALO MARCELO ESTENGURT;20244091572;crear;;;Estengurt: NO es Vierheller (Felipe 22/09);0
 00000342;EXPORTALO CAMMAROTTA SILVINA;27264793527;usar;19;Silvina Inés Cammarotta;cruce por CUIT;0
 00000343;PUGIL PROFESSIONAL BOXING;1111111111;usar;20;PUGIL PROFESSIONAL BOXING;mismo nombre;0.0
-00000344;EXPORTALO BATTLO;27372041124;usar;91;CHINI;cruce por CUIT;1173.8
+00000344;EXPORTALO BATTLO;27372041124;usar;23;Battlo;mismo CUIT y mismos importes (16/12);1173.8
 00000345;GUATES CARPINCHOS;30691655713;crear;;;no existe en el sistema: se crea;0
 00000346;EXPORTALO LEONARDO VINALS;20292788747;usar;71;EXPORTALO Leonardo Gaston Viñas;cruce por nombre revisado;0
 00000347;SERGIO GALLARDO;27247165601;usar;90;SERGIO GALLARDO;mismo nombre;0
 00000348;EXPORTALO MARIN SOUBIATE;20242208464;usar;85;Martin Soubiate;cruce por nombre revisado;0
-00000350;EXPORTALO BATTLO-CHINI;27372041124;usar;91;CHINI;cruce por CUIT;0.0
+00000350;EXPORTALO BATTLO-CHINI;27372041124;usar;92;Chini/Battlo;mismo nombre y mismos importes (16/12);0.0
 00000351;MICHELANGELLO S.A.;30708759003;crear;;;no existe en el sistema: se crea;0.0
 00000352;AE LEATHER;30719007119;crear;;;AE Leather: tercero al que Sipecsa pidió facturar (Felipe 22/09);0.0
 00000353;MODRI SRL;30718165233;usar;112;Modri Srl;cruce por CUIT;89.13
 00000354;SILVESTRE;20444477831;usar;110;;cruce por nombre revisado;2260.79
 00000355;FLORENCIA SCOTTI;27232589138;usar;123;Florencia Ceramicas;confirmado por Felipe 22/09;0.0
+00000357;INTERALMAR S.A.;30714314587;usar;225;INTERALMAR SA;cruce por nombre (16/12);
+00000358;GIANASTACIO CAÑAS;20127851779;usar;3;GIANNASTACIO;cuenta aparte del mismo cliente por otro servicio sin factura (Felipe, 16/12);
+00000360;GOMEZ FERNANDO ALBERTO;20141818539;usar;43;Fernando Gomez;cruce por nombre (16/12);
+00000370;JUAN MARTIN GUTIERREZ TOOMEY;20304484994;usar;245;JUAN MARTIN G. TOOMEY;cruce por nombre (16/12);
+00000101;FOGONEROS;20370185337;usar;237;ROSENDO BALBIANI;mismo cliente, confirmado por Felipe (16/12);
+00000256;LA HERENCIA IMPO;1111111111;usar;231;LA HERENCIA TACOS;mismo cliente, confirmado por Felipe (16/12);
+00000282;LA HERENCIA;1111111111;usar;231;LA HERENCIA TACOS;mismo cliente, confirmado por Felipe (16/12);
+00000363;CATALINA EGEA;27344416163;usar;229;CATALINA CORDOBA;mismo cliente, confirmado por Felipe (16/12);

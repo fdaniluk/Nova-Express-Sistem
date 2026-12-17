@@ -153,6 +153,24 @@ const sincronizarEntrantes = conError(async (req, res) => {
     throw e;
   }
 });
+// Plazos de pago de varios clientes a la vez (16/12/2026).
+const guardarPlazos = conError(async (req, res) => { res.json(await cc.guardarPlazos((req.body || {}).plazos)); });
+
+// Reclamos de cobranza (16/12/2026): la memoria de cuándo y cómo se le reclamó a un cliente.
+const listarReclamos = conError(async (req, res) => { res.json({ reclamos: await cc.listarReclamos(Number(req.params.id)) }); });
+const crearReclamo = conError(async (req, res) => {
+  const b = req.body || {};
+  res.status(201).json(await cc.crearReclamo({
+    cliente_id: Number(req.params.id), fecha: b.fecha, medio: b.medio, texto: b.texto,
+    respuesta_cliente: b.respuesta_cliente, promesa_pago_fecha: b.promesa_pago_fecha,
+    usuario: req.usuario ? req.usuario.usuario : null,
+  }));
+});
+// Copia automática del GECOM (15/12/2026): cuándo fue la última y cómo salió.
+const gecomEstado = conError(async (req, res) => {
+  const est = await require('../services/gecom-espejo.service').estado();
+  res.json({ ...est, manda_gecom: cc.mandaGecom(), sin_gecom: await cc.liquidacionesSinGecom() });
+});
 const sugerenciaEntrante = conError(async (req, res) => { res.json(await entrantes.sugerencia(Number(req.params.id))); });
 const clienteEntrante = conError(async (req, res) => {
   res.json(await entrantes.asignarCliente(Number(req.params.id), Number((req.body || {}).cliente_id)));
@@ -162,8 +180,19 @@ const descartarEntrante = conError(async (req, res) => {
 });
 const reabrirEntrante = conError(async (req, res) => { res.json(await entrantes.reabrir(Number(req.params.id))); });
 
+// Observaciones de gestión en la cuenta del cliente (16/12/2026).
+const listarObservaciones = conError(async (req, res) => { res.json({ observaciones: await cc.listarObservaciones(Number(req.params.id)) }); });
+const crearObservacion = conError(async (req, res) => {
+  res.status(201).json(await cc.crearObservacion({ cliente_id: Number(req.params.id), texto: (req.body || {}).texto, usuario: req.usuario ? req.usuario.usuario : null }));
+});
+const marcarObservacion = conError(async (req, res) => {
+  res.json(await cc.marcarObservacion(Number(req.params.id), !!(req.body || {}).hecha, req.usuario ? req.usuario.usuario : null));
+});
+
 module.exports = {
   saldos, pendientes, historial, crearComprobante, listarTC, guardarTC,
   cargarPago, bandejaPagos, obtenerPago, confirmarPago, eliminarPago, pagosCliente, adjunto,
   listarEntrantes, sincronizarEntrantes, sugerenciaEntrante, clienteEntrante, descartarEntrante, reabrirEntrante,
+  gecomEstado, listarReclamos, crearReclamo, guardarPlazos,
+  listarObservaciones, crearObservacion, marcarObservacion,
 };

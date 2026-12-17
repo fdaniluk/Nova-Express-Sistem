@@ -33,7 +33,7 @@
 .cob-rs span { font-size: .75rem; background: #f1f5f9; border-radius: 4px; padding: .1rem .45rem; color: var(--color-text); }
 .cob-rs span b { color: var(--color-muted); font-weight: 500; }
 
-.cob-libros { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.cob-libros { display: grid; grid-template-columns: repeat(auto-fit, minmax(820px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
 .cob-libro { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .cob-libro-cab { display: flex; align-items: center; gap: .75rem; padding: .8rem 1.1rem; border-bottom: 1px solid var(--color-border); }
 .cob-libro-cab.CF { background: linear-gradient(90deg, #E4E8F4, #fff 70%); border-top: 3px solid var(--color-primary); }
@@ -365,3 +365,52 @@
   .pe-card { grid-template-columns: 1fr; }
   .pe-card-med { grid-template-columns: 1fr; }
 }
+
+/* Copia automática del GECOM (15/12/2026): una línea arriba de los totales. */
+.cob-gecom { display: flex; align-items: center; gap: .45rem; margin: 0 0 .75rem; font-size: .82rem; color: var(--color-muted); }
+.cob-gecom::before { content: ''; width: .55rem; height: .55rem; border-radius: 50%; background: #2e9e5b; flex: none; }
+.cob-gecom.es-prueba::before { background: #9aa3ad; }
+.cob-gecom.es-error { color: #a4372c; }
+.cob-gecom.es-error::before { background: #c9483b; }
+
+/* Reclamos en la ficha (16/12/2026). */
+.rc-form { display: flex; flex-wrap: wrap; gap: .6rem .75rem; align-items: flex-end; padding: .85rem; margin-bottom: .85rem; background: var(--color-bg, #f6f7f9); border-radius: 10px; }
+.rc-form .form-group { margin: 0; }
+.rc-form .rc-ancho { flex: 1 1 260px; }
+.rc-form .rc-ancho input { width: 100%; }
+.rc-botones { display: flex; gap: .5rem; margin-left: auto; }
+.rc-form .mp-error { flex-basis: 100%; }
+.rc-promesa-vencida { color: #a4372c; font-weight: 600; }
+.cob-promesa { display: block; font-size: .75rem; color: var(--color-muted); }
+.cob-promesa.vencida { color: #a4372c; font-weight: 600; }
+
+/* Liquidaciones que no están en el GECOM: lista de control plegada (16/12/2026). */
+.cob-singecom { margin: 0 0 .9rem; border: 1px solid var(--color-border, #e3e6ea); border-radius: 10px; background: #fff; padding: .55rem .9rem; }
+.cob-singecom summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: #92400e; }
+.cob-singecom[open] summary { margin-bottom: .5rem; }
+.cob-singecom .cob-desc { margin: 0 0 .6rem; }
+
+/* Carga rápida de plazos de pago (16/12/2026). */
+.pl-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin: 0 0 .9rem; padding: .7rem .9rem; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; font-size: .85rem; }
+.pl-todos { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.pl-todos input, .pl-input { width: 4.5rem; padding: .3rem .45rem; border: 1px solid var(--color-border, #cfd4da); border-radius: 6px; font: inherit; text-align: right; }
+.pl-celda { text-transform: none; letter-spacing: 0; font-weight: 400; display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; color: var(--color-muted); font-size: .8rem; }
+.pl-input.guardado { border-color: #2e9e5b; background: #f0faf4; }
+.pl-input.error { border-color: #c9483b; background: #fdf1ef; }
+#pl-aviso { color: #a4372c; font-weight: 600; }
+
+/* Observaciones de gestión en la cuenta del cliente (16/12/2026) */
+.cob-libro td.acum { color: var(--color-muted); }
+.ob-form { display: flex; gap: .6rem; align-items: flex-end; margin-bottom: .5rem; }
+.ob-form textarea { flex: 1; resize: vertical; min-height: 2.6rem; font: inherit; padding: .5rem .65rem; border: 1px solid var(--color-border); border-radius: 8px; }
+.ob-lista { list-style: none; margin: .5rem 0 0; padding: 0; }
+.ob-lista li { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem .1rem; border-top: 1px solid var(--color-border); }
+.ob-lista li.empty { color: var(--color-muted); font-size: .85rem; justify-content: center; padding: 1rem; }
+.ob-lista .ob-cuerpo { flex: 1; min-width: 0; }
+.ob-lista .ob-txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ob-lista .ob-meta { font-size: .75rem; color: var(--color-muted); margin-top: .15rem; }
+.ob-lista li.hecha .ob-txt { color: var(--color-muted); text-decoration: line-through; }
+.ob-lista .ob-check { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; white-space: nowrap; cursor: pointer; color: var(--color-muted); }
+
+/* Leyendas al pasar el mouse (16/12/2026): el título con explicación se marca con un punteado. */
+#vista-saldos th[title], #vista-ficha th[title], #sin-gecom th[title], .metric-label[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: rgba(42, 54, 97, .45); }
