@@ -48,16 +48,44 @@ function fechaLocal(iso) {
   return d.toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' });
 }
 
-// Quién pagó. En un pago hecho desde Mercado Pago viene en `payer`; en una transferencia desde
-// un banco (al CVU de Nova) el titular de la cuenta de origen viene en bank_info.payer.
+// ¿Es un CUIT/CUIL de verdad? (11 dígitos con su dígito verificador)
+function esCuit(v) {
+  const c = soloDigitos(v);
+  if (c.length !== 11) return false;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((a, w, i) => a + w * Number(c[i]), 0);
+  const dv = (11 - (suma % 11)) % 11;
+  return dv === Number(c[10]);
+}
+
+// Quién pagó (revisado el 19/12/2026 contra los cobros reales de la cuenta de Nova):
+//  · pago hecho con usuario de Mercado Pago: `payer` (nombre y documento, cuando los manda);
+//  · transferencia desde un banco al CVU de Nova: bank_info.payer trae el nombre del titular
+//    (long_name) y su CUIT en `id`, como número; `identification` viene vacío;
+//  · pago con tarjeta: card.cardholder trae el nombre y el DNI del titular;
+//  · transferencia desde otra cuenta de Mercado Pago: no trae nombre ni documento, solo el
+//    número de la cuenta que paga (payer_id). Sirve para reconocerla la próxima vez.
+// `propio`: ingreso de plata a la cuenta hecho por el mismo titular (no es un cliente).
 function pagadorDe(p) {
-  const payer = (p && p.payer) || {};
-  const banco = (p && p.point_of_interaction && p.point_of_interaction.transaction_data
-    && p.point_of_interaction.transaction_data.bank_info && p.point_of_interaction.transaction_data.bank_info.payer) || {};
+  p = p || {};
+  const payer = p.payer || {};
+  const banco = (p.point_of_interaction && p.point_of_interaction.transaction_data
+    && p.point_of_interaction.transaction_data.bank_info) || {};
+  const titular = banco.payer || {};
+  const tarjeta = (p.card && p.card.cardholder) || {};
   const doc = soloDigitos((payer.identification || {}).number)
-    || soloDigitos((banco.identification || {}).number) || soloDigitos(banco.identification_number) || null;
-  const nombre = [payer.first_name, payer.last_name].filter(Boolean).join(' ').trim() || banco.long_name || null;
-  return { cuit: doc, nombre };
+    || soloDigitos((titular.identification || {}).number) || soloDigitos(titular.identification_number)
+    || (esCuit(titular.id) ? soloDigitos(titular.id) : '')
+    || soloDigitos((tarjeta.identification || {}).number) || null;
+  const nombre = [payer.first_name, payer.last_name].filter(Boolean).join(' ').trim() || titular.long_name || tarjeta.name || null;
+  const idCuenta = p.payer_id || payer.id;
+  // La cuenta de Mercado Pago solo identifica a alguien cuando el pago salió de Mercado Pago:
+  // en una transferencia de banco ese número no es del que pagó.
+  const cuenta = idCuenta && !banco.payer && !tarjeta.name ? `MP:${idCuenta}` : null;
+  const mismoDueno = banco.is_same_bank_account_owner === true
+    || ((p.additional_info || {}).bank_info || {}).is_same_bank_account_owner === true;
+  const propio = ['account_fund', 'operation_fund'].includes(p.operation_type) || mismoDueno;
+  return { cuit: doc, nombre, cuenta, propio };
 }
 
 // Pasa un "payment" de MP a una fila de pagos_entrantes (o null si no es plata que entró).
@@ -167,4 +195,4 @@ async function registrarError(msg) {
   ).run(JSON.stringify({ ok: false, error: String(msg).slice(0, 300) }), ahora);
 }
 
-module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe, pagadorDe };
+module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe, pagadorDe, esCuit };

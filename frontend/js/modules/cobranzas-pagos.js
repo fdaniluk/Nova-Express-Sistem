@@ -240,13 +240,14 @@
             <div class="cob-desc">${formatDate(e.fecha)}</div>
           </div>
           <div class="pe-card-med">
-            <div class="pe-quien"><span class="pg-lbl">Pagó</span>${esc(e.nombre_emisor || 'sin nombre')}${e.cuit_emisor ? ` <span class="cob-desc">· ${esc(e.cuit_emisor)}</span>` : ''}${e.referencia ? `<div class="cob-desc">“${esc(e.referencia)}”</div>` : ''}</div>
+            <div class="pe-quien"><span class="pg-lbl">Pagó</span>${esc(e.nombre_emisor || (e.sin_datos && e.fuente === 'mercadopago' ? 'Otra cuenta de Mercado Pago (no informa el nombre)' : 'sin nombre'))}${e.cuit_emisor ? ` <span class="cob-desc">· ${esc(e.cuit_emisor)}</span>` : ''}${e.referencia ? `<div class="cob-desc">“${esc(e.referencia)}”</div>` : ''}</div>
             <div class="pe-cliente"><span class="pg-lbl">Cliente</span>${c
               ? `<b>${esc(c.nombre)}</b> <span class="cob-desc">(${esc(c.por)})</span> <button class="pe-cambiar" data-pe-cambiar="${e.id}">cambiar</button>`
               : ((e.candidatos || []).length
                 ? `<span class="pe-nosabe">Puede ser:</span> ${e.candidatos.map((k) => `<button class="pe-cand" data-pe-cand="${e.id}" data-cliente="${k.id}" title="${esc(k.por)}">${esc(k.nombre)}</button>`).join(' ')} <button class="pe-cambiar" data-pe-cambiar="${e.id}">otro</button>`
                 : `<span class="pe-nosabe">No sé de quién es</span> <button class="pe-cambiar" data-pe-cambiar="${e.id}">elegir cliente</button>`)}
               <div class="pe-elegir hidden" id="pe-elegir-${e.id}"></div></div>
+            ${e.propio && !c ? '<div class="pe-propio">Parece un ingreso de plata propia a la cuenta de Mercado Pago, no un pago de un cliente. Si es así, tocá "No es de un cliente".</div>' : ''}
             ${sug ? `<div class="pe-sug">💡 ${esc(sug.motivo)}${sug.imputaciones.length ? ` <span class="cob-desc">(${sug.imputaciones.map((i) => esc(i.ref)).join(', ')})</span>` : ''}</div>` : ''}
           </div>
           <div class="pe-card-acc">

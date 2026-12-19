@@ -436,3 +436,4 @@
 .pg-bandeja-varios label { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
 .pg-card-chk { display: flex; align-items: flex-start; padding: .2rem .6rem 0 0; cursor: pointer; }
 .pg-card-chk input { width: 1.05rem; height: 1.05rem; }
+.pe-propio { margin-top: .35rem; padding: .35rem .6rem; border-radius: 8px; background: var(--cob-azul-suave); color: var(--color-primary); font-size: .8rem; }

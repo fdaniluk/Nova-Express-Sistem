@@ -59,6 +59,13 @@ async function reconocer(e, db = getDb()) {
     ).get(clave);
     if (aprendida) return { cliente: { ...aprendida, por: 'ya pagó antes con este nombre', seguro: true }, candidatos: [] };
   }
+  if (e.cuenta_emisor) {
+    // Transferencia desde otra cuenta de Mercado Pago: no trae nombre, pero la cuenta se repite.
+    const aprendida = await db.prepare(
+      `SELECT cc.cliente_id AS id, ${NOMBRE_CLI} AS nombre FROM cliente_cuentas cc JOIN clientes cl ON cl.id = cc.cliente_id WHERE cc.cuit = ?`
+    ).get(e.cuenta_emisor);
+    if (aprendida) return { cliente: { ...aprendida, por: 'ya pagó antes desde esta cuenta de Mercado Pago; revisalo', seguro: false }, candidatos: [] };
+  }
   if (doc.length >= 10) {
     const rows = await db.prepare(
       `SELECT DISTINCT cl.id, ${NOMBRE_CLI} AS nombre
@@ -159,13 +166,15 @@ async function sugerirImputacion(clienteId, entrante, db = getDb(), link = null)
     motivo: `No coincide con ninguna deuda: se sugiere cancelar las más viejas primero${resto > 0.005 ? ' y el resto queda a favor' : ''}.` };
 }
 
-// Movimientos guardados antes de que se leyera bien al pagador de una transferencia bancaria:
-// el dato está en lo que mandó la fuente (crudo) y se recupera al vuelo.
+// Lo que dice el movimiento sobre quién pagó. El nombre y el documento se guardan al entrar,
+// pero los que entraron antes de leerlos bien (y la cuenta de Mercado Pago que paga, que no
+// tiene columna) se sacan de lo que mandó la fuente (crudo).
 function completarEmisor(e) {
-  if ((e.cuit_emisor && e.nombre_emisor) || !e.crudo || e.fuente !== 'mercadopago') return e;
+  if (!e.crudo || e.fuente !== 'mercadopago') return e;
   try {
     const extra = require('../services/mercadopago.service').pagadorDe(JSON.parse(e.crudo));
-    return { ...e, cuit_emisor: e.cuit_emisor || extra.cuit, nombre_emisor: e.nombre_emisor || extra.nombre };
+    return { ...e, cuit_emisor: e.cuit_emisor || extra.cuit, nombre_emisor: e.nombre_emisor || extra.nombre,
+      cuenta_emisor: extra.cuenta, propio: extra.propio };
   } catch (x) { return e; } // el crudo viene recortado: puede no ser JSON válido
 }
 
@@ -188,7 +197,8 @@ async function conSugerencia(e0, db = getDb()) {
   const delLink = link && cliente && link.cliente_id === cliente.id ? link : null;
   if (delLink) cliente.por = 'link de pago que le mandó la oficina';
   const sug = cliente ? await sugerirImputacion(cliente.id, e, db, delLink) : null;
-  const { crudo, ...resto } = e;
+  const { crudo, cuenta_emisor, ...resto } = e;
+  resto.sin_datos = !e.cuit_emisor && !e.nombre_emisor; // no vino ni nombre ni documento
   return { ...resto, cliente_sugerido: cliente, candidatos, sugerencia: sug, rapido: esRapido(cliente, sug, delLink) };
 }
 
@@ -269,8 +279,8 @@ async function marcarRevisado(db, entranteId, reciboId, clienteId, usuario) {
   // Se aprende quién paga por este cliente: por su CUIT o DNI y, si no vino, por su nombre.
   const em = completarEmisor(e || {});
   const cuit = soloDigitos(em.cuit_emisor);
-  const clave = cuit.length >= 7 ? cuit : claveNombre(em.nombre_emisor);
-  if (clave) {
+  const claves = [cuit.length >= 7 ? cuit : claveNombre(em.nombre_emisor), em.cuenta_emisor].filter(Boolean);
+  for (const clave of claves) {
     await db.prepare(
       `INSERT OR IGNORE INTO cliente_cuentas (cliente_id, cuit, nombre, origen, vinculada_por) VALUES (?, ?, ?, ?, ?)`
     ).run(clienteId, clave, em.nombre_emisor || null, e.fuente, usuario ? usuario.usuario : null);
