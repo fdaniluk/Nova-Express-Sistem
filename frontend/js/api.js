@@ -515,6 +515,7 @@ api.cobranzas = {
   linkPago: (clienteId) => api.get(`/cobranzas/clientes/${clienteId}/link-pago`),
   crearLinkPago: (clienteId, datos) => api.post(`/cobranzas/clientes/${clienteId}/link-pago`, datos),
   sincronizarEntrantes: () => api.post('/cobranzas/entrantes/sincronizar', {}),
+  pasarEntrante: (id) => api.post(`/cobranzas/entrantes/${id}/pasar`, {}),
   clienteEntrante: (id, clienteId) => api.post(`/cobranzas/entrantes/${id}/cliente`, { cliente_id: Number(clienteId) }),
   descartarEntrante: (id, motivo) => api.post(`/cobranzas/entrantes/${id}/descartar`, { motivo }),
 };

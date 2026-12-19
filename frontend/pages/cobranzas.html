@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261217a">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261219a">
 </head>
 <body>
 <div class="app-layout">
@@ -149,6 +149,10 @@
           <div class="pg-bandeja-head">
             <h3>Pagos para confirmar <span class="pg-bandeja-n" id="bandeja-n">0</span></h3>
             <span class="cob-desc">Revisá el comprobante y confirmá: recién ahí baja la deuda del cliente.</span>
+            <div class="pg-bandeja-varios hidden" id="bandeja-varios">
+              <label class="cob-desc"><input type="checkbox" id="bandeja-todos"> Marcar todos</label>
+              <button class="btn btn-primary btn-sm" id="bandeja-confirmar" disabled>✓ Confirmar los marcados</button>
+            </div>
           </div>
           <div id="bandeja-lista"></div>
         </section>
@@ -476,11 +480,11 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261217a"></script>
+<script src="../js/api.js?v=20261219a"></script>
 <script src="../js/main.js?v=20261214h"></script>
 <script src="/js/app-celular.js?v=20261216a"></script>
 <script src="../js/modules/cobranzas.js?v=20261217a"></script>
-<script src="../js/modules/cobranzas-pagos.js?v=20261214g"></script>
+<script src="../js/modules/cobranzas-pagos.js?v=20261219a"></script>
 <script src="../js/modules/cobranzas-reclamos.js?v=20261216a"></script>
 <script src="../js/modules/cobranzas-observaciones.js?v=20261216d"></script>
 <script src="../js/modules/cobranzas-link-mp.js?v=20261217a"></script>

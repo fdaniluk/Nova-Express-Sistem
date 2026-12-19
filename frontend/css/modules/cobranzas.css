@@ -428,3 +428,11 @@
 .lk-acciones { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .6rem; }
 .lk-h3 { font-size: .9rem; color: var(--color-primary); margin: 1.25rem 0 .5rem; }
 .lk-box td.num, .lk-box th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Pagos que entraron: candidatos y confirmación de varios (19/12/2026) */
+.pe-cand { border: 1px solid var(--color-border); background: #fff; border-radius: 999px; padding: .15rem .6rem; font: inherit; font-size: .8rem; font-weight: 600; color: var(--color-primary); cursor: pointer; }
+.pe-cand:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.pg-bandeja-varios { margin-left: auto; display: flex; align-items: center; gap: .75rem; }
+.pg-bandeja-varios label { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.pg-card-chk { display: flex; align-items: flex-start; padding: .2rem .6rem 0 0; cursor: pointer; }
+.pg-card-chk input { width: 1.05rem; height: 1.05rem; }

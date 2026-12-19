@@ -30,6 +30,8 @@ router.get('/entrantes/:id/sugerencia', ctrl.sugerenciaEntrante);
 router.post('/entrantes/:id/cliente', ctrl.clienteEntrante);
 router.post('/entrantes/:id/descartar', ctrl.descartarEntrante);
 router.post('/entrantes/:id/reabrir', ctrl.reabrirEntrante);
+// Pasar con un clic un pago que el sistema reconoció sin dudas (queda esperando confirmación).
+router.post('/entrantes/:id/pasar', ctrl.pasarEntrante);
 
 // Link de pago de Mercado Pago con el monto de lo que debe el cliente (17/12/2026).
 router.get('/clientes/:id/link-pago', ctrl.datosLinkPago);

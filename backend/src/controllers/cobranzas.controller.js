@@ -178,6 +178,7 @@ const clienteEntrante = conError(async (req, res) => {
 const descartarEntrante = conError(async (req, res) => {
   res.json(await entrantes.descartar(Number(req.params.id), (req.body || {}).motivo, req.usuario));
 });
+const pasarEntrante = conError(async (req, res) => { res.status(201).json(await entrantes.pasarRapido(Number(req.params.id), req.usuario)); });
 const reabrirEntrante = conError(async (req, res) => { res.json(await entrantes.reabrir(Number(req.params.id))); });
 
 // Observaciones de gestión en la cuenta del cliente (16/12/2026).
@@ -203,5 +204,5 @@ module.exports = {
   listarEntrantes, sincronizarEntrantes, sugerenciaEntrante, clienteEntrante, descartarEntrante, reabrirEntrante,
   gecomEstado, listarReclamos, crearReclamo, guardarPlazos,
   listarObservaciones, crearObservacion, marcarObservacion,
-  datosLinkPago, crearLinkPago,
+  datosLinkPago, crearLinkPago, pasarEntrante,
 };

@@ -17,24 +17,88 @@ const soloDigitos = (s) => String(s || '').replace(/\D/g, '');
 const ahora = () => new Date().toLocaleString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' });
 
 // ── ¿De quién es? ───────────────────────────────────────────────────────────────────
-// 1) Una cuenta ya aprendida (cliente_cuentas). 2) El CUIT de alguna razón social o de la
-// ficha del cliente. Si hay más de un cliente con ese CUIT no adivina.
+// Sirve para cualquier fuente (Mercado Pago hoy, Galicia después): solo mira el CUIT o DNI y
+// el nombre del que pagó. En orden, y se queda con el primero que da UN solo cliente:
+//   1) una cuenta ya aprendida (cliente_cuentas): por CUIT/DNI o por nombre del que pagó;
+//   2) el CUIT de alguna razón social o de la ficha del cliente;
+//   3) un DNI que es el del medio de un CUIT cargado (20-DNI-9);
+//   4) el nombre del que pagó igual al nombre o a una razón social del cliente.
+// 1 a 3 son "seguros". El 4 es una pista: se muestra, pero hay que mirarlo antes de pasarlo.
+// Si hay más de un cliente posible no adivina: devuelve los candidatos para elegir.
+const SIN_PESO = new Set(['SA', 'SRL', 'SAS', 'SH', 'SACI', 'SAIC', 'SCS', 'LTD', 'LTDA', 'DE', 'DEL', 'LA', 'LAS', 'EL', 'LOS', 'Y', 'E']);
+function palabras(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    .replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter((t) => t.length > 1 && !SIN_PESO.has(t));
+}
+const claveNombre = (s) => { const p = palabras(s).sort(); return p.length ? `N:${p.join(' ')}` : null; };
+// Mismo nombre: las mismas palabras en cualquier orden, o todas las de uno dentro del otro
+// cuando el más corto tiene al menos dos ("PEREZ JUAN" = "JUAN CARLOS PEREZ").
+function mismoNombre(a, b) {
+  const A = new Set(palabras(a)); const B = new Set(palabras(b));
+  if (!A.size || !B.size) return false;
+  const [chico, grande] = A.size <= B.size ? [A, B] : [B, A];
+  if (chico.size < 2 && chico.size !== grande.size) return false;
+  for (const t of chico) if (!grande.has(t)) return false;
+  return true;
+}
+const NOMBRE_CLI = "COALESCE(NULLIF(cl.nombre_nova,''), cl.nombre)";
+const LIMPIO = (col) => `REPLACE(REPLACE(REPLACE(COALESCE(${col},''),'-',''),' ',''),'.','')`;
+
+async function reconocer(e, db = getDb()) {
+  const doc = soloDigitos(e.cuit_emisor);
+  if (doc.length >= 7) {
+    const aprendida = await db.prepare(
+      `SELECT cc.cliente_id AS id, ${NOMBRE_CLI} AS nombre FROM cliente_cuentas cc JOIN clientes cl ON cl.id = cc.cliente_id WHERE cc.cuit = ?`
+    ).get(doc);
+    if (aprendida) return { cliente: { ...aprendida, por: 'cuenta conocida', seguro: true }, candidatos: [] };
+  }
+  const clave = claveNombre(e.nombre_emisor);
+  if (clave) {
+    const aprendida = await db.prepare(
+      `SELECT cc.cliente_id AS id, ${NOMBRE_CLI} AS nombre FROM cliente_cuentas cc JOIN clientes cl ON cl.id = cc.cliente_id WHERE cc.cuit = ?`
+    ).get(clave);
+    if (aprendida) return { cliente: { ...aprendida, por: 'ya pagó antes con este nombre', seguro: true }, candidatos: [] };
+  }
+  if (doc.length >= 10) {
+    const rows = await db.prepare(
+      `SELECT DISTINCT cl.id, ${NOMBRE_CLI} AS nombre
+       FROM clientes cl LEFT JOIN clientes_razones_sociales rs ON rs.cliente_id = cl.id AND rs.activa = 1
+       WHERE ${LIMPIO('rs.cuit')} = ? OR ${LIMPIO('cl.cuit')} = ?`
+    ).all(doc, doc);
+    if (rows.length === 1) return { cliente: { ...rows[0], por: 'CUIT de la ficha', seguro: true }, candidatos: [] };
+    if (rows.length > 1) return { cliente: null, candidatos: rows.map((r) => ({ ...r, por: 'mismo CUIT' })) };
+  } else if (doc.length >= 7) {
+    // Un DNI: es el del medio del CUIT de una persona (2 dígitos + DNI de 8 + 1 verificador).
+    const dni = doc.padStart(8, '0');
+    const rows = await db.prepare(
+      `SELECT DISTINCT cl.id, ${NOMBRE_CLI} AS nombre
+       FROM clientes cl LEFT JOIN clientes_razones_sociales rs ON rs.cliente_id = cl.id AND rs.activa = 1
+       WHERE (LENGTH(${LIMPIO('rs.cuit')}) = 11 AND SUBSTR(${LIMPIO('rs.cuit')}, 3, 8) = ?)
+          OR (LENGTH(${LIMPIO('cl.cuit')}) = 11 AND SUBSTR(${LIMPIO('cl.cuit')}, 3, 8) = ?)`
+    ).all(dni, dni);
+    if (rows.length === 1) return { cliente: { ...rows[0], por: 'DNI que coincide con el CUIT de la ficha', seguro: true }, candidatos: [] };
+    if (rows.length > 1) return { cliente: null, candidatos: rows.map((r) => ({ ...r, por: 'mismo DNI' })) };
+  }
+  if (palabras(e.nombre_emisor).length) {
+    const todos = await db.prepare(
+      `SELECT cl.id, ${NOMBRE_CLI} AS nombre, cl.nombre AS n1, cl.nombre_nova AS n2, rs.razon_social AS n3
+       FROM clientes cl LEFT JOIN clientes_razones_sociales rs ON rs.cliente_id = cl.id AND rs.activa = 1`
+    ).all();
+    const hallados = new Map();
+    for (const r of todos) {
+      if ([r.n1, r.n2, r.n3].some((n) => n && mismoNombre(e.nombre_emisor, n))) hallados.set(r.id, { id: r.id, nombre: r.nombre });
+    }
+    const lista = [...hallados.values()];
+    if (lista.length === 1) return { cliente: { ...lista[0], por: 'el nombre del que pagó coincide; revisalo', seguro: false }, candidatos: [] };
+    if (lista.length > 1) return { cliente: null, candidatos: lista.slice(0, 6).map((r) => ({ ...r, por: 'nombre parecido' })) };
+  }
+  return { cliente: null, candidatos: [] };
+}
+
+// Se mantiene para lo que ya la usaba: solo el cliente, por CUIT.
 async function clientePorCuit(cuit, db = getDb()) {
-  const c = soloDigitos(cuit);
-  if (c.length < 7) return null;
-  const aprendida = await db.prepare(
-    `SELECT cc.cliente_id AS id, COALESCE(NULLIF(cl.nombre_nova,''), cl.nombre) AS nombre, 'cuenta conocida' AS por
-     FROM cliente_cuentas cc JOIN clientes cl ON cl.id = cc.cliente_id WHERE cc.cuit = ?`
-  ).get(c);
-  if (aprendida) return aprendida;
-  const rows = await db.prepare(
-    `SELECT DISTINCT cl.id, COALESCE(NULLIF(cl.nombre_nova,''), cl.nombre) AS nombre
-     FROM clientes cl LEFT JOIN clientes_razones_sociales rs ON rs.cliente_id = cl.id AND rs.activa = 1
-     WHERE REPLACE(REPLACE(REPLACE(COALESCE(rs.cuit,''),'-',''),' ',''),'.','') = ?
-        OR REPLACE(REPLACE(REPLACE(COALESCE(cl.cuit,''),'-',''),' ',''),'.','') = ?`
-  ).all(c, c);
-  if (rows.length === 1) return { ...rows[0], por: 'CUIT de la ficha' };
-  return null;
+  const r = await reconocer({ cuit_emisor: cuit, nombre_emisor: null }, db);
+  return r.cliente;
 }
 
 // ── ¿A qué deuda iría? ──────────────────────────────────────────────────────────────
@@ -80,7 +144,7 @@ async function sugerirImputacion(clienteId, entrante, db = getDb(), link = null)
   const exacta = deudas.find((d) => Math.abs(d.disponible - totalLibro) <= tolerancia);
   const ref = (d) => (d.tipo === 'LQ' && d.liquidacion_id ? `Liquidación #${d.liquidacion_id}` : `${d.tipo} ${d.numero || ''}`.trim());
   if (exacta) {
-    return { libro, tc, imputaciones: [{ comprobante_id: exacta.id, importe: r2(Math.min(exacta.disponible, totalLibro)), ref: ref(exacta) }],
+    return { libro, tc, exacta: true, imputaciones: [{ comprobante_id: exacta.id, importe: r2(Math.min(exacta.disponible, totalLibro)), ref: ref(exacta) }],
       motivo: `El importe coincide con ${ref(exacta)}.` };
   }
   let resto = totalLibro;
@@ -95,19 +159,55 @@ async function sugerirImputacion(clienteId, entrante, db = getDb(), link = null)
     motivo: `No coincide con ninguna deuda: se sugiere cancelar las más viejas primero${resto > 0.005 ? ' y el resto queda a favor' : ''}.` };
 }
 
-async function conSugerencia(e, db = getDb()) {
+// Movimientos guardados antes de que se leyera bien al pagador de una transferencia bancaria:
+// el dato está en lo que mandó la fuente (crudo) y se recupera al vuelo.
+function completarEmisor(e) {
+  if ((e.cuit_emisor && e.nombre_emisor) || !e.crudo || e.fuente !== 'mercadopago') return e;
+  try {
+    const extra = require('../services/mercadopago.service').pagadorDe(JSON.parse(e.crudo));
+    return { ...e, cuit_emisor: e.cuit_emisor || extra.cuit, nombre_emisor: e.nombre_emisor || extra.nombre };
+  } catch (x) { return e; } // el crudo viene recortado: puede no ser JSON válido
+}
+
+// Se puede pasar con un clic cuando no hay nada que decidir: el cliente es seguro y el pago
+// cierra justo con una deuda (o vino de un link que armó la oficina). Lo demás, a mano.
+const esRapido = (cliente, sug, delLink) => Boolean(cliente && cliente.seguro && sug && sug.imputaciones.length
+  && (sug.exacta || delLink));
+
+async function conSugerencia(e0, db = getDb()) {
+  const e = completarEmisor(e0);
   let cliente = null;
+  let candidatos = [];
   if (e.cliente_id) {
     cliente = await db.prepare(`SELECT id, COALESCE(NULLIF(nombre_nova,''), nombre) AS nombre, 'elegido por la oficina' AS por FROM clientes WHERE id = ?`).get(e.cliente_id);
+    if (cliente) cliente.seguro = true;
   } else {
-    cliente = await clientePorCuit(e.cuit_emisor, db);
+    ({ cliente, candidatos } = await reconocer(e, db));
   }
   const link = e.fuente === 'mercadopago' ? await db.prepare('SELECT id, libro, importe, tc, cliente_id FROM mp_links WHERE entrante_id = ?').get(e.id) : null;
   const delLink = link && cliente && link.cliente_id === cliente.id ? link : null;
   if (delLink) cliente.por = 'link de pago que le mandó la oficina';
   const sug = cliente ? await sugerirImputacion(cliente.id, e, db, delLink) : null;
   const { crudo, ...resto } = e;
-  return { ...resto, cliente_sugerido: cliente, sugerencia: sug };
+  return { ...resto, cliente_sugerido: cliente, candidatos, sugerencia: sug, rapido: esRapido(cliente, sug, delLink) };
+}
+
+// "Pasar así": arma el pago con lo que sugirió el sistema, sin abrir el formulario. Solo si
+// sigue siendo un caso sin nada que decidir (se vuelve a calcular acá, no se confía en la pantalla).
+// Queda igual que uno pasado a mano: informado, esperando la confirmación de siempre.
+async function pasarRapido(id, usuario) {
+  const e = await obtener(id);
+  if (!e) throw err('Movimiento inexistente', 404);
+  if (e.estado !== 'nuevo') throw err('Ese movimiento ya se revisó', 409);
+  const s = await conSugerencia(e);
+  if (!s.rapido) throw err('Este pago hay que revisarlo a mano: abrilo con "Revisar y pasar"', 409);
+  const recibos = require('./recibos.model');
+  const reciboId = await recibos.cargarPago({
+    cliente_id: s.cliente_sugerido.id, libro: s.sugerencia.libro, entrante_id: e.id, tc_pago: s.sugerencia.tc,
+    imputaciones: s.sugerencia.imputaciones.map((i) => ({ comprobante_id: i.comprobante_id, importe: i.importe })),
+    observaciones: `Pasado con un clic: ${s.cliente_sugerido.por}. ${s.sugerencia.motivo}`.slice(0, 200),
+  }, {}, usuario);
+  return recibos.obtenerRecibo(reciboId);
 }
 
 async function listar({ estado = 'nuevo', limite = 200 } = {}) {
@@ -166,11 +266,14 @@ async function marcarRevisado(db, entranteId, reciboId, clienteId, usuario) {
   const e = await obtener(entranteId, db);
   const u = await db.prepare(`UPDATE pagos_entrantes SET estado = 'revisado', recibo_id = ?, cliente_id = ? WHERE id = ? AND estado = 'nuevo'`).run(reciboId, clienteId, entranteId);
   if (!u.changes) throw err('Otra persona ya revisó ese movimiento', 409);
-  const cuit = soloDigitos(e && e.cuit_emisor);
-  if (cuit.length >= 7) {
+  // Se aprende quién paga por este cliente: por su CUIT o DNI y, si no vino, por su nombre.
+  const em = completarEmisor(e || {});
+  const cuit = soloDigitos(em.cuit_emisor);
+  const clave = cuit.length >= 7 ? cuit : claveNombre(em.nombre_emisor);
+  if (clave) {
     await db.prepare(
       `INSERT OR IGNORE INTO cliente_cuentas (cliente_id, cuit, nombre, origen, vinculada_por) VALUES (?, ?, ?, ?, ?)`
-    ).run(clienteId, cuit, e.nombre_emisor || null, e.fuente, usuario ? usuario.usuario : null);
+    ).run(clienteId, clave, em.nombre_emisor || null, e.fuente, usuario ? usuario.usuario : null);
   }
 }
 
@@ -186,5 +289,5 @@ async function contar() {
 
 module.exports = {
   listar, obtener, sugerencia, asignarCliente, descartar, reabrir, marcarRevisado, liberarPorRecibo,
-  clientePorCuit, sugerirImputacion, contar,
+  clientePorCuit, sugerirImputacion, contar, reconocer, pasarRapido, mismoNombre,
 };

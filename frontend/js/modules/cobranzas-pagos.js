@@ -132,6 +132,7 @@
       $('bandeja-n').textContent = pagos.length;
       $('bandeja-lista').innerHTML = pagos.map((p) => `
         <div class="pg-card">
+          <label class="pg-card-chk" title="Marcar para confirmar varios juntos"><input type="checkbox" data-pg-marca="${p.id}"></label>
           <div class="pg-card-main">
             <div class="pg-card-top">
               <a href="?cliente=${p.cliente_id}" class="pg-cli" data-ir-cliente="${p.cliente_id}">${esc(p.cliente)}</a>
@@ -150,6 +151,8 @@
             <button class="pg-link-del" data-pg-eliminar="${p.id}">Rechazar</button>
           </div>
         </div>`).join('');
+      $('bandeja-varios').classList.toggle('hidden', pagos.length < 2);
+      pintarMarcados();
     } catch (e) {
       box.classList.add('hidden');
     }
@@ -159,6 +162,35 @@
   // cobranzas.js arranca antes que este archivo: la primera vista de saldos ya pasó sin
   // avisarnos, así que los pagos que entraron se piden acá una vez.
   setTimeout(() => { if (!ficha && !new URLSearchParams(location.search).get('cliente')) cargarEntrantes(); }, 0);
+  // Confirmar varios juntos: se tildan los que ya se miraron y se confirman de una vez.
+  const marcados = () => [...document.querySelectorAll('#bandeja-lista [data-pg-marca]:checked')].map((c) => c.dataset.pgMarca);
+  function pintarMarcados() {
+    const n = marcados().length;
+    const b = $('bandeja-confirmar');
+    b.disabled = !n; b.dataset.listo = '';
+    b.textContent = n ? `✓ Confirmar los ${n} marcados` : '✓ Confirmar los marcados';
+    const todos = document.querySelectorAll('#bandeja-lista [data-pg-marca]').length;
+    $('bandeja-todos').checked = n > 0 && n === todos;
+  }
+  $('bandeja-lista').addEventListener('change', (e) => { if (e.target.closest('[data-pg-marca]')) pintarMarcados(); });
+  $('bandeja-todos').addEventListener('change', (e) => {
+    document.querySelectorAll('#bandeja-lista [data-pg-marca]').forEach((c) => { c.checked = e.target.checked; });
+    pintarMarcados();
+  });
+  $('bandeja-confirmar').addEventListener('click', async () => {
+    const b = $('bandeja-confirmar');
+    const ids = marcados();
+    if (!ids.length) return;
+    // Dos toques: el primero avisa cuántos son, el segundo confirma.
+    if (b.dataset.listo !== '1') { b.dataset.listo = '1'; b.textContent = `Tocá de nuevo para confirmar ${ids.length} pagos`; return; }
+    b.disabled = true;
+    let hechos = 0; const fallas = [];
+    for (const id of ids) {
+      try { await api.cobranzas.confirmarPago(id); hechos++; } catch (err) { fallas.push(err.message); }
+    }
+    showAlert(alertBox, fallas.length ? `Se confirmaron ${hechos} y ${fallas.length} no se pudieron: ${fallas[0]}` : `Se confirmaron ${hechos} pagos.`, fallas.length ? undefined : 'success');
+    await refrescarTodo();
+  });
   $('bandeja-lista').addEventListener('click', (e) => {
     const a = e.target.closest('[data-ir-cliente]');
     if (!a || !window.NovaCobranzas) return;
@@ -211,12 +243,15 @@
             <div class="pe-quien"><span class="pg-lbl">Pagó</span>${esc(e.nombre_emisor || 'sin nombre')}${e.cuit_emisor ? ` <span class="cob-desc">· ${esc(e.cuit_emisor)}</span>` : ''}${e.referencia ? `<div class="cob-desc">“${esc(e.referencia)}”</div>` : ''}</div>
             <div class="pe-cliente"><span class="pg-lbl">Cliente</span>${c
               ? `<b>${esc(c.nombre)}</b> <span class="cob-desc">(${esc(c.por)})</span> <button class="pe-cambiar" data-pe-cambiar="${e.id}">cambiar</button>`
-              : `<span class="pe-nosabe">No sé de quién es</span> <button class="pe-cambiar" data-pe-cambiar="${e.id}">elegir cliente</button>`}
+              : ((e.candidatos || []).length
+                ? `<span class="pe-nosabe">Puede ser:</span> ${e.candidatos.map((k) => `<button class="pe-cand" data-pe-cand="${e.id}" data-cliente="${k.id}" title="${esc(k.por)}">${esc(k.nombre)}</button>`).join(' ')} <button class="pe-cambiar" data-pe-cambiar="${e.id}">otro</button>`
+                : `<span class="pe-nosabe">No sé de quién es</span> <button class="pe-cambiar" data-pe-cambiar="${e.id}">elegir cliente</button>`)}
               <div class="pe-elegir hidden" id="pe-elegir-${e.id}"></div></div>
             ${sug ? `<div class="pe-sug">💡 ${esc(sug.motivo)}${sug.imputaciones.length ? ` <span class="cob-desc">(${sug.imputaciones.map((i) => esc(i.ref)).join(', ')})</span>` : ''}</div>` : ''}
           </div>
           <div class="pe-card-acc">
-            <button class="btn btn-primary" data-pe-revisar="${e.id}" ${c ? '' : 'disabled title="Primero elegí el cliente"'}>Revisar y pasar</button>
+            ${e.rapido ? `<button class="btn btn-primary" data-pe-pasar="${e.id}" title="El cliente está reconocido y el importe cierra justo con una deuda. Lo pasa tal como lo sugiere el sistema, sin abrir el formulario. Igual queda esperando la confirmación.">✓ Pasar así</button>` : ''}
+            <button class="btn ${e.rapido ? 'btn-secondary' : 'btn-primary'}" data-pe-revisar="${e.id}" ${c ? '' : 'disabled title="Primero elegí el cliente"'}>${e.rapido ? 'Revisar antes' : 'Revisar y pasar'}</button>
             <button class="pg-link-del" data-pe-descartar="${e.id}">No es de un cliente</button>
           </div>
         </div>`;
@@ -232,8 +267,18 @@
     const bRev = ev.target.closest('[data-pe-revisar]');
     const bDes = ev.target.closest('[data-pe-descartar]');
     const bCam = ev.target.closest('[data-pe-cambiar]');
+    const bPas = ev.target.closest('[data-pe-pasar]');
+    const bCand = ev.target.closest('[data-pe-cand]');
     try {
-      if (bRev) {
+      if (bPas) {
+        bPas.disabled = true;
+        try { await api.cobranzas.pasarEntrante(bPas.dataset.pePasar); } finally { bPas.disabled = false; }
+        showAlert(alertBox, puedeConfirmar() ? 'Pago pasado y confirmado.' : 'Pago pasado. Queda esperando la confirmación de Marcelo.', 'success');
+        await refrescarTodo();
+      } else if (bCand) {
+        await api.cobranzas.clienteEntrante(bCand.dataset.peCand, bCand.dataset.cliente);
+        cargarEntrantes();
+      } else if (bRev) {
         const e = (box._entrantes || []).find((x) => String(x.id) === bRev.dataset.peRevisar);
         if (!e || !e.cliente_sugerido) return;
         bRev.disabled = true;

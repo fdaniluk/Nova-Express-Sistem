@@ -48,27 +48,34 @@ function fechaLocal(iso) {
   return d.toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' });
 }
 
+// Quién pagó. En un pago hecho desde Mercado Pago viene en `payer`; en una transferencia desde
+// un banco (al CVU de Nova) el titular de la cuenta de origen viene en bank_info.payer.
+function pagadorDe(p) {
+  const payer = (p && p.payer) || {};
+  const banco = (p && p.point_of_interaction && p.point_of_interaction.transaction_data
+    && p.point_of_interaction.transaction_data.bank_info && p.point_of_interaction.transaction_data.bank_info.payer) || {};
+  const doc = soloDigitos((payer.identification || {}).number)
+    || soloDigitos((banco.identification || {}).number) || soloDigitos(banco.identification_number) || null;
+  const nombre = [payer.first_name, payer.last_name].filter(Boolean).join(' ').trim() || banco.long_name || null;
+  return { cuit: doc, nombre };
+}
+
 // Pasa un "payment" de MP a una fila de pagos_entrantes (o null si no es plata que entró).
 function aEntrante(p, collectorId) {
   if (!p || p.status !== 'approved') return null;
   if (collectorId && p.collector_id && Number(p.collector_id) !== Number(collectorId)) return null;
   const importe = Number(p.transaction_amount);
   if (!(importe > 0)) return null;
-  const payer = p.payer || {};
-  const ident = payer.identification || {};
-  const nombre = [payer.first_name, payer.last_name].filter(Boolean).join(' ').trim()
-    || (p.point_of_interaction && p.point_of_interaction.transaction_data && p.point_of_interaction.transaction_data.bank_info
-      && p.point_of_interaction.transaction_data.bank_info.payer && p.point_of_interaction.transaction_data.bank_info.payer.long_name)
-    || null;
+  const { cuit, nombre } = pagadorDe(p);
   return {
     fuente: 'mercadopago',
     id_externo: String(p.id),
     fecha: fechaLocal(p.date_approved || p.date_created),
     importe: Math.round(importe * 100) / 100,
     moneda: p.currency_id === 'USD' ? 'USD' : 'ARS',
-    cuit_emisor: soloDigitos(ident.number) || null,
+    cuit_emisor: cuit,
     nombre_emisor: nombre,
-    email_emisor: payer.email || null,
+    email_emisor: (p.payer && p.payer.email) || null,
     referencia: p.description || p.external_reference || null,
     link_ref: p.external_reference || null,
     medio_detalle: [p.operation_type, p.payment_method_id, p.payment_type_id].filter(Boolean).join(' · '),
@@ -160,4 +167,4 @@ async function registrarError(msg) {
   ).run(JSON.stringify({ ok: false, error: String(msg).slice(0, 300) }), ahora);
 }
 
-module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe };
+module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe, pagadorDe };
