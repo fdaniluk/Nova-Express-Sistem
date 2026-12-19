@@ -60,8 +60,9 @@ function esCuit(v) {
 
 // Quién pagó (revisado el 19/12/2026 contra los cobros reales de la cuenta de Nova):
 //  · pago hecho con usuario de Mercado Pago: `payer` (nombre y documento, cuando los manda);
-//  · transferencia desde un banco al CVU de Nova: bank_info.payer trae el nombre del titular
-//    (long_name) y su CUIT en `id`, como número; `identification` viene vacío;
+//  · transferencia desde un banco al CVU de Nova: bank_info.payer trae SOLO el nombre del
+//    titular (long_name). No trae documento: `identification` viene vacío y `id` no es un CUIT
+//    (comprobado el 19/12/2026 con el dígito verificador sobre los cobros reales);
 //  · pago con tarjeta: card.cardholder trae el nombre y el DNI del titular;
 //  · transferencia desde otra cuenta de Mercado Pago: no trae nombre ni documento, solo el
 //    número de la cuenta que paga (payer_id). Sirve para reconocerla la próxima vez.
@@ -75,7 +76,6 @@ function pagadorDe(p) {
   const tarjeta = (p.card && p.card.cardholder) || {};
   const doc = soloDigitos((payer.identification || {}).number)
     || soloDigitos((titular.identification || {}).number) || soloDigitos(titular.identification_number)
-    || (esCuit(titular.id) ? soloDigitos(titular.id) : '')
     || soloDigitos((tarjeta.identification || {}).number) || null;
   const nombre = [payer.first_name, payer.last_name].filter(Boolean).join(' ').trim() || titular.long_name || tarjeta.name || null;
   const idCuenta = p.payer_id || payer.id;

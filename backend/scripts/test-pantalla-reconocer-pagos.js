@@ -68,7 +68,7 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
   cobros.push(pago(9004, 7000, banco('GOMEZ PEDRO', null)));                                       // dos clientes posibles
   cobros.push(pago(9005, 8000, banco('ALGUIEN QUE NADIE CONOCE', '27999888777')));                 // nadie
   // Tal como los manda Mercado Pago de verdad (visto el 19/12/2026):
-  cobros.push(pago(9101, 3000, { point_of_interaction: { transaction_data: { bank_info: { payer: { long_name: 'Zonda Talabarteria SRL', id: 20301112220, identification: {}, external_account_id: '0000003100012345678901' } } } } })); // banco: CUIT en id, como número
+  cobros.push(pago(9101, 3000, { point_of_interaction: { transaction_data: { bank_info: { payer: { long_name: 'Zonda Talabartería El', id: 20301112220, identification: {}, external_account_id: '0000003100012345678901' } } } } })); // banco: CUIT en id, como número
   cobros.push(pago(9102, 4000, { payer_id: 555001 }));                                             // de otra cuenta de Mercado Pago: sin nombre ni documento
   cobros.push(pago(9103, 4500, { operation_type: 'regular_payment', payer_id: 555002, card: { cardholder: { name: 'JUAN ZONDA', identification: { type: 'DNI', number: '30111222' } } } })); // tarjeta
   cobros.push(pago(9104, 900000, { operation_type: 'account_fund', payer: { id: '12345678', email: 'x@x', identification: { type: 'CUIT', number: '20999888776' } } })); // ingreso propio
@@ -87,8 +87,8 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
   check('desconocido: no inventa nada', !E(9005).cliente_sugerido && E(9005).candidatos.length === 0);
 
   console.log('\n1b. Con los datos como los manda Mercado Pago de verdad\n');
-  check('banco: el CUIT del titular viene como número en "id" y se reconoce', E(9101).cuit_emisor === '20301112220' && E(9101).cliente_sugerido && E(9101).cliente_sugerido.id === A && E(9101).cliente_sugerido.seguro === true, JSON.stringify([E(9101).cuit_emisor, E(9101).cliente_sugerido]));
-  check('un "id" que no es un CUIT no se toma como documento', E(9105).cuit_emisor === null && E(9105).nombre_emisor === 'OTRO SEÑOR', JSON.stringify(E(9105).cuit_emisor));
+  check('banco: trae solo el nombre del titular; el "id" no se toma como documento', E(9101).cuit_emisor === null && E(9101).nombre_emisor === 'Zonda Talabartería El' && E(9105).cuit_emisor === null && E(9105).nombre_emisor === 'OTRO SEÑOR', JSON.stringify([E(9101).cuit_emisor, E(9105).cuit_emisor]));
+  check('banco: por el nombre lo sugiere, para revisar', E(9101).cliente_sugerido && E(9101).cliente_sugerido.id === A && E(9101).cliente_sugerido.seguro === false, JSON.stringify(E(9101).cliente_sugerido));
   check('tarjeta: toma el nombre y el DNI del titular', E(9103).nombre_emisor === 'JUAN ZONDA' && E(9103).cliente_sugerido && E(9103).cliente_sugerido.id === A, JSON.stringify(E(9103).cliente_sugerido));
   check('de otra cuenta de Mercado Pago: avisa que no trae nombre y no inventa cliente', E(9102).sin_datos === true && !E(9102).cliente_sugerido && !E(9102).propio);
   check('ingreso de plata propia: lo marca como tal', E(9104).propio === true && !E(9104).cliente_sugerido, JSON.stringify(E(9104).cliente_sugerido));
