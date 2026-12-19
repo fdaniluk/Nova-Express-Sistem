@@ -84,14 +84,28 @@ function pagadorDe(p) {
   const cuenta = idCuenta && !banco.payer && !tarjeta.name ? `MP:${idCuenta}` : null;
   const mismoDueno = banco.is_same_bank_account_owner === true
     || ((p.additional_info || {}).bank_info || {}).is_same_bank_account_owner === true;
-  const propio = ['account_fund', 'operation_fund'].includes(p.operation_type) || mismoDueno;
+  const propio = ['account_fund', 'operation_fund'].includes(p.operation_type) || mismoDueno
+    || Boolean(idPaga(p) && idCobra(p) && Number(idPaga(p)) === Number(idCobra(p)));
   return { cuit: doc, nombre, cuenta, propio };
+}
+
+// ¿La plata ENTRÓ a la cuenta de Nova? El que cobra viene en `collector_id` o, en las
+// transferencias (money_transfer), en `collector.id`; el que paga en `payer_id` o `payer.id`.
+// Hasta el 19/12/2026 solo se miraba `collector_id`: las transferencias que SALÍAN de la cuenta
+// no lo traen y entraban como si fueran cobros (lo vio Felipe con unas de $ 1.000).
+const idCobra = (p) => p.collector_id || (p.collector && p.collector.id) || null;
+const idPaga = (p) => p.payer_id || (p.payer && p.payer.id) || null;
+function entraANova(p, yo) {
+  const cobra = idCobra(p); const paga = idPaga(p);
+  if (cobra) return Number(cobra) === Number(yo);
+  // No dice quién cobra: si el que paga es Nova, salió; si no, se muestra para que lo mire la oficina.
+  return !(paga && Number(paga) === Number(yo));
 }
 
 // Pasa un "payment" de MP a una fila de pagos_entrantes (o null si no es plata que entró).
 function aEntrante(p, collectorId) {
   if (!p || p.status !== 'approved') return null;
-  if (collectorId && p.collector_id && Number(p.collector_id) !== Number(collectorId)) return null;
+  if (collectorId && !entraANova(p, collectorId)) return null;
   const importe = Number(p.transaction_amount);
   if (!(importe > 0)) return null;
   const { cuit, nombre } = pagadorDe(p);
@@ -147,11 +161,12 @@ async function sincronizar({ dias = 3 } = {}) {
     offset += LIMITE;
     if (!resultados.length || offset >= total) break;
   }
+  const sacados = await sacarLoQueSalio(db, collector);
   const ahora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' });
   await db.prepare(
     `INSERT INTO integraciones_estado (clave, valor, actualizado_at) VALUES ('mercadopago_ultima', ?, ?)
      ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado_at = excluded.actualizado_at`
-  ).run(JSON.stringify({ nuevos, vistos, ok: true }), ahora);
+  ).run(JSON.stringify({ nuevos, vistos, sacados, ok: true }), ahora);
   return { configurado: true, nuevos, vistos, at: ahora };
 }
 
@@ -182,6 +197,22 @@ async function crearPreferencia({ titulo, importeArs, referencia, vence }) {
   return { id: data.id, url: data.init_point };
 }
 
+// Movimientos que ya estaban en la lista y en realidad salieron de la cuenta (entraron antes de
+// corregir la lectura): se descartan solos, con el motivo a la vista. Solo los que nadie tocó.
+async function sacarLoQueSalio(db, yo) {
+  const filas = await db.prepare("SELECT id, crudo FROM pagos_entrantes WHERE fuente = 'mercadopago' AND estado = 'nuevo'").all();
+  let n = 0;
+  for (const f of filas) {
+    let p = null;
+    try { p = JSON.parse(f.crudo); } catch (e) { continue; }
+    if (entraANova(p, yo)) continue;
+    await db.prepare(`UPDATE pagos_entrantes SET estado = 'descartado', descartado_por = 'sistema',
+      descartado_motivo = 'Salió de la cuenta de Mercado Pago: no es un cobro', descartado_at = datetime('now','localtime') WHERE id = ? AND estado = 'nuevo'`).run(f.id);
+    n++;
+  }
+  return n;
+}
+
 async function estado() {
   const row = await getDb().prepare("SELECT valor, actualizado_at FROM integraciones_estado WHERE clave = 'mercadopago_ultima'").get();
   return { configurado: configurado(), ultima: row ? { ...JSON.parse(row.valor || '{}'), at: row.actualizado_at } : null };
@@ -195,4 +226,4 @@ async function registrarError(msg) {
   ).run(JSON.stringify({ ok: false, error: String(msg).slice(0, 300) }), ahora);
 }
 
-module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe, pagadorDe, esCuit };
+module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe, pagadorDe, esCuit, entraANova, idCobra, idPaga, usuarioMp };

@@ -60,7 +60,7 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
   check('fixture: deudas en dólares', dA.status === 201 && dB.status === 201);
 
   const ahora = new Date().toISOString();
-  const pago = (id, importe, extra) => ({ id, status: 'approved', collector_id: 999, transaction_amount: importe, currency_id: 'ARS', date_approved: ahora, operation_type: 'money_transfer', payer: {}, ...extra });
+  const pago = (id, importe, extra) => ({ id, status: 'approved', collector: { id: 999 }, payer_id: 700000 + id, transaction_amount: importe, currency_id: 'ARS', date_approved: ahora, operation_type: 'money_transfer', payer: {}, ...extra });
   const banco = (nombre, doc) => ({ point_of_interaction: { transaction_data: { bank_info: { payer: { long_name: nombre, identification: doc ? { number: doc, type: 'CUIT' } : undefined } } } } });
   cobros.push(pago(9001, 150000, banco('EL ZONDA TALABARTERIA', '20301112220')));                 // CUIT de la ficha, cierra justo con US$ 100
   cobros.push(pago(9002, 5000, { payer: { first_name: 'Juan', last_name: 'Zonda', identification: { type: 'DNI', number: '30111222' } } })); // DNI dentro del CUIT, no cierra con nada
@@ -73,7 +73,15 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
   cobros.push(pago(9103, 4500, { operation_type: 'regular_payment', payer_id: 555002, card: { cardholder: { name: 'JUAN ZONDA', identification: { type: 'DNI', number: '30111222' } } } })); // tarjeta
   cobros.push(pago(9104, 900000, { operation_type: 'account_fund', payer: { id: '12345678', email: 'x@x', identification: { type: 'CUIT', number: '20999888776' } } })); // ingreso propio
   cobros.push(pago(9105, 1000, { point_of_interaction: { transaction_data: { bank_info: { payer: { long_name: 'OTRO SEÑOR', id: 123456789 } } } } })); // un id que no es un CUIT
+  // Plata que SALE de la cuenta de Nova (999 es Nova): no son cobros.
+  cobros.push({ id: 9201, status: 'approved', transaction_amount: 1000, currency_id: 'ARS', date_approved: ahora, operation_type: 'money_transfer', payer_id: 999, collector: { id: 444 } });
+  cobros.push({ id: 9202, status: 'approved', transaction_amount: 1000, currency_id: 'ARS', date_approved: ahora, operation_type: 'money_transfer', payer_id: 999 });
+  // Una salida que había entrado a la lista antes de la corrección: tiene que irse sola.
+  await run("INSERT INTO pagos_entrantes (fuente, id_externo, fecha, importe, moneda, crudo) VALUES ('mercadopago', '9203', ?, 1000, 'ARS', ?)", [dia(0), JSON.stringify({ id: 9203, status: 'approved', transaction_amount: 1000, operation_type: 'money_transfer', payer_id: 999, collector: { id: 444 } })]);
   const sinc = await J('POST', '/cobranzas/entrantes/sincronizar', {});
+  const salida = await get("SELECT estado, descartado_motivo FROM pagos_entrantes WHERE id_externo = '9203'");
+  check('lo que sale de la cuenta no entra como cobro', !(await get("SELECT 1 x FROM pagos_entrantes WHERE id_externo IN ('9201','9202')")));
+  check('una salida que ya estaba en la lista se descarta sola, con el motivo', salida.estado === 'descartado' && /Salió de la cuenta/.test(salida.descartado_motivo), JSON.stringify(salida));
   check('entran los diez cobros', sinc.status === 200 && sinc.body.nuevos === 10, JSON.stringify(sinc.body));
 
   console.log('\n1. De quién es\n');

@@ -43,6 +43,21 @@ db.all("SELECT estado, nombre_emisor, cuit_emisor, crudo FROM pagos_entrantes WH
   console.log('Datos cargados por tipo de cobro (cuántos cobros y qué forma tienen):');
   for (const k of Object.keys(formas).sort()) console.log(`  ${k}: ${Object.entries(formas[k]).map(([a, b]) => `${b} × ${a}`).join(', ')}`);
   console.log('');
+  // Un renglón por movimiento: si entró o salió. "yo" es la cuenta que más veces aparece cobrando.
+  const { idCobra, idPaga } = require('../src/services/mercadopago.service');
+  const cuenta = {};
+  const leidos = filas.map((f) => { try { return { f, p: JSON.parse(f.crudo) }; } catch (x) { return null; } }).filter(Boolean);
+  for (const { p } of leidos) for (const id of [idCobra(p), idPaga(p)]) if (id) cuenta[id] = (cuenta[id] || 0) + 1;
+  const yo = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0];
+  console.log('Movimiento por movimiento (del más nuevo al más viejo):');
+  for (const { f, p } of leidos) {
+    const b = (((p.point_of_interaction || {}).transaction_data || {}).bank_info) || {};
+    const quien = (id) => (!id ? 'no dice' : String(id) === String(yo) ? 'NOVA' : 'otro');
+    console.log(`  $ ${p.transaction_amount} · ${p.operation_type} · cobra: ${quien(idCobra(p))} · paga: ${quien(idPaga(p))}`
+      + ` · banco: titular que paga ${b.payer && b.payer.long_name ? 'sí' : 'no'}, titular que cobra ${b.collector && b.collector.long_name ? 'sí' : 'no'}`
+      + `${b.payer && b.collector && b.payer.long_name && b.payer.long_name === b.collector.long_name ? ' (el mismo)' : ''} · en el sistema: ${f.estado}`);
+  }
+  console.log('');
   console.log(`Cobros de Mercado Pago mirados: ${filas.length}`);
   console.log(`  con nombre del que pagó: ${conNombre}`);
   console.log(`  con CUIT o DNI del que pagó: ${conDoc}`);
