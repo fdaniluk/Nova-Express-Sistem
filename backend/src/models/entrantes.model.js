@@ -172,9 +172,11 @@ async function sugerirImputacion(clienteId, entrante, db = getDb(), link = null)
 function completarEmisor(e) {
   if (!e.crudo || e.fuente !== 'mercadopago') return e;
   try {
-    const extra = require('../services/mercadopago.service').pagadorDe(JSON.parse(e.crudo));
+    const mp = require('../services/mercadopago.service');
+    const crudo = JSON.parse(e.crudo);
+    const extra = mp.pagadorDe(crudo);
     return { ...e, cuit_emisor: e.cuit_emisor || extra.cuit, nombre_emisor: e.nombre_emisor || extra.nombre,
-      cuenta_emisor: extra.cuenta, propio: extra.propio };
+      cuenta_emisor: extra.cuenta, propio: extra.propio, detalle: mp.detalleDe(crudo) };
   } catch (x) { return e; } // el crudo viene recortado: puede no ser JSON válido
 }
 

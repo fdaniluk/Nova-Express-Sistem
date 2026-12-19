@@ -89,6 +89,50 @@ function pagadorDe(p) {
   return { cuit: doc, nombre, cuenta, propio };
 }
 
+// Lo que se le muestra a la oficina de cada movimiento, como un comprobante de transferencia
+// (19/12/2026). Solo datos que Mercado Pago manda; lo que no viene, no se inventa.
+const MEDIOS_MP = { account_money: 'Dinero en cuenta de Mercado Pago', bank_transfer: 'Transferencia bancaria', credit_card: 'Tarjeta de crédito',
+  debit_card: 'Tarjeta de débito', prepaid_card: 'Tarjeta prepaga', ticket: 'Efectivo (Rapipago / Pago Fácil)', digital_wallet: 'Billetera virtual' };
+function detalleDe(p) {
+  p = p || {};
+  const banco = (p.point_of_interaction && p.point_of_interaction.transaction_data && p.point_of_interaction.transaction_data.bank_info) || {};
+  const origen = banco.payer || {}; const destino = banco.collector || {};
+  const tarjeta = p.card || {}; const payer = p.payer || {};
+  const td = p.transaction_details || {};
+  const { cuit, nombre, propio } = pagadorDe(p);
+  let tipo;
+  if (['account_fund', 'operation_fund'].includes(p.operation_type)) tipo = 'Ingreso de dinero a la cuenta';
+  else if (origen.long_name || origen.external_account_id) tipo = 'Transferencia desde un banco o billetera';
+  else if (tarjeta.cardholder || ['credit_card', 'debit_card', 'prepaid_card'].includes(p.payment_type_id)) tipo = 'Pago con tarjeta';
+  else if (p.operation_type === 'money_transfer') tipo = 'Transferencia desde otra cuenta de Mercado Pago';
+  else tipo = 'Cobro por Mercado Pago (link, QR o cobro)';
+  const d = new Date(p.date_approved || p.date_created);
+  const ok = !Number.isNaN(d.getTime());
+  const hora = ok ? d.toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false }) : null;
+  const plata = (n) => `$ ${Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const comision = Array.isArray(p.fee_details) ? p.fee_details.reduce((a, f) => a + (f.fee_payer === 'collector' ? Number(f.amount) || 0 : 0), 0) : 0;
+  const filas = [
+    ['Tipo', tipo],
+    ['Fecha y hora', ok ? `${d.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} ${hora}` : null],
+    ['Importe', p.transaction_amount != null ? plata(p.transaction_amount) : null],
+    ['Comisión de Mercado Pago', comision > 0 ? plata(comision) : null],
+    ['Neto que quedó en la cuenta', td.net_received_amount != null && Number(td.net_received_amount) !== Number(p.transaction_amount) ? plata(td.net_received_amount) : null],
+    ['Titular que pagó', nombre],
+    ['CUIT o DNI del que pagó', cuit],
+    ['Mail del que pagó', payer.email],
+    ['Cuenta de origen (CBU o CVU)', origen.external_account_id],
+    ['Alias de origen', origen.account_alias],
+    ['Tarjeta', tarjeta.last_four_digits ? `terminada en ${tarjeta.last_four_digits}` : null],
+    ['Medio', MEDIOS_MP[p.payment_type_id] || null],
+    ['Cuenta de destino', destino.long_name],
+    ['Concepto', p.description],
+    ['Referencia', p.external_reference],
+    ['Nº de operación de Mercado Pago', p.id != null ? String(p.id) : null],
+    ['Nº de transferencia bancaria', td.bank_transfer_id != null ? String(td.bank_transfer_id) : ((p.point_of_interaction || {}).transaction_data || {}).bank_transfer_id || null],
+  ].filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '').map(([k, v]) => [k, String(v)]);
+  return { tipo, hora, propio, filas };
+}
+
 // ¿La plata ENTRÓ a la cuenta de Nova? El que cobra viene en `collector_id` o, en las
 // transferencias (money_transfer), en `collector.id`; el que paga en `payer_id` o `payer.id`.
 // Hasta el 19/12/2026 solo se miraba `collector_id`: las transferencias que SALÍAN de la cuenta
@@ -226,4 +270,4 @@ async function registrarError(msg) {
   ).run(JSON.stringify({ ok: false, error: String(msg).slice(0, 300) }), ahora);
 }
 
-module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe, pagadorDe, esCuit, entraANova, idCobra, idPaga, usuarioMp };
+module.exports = { configurado, sincronizar, estado, registrarError, aEntrante, crearPreferencia, refLink, linkDe, pagadorDe, esCuit, entraANova, idCobra, idPaga, usuarioMp, detalleDe };

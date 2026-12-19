@@ -61,7 +61,7 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
 
   const ahora = new Date().toISOString();
   const pago = (id, importe, extra) => ({ id, status: 'approved', collector: { id: 999 }, payer_id: 700000 + id, transaction_amount: importe, currency_id: 'ARS', date_approved: ahora, operation_type: 'money_transfer', payer: {}, ...extra });
-  const banco = (nombre, doc) => ({ point_of_interaction: { transaction_data: { bank_info: { payer: { long_name: nombre, identification: doc ? { number: doc, type: 'CUIT' } : undefined } } } } });
+  const banco = (nombre, doc) => ({ point_of_interaction: { transaction_data: { bank_info: { payer: { long_name: nombre, external_account_id: '0000003100099999999999', account_alias: 'zonda.cueros', identification: doc ? { number: doc, type: 'CUIT' } : undefined }, collector: { long_name: 'NOVA EXPRESS' } } } } });
   cobros.push(pago(9001, 150000, banco('EL ZONDA TALABARTERIA', '20301112220')));                 // CUIT de la ficha, cierra justo con US$ 100
   cobros.push(pago(9002, 5000, { payer: { first_name: 'Juan', last_name: 'Zonda', identification: { type: 'DNI', number: '30111222' } } })); // DNI dentro del CUIT, no cierra con nada
   cobros.push(pago(9003, 60000, banco('LOPEZ MARIA', null)));                                      // solo nombre, cierra justo con US$ 40
@@ -129,6 +129,13 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
   const tarjeta = (n) => `#pe-lista .pe-card[data-id="${E(n).id}"]`;
   check('solo el pago sin dudas tiene el botón "Pasar así"', (await page.$$('#pe-lista [data-pe-pasar]')).length === 1 && !!(await page.$(`${tarjeta(9001)} [data-pe-pasar]`)));
   check('el de dos clientes posibles muestra los dos nombres para elegir', (await page.$$(`${tarjeta(9004)} .pe-cand`)).length === 2 && /Puede ser/.test(await page.textContent(tarjeta(9004))));
+  const t1 = await page.textContent(tarjeta(9001));
+  check('a simple vista: tipo de movimiento, hora, nombre y CUIT', /Transferencia desde un banco o billetera/.test(t1) && /EL ZONDA TALABARTERIA/.test(t1) && /20301112220/.test(t1) && /\d{2}:\d{2}/.test(t1), t1.slice(0, 200));
+  check('el detalle arranca cerrado', await page.$eval(`#pe-detalle-${E(9001).id}`, (d) => d.classList.contains('hidden')));
+  await page.click(`${tarjeta(9001)} [data-pe-detalle]`); await esperar(200);
+  const det = await page.$eval(`#pe-detalle-${E(9001).id}`, (d) => d.innerText);
+  check('"ver detalle" muestra los datos del comprobante', /TITULAR QUE PAGÓ/i.test(det) && /EL ZONDA TALABARTERIA/.test(det) && /150\.000,00/.test(det) && /OPERACIÓN DE MERCADO PAGO/i.test(det) && /9001/.test(det) && /CBU O CVU/i.test(det) && /0000003100099999999999/.test(det) && /ALIAS/i.test(det) && /zonda\.cueros/.test(det), det);
+  check('no muestra casilleros vacíos', !/MAIL DEL QUE PAGÓ/i.test(det) && !/TARJETA/i.test(det));
   if (process.env.CAPTURA) await (await page.$('#entrantes-box')).screenshot({ path: process.env.CAPTURA });
   await page.click(`${tarjeta(9004)} .pe-cand[data-cliente="${C2}"]`); await esperar(1200);
   E = await lista();

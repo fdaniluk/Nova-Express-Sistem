@@ -237,16 +237,17 @@
           <div class="pe-card-izq">
             <span class="pe-fuente ${e.fuente}">${e.fuente === 'mercadopago' ? 'Mercado Pago' : 'Banco'}</span>
             <div class="pe-monto">${money(e.importe, e.moneda)}</div>
-            <div class="cob-desc">${formatDate(e.fecha)}</div>
+            <div class="cob-desc">${formatDate(e.fecha)}${e.detalle && e.detalle.hora ? ` · ${esc(e.detalle.hora)}` : ''}</div>
           </div>
           <div class="pe-card-med">
-            <div class="pe-quien"><span class="pg-lbl">Pagó</span>${esc(e.nombre_emisor || (e.sin_datos && e.fuente === 'mercadopago' ? 'Otra cuenta de Mercado Pago (no informa el nombre)' : 'sin nombre'))}${e.cuit_emisor ? ` <span class="cob-desc">· ${esc(e.cuit_emisor)}</span>` : ''}${e.referencia ? `<div class="cob-desc">“${esc(e.referencia)}”</div>` : ''}</div>
+            <div class="pe-quien"><span class="pg-lbl">Pagó</span>${esc(e.nombre_emisor || (e.sin_datos && e.fuente === 'mercadopago' ? 'Otra cuenta de Mercado Pago (no informa el nombre)' : 'sin nombre'))}${e.cuit_emisor ? ` <span class="cob-desc">· ${esc(e.cuit_emisor)}</span>` : ''}${e.email_emisor && !e.nombre_emisor ? ` <span class="cob-desc">· ${esc(e.email_emisor)}</span>` : ''}<div class="cob-desc">${e.detalle ? esc(e.detalle.tipo) : ''}${e.referencia ? `${e.detalle ? ' · ' : ''}“${esc(e.referencia)}”` : ''}${e.detalle ? ` <button class="pe-cambiar" data-pe-detalle="${e.id}">ver detalle</button>` : ''}</div></div>
             <div class="pe-cliente"><span class="pg-lbl">Cliente</span>${c
               ? `<b>${esc(c.nombre)}</b> <span class="cob-desc">(${esc(c.por)})</span> <button class="pe-cambiar" data-pe-cambiar="${e.id}">cambiar</button>`
               : ((e.candidatos || []).length
                 ? `<span class="pe-nosabe">Puede ser:</span> ${e.candidatos.map((k) => `<button class="pe-cand" data-pe-cand="${e.id}" data-cliente="${k.id}" title="${esc(k.por)}">${esc(k.nombre)}</button>`).join(' ')} <button class="pe-cambiar" data-pe-cambiar="${e.id}">otro</button>`
                 : `<span class="pe-nosabe">No sé de quién es</span> <button class="pe-cambiar" data-pe-cambiar="${e.id}">elegir cliente</button>`)}
               <div class="pe-elegir hidden" id="pe-elegir-${e.id}"></div></div>
+            ${e.detalle ? `<dl class="pe-detalle hidden" id="pe-detalle-${e.id}">${e.detalle.filas.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
             ${e.propio && !c ? '<div class="pe-propio">Parece un ingreso de plata propia a la cuenta de Mercado Pago, no un pago de un cliente. Si es así, tocá "No es de un cliente".</div>' : ''}
             ${sug ? `<div class="pe-sug">💡 ${esc(sug.motivo)}${sug.imputaciones.length ? ` <span class="cob-desc">(${sug.imputaciones.map((i) => esc(i.ref)).join(', ')})</span>` : ''}</div>` : ''}
           </div>
@@ -270,6 +271,12 @@
     const bCam = ev.target.closest('[data-pe-cambiar]');
     const bPas = ev.target.closest('[data-pe-pasar]');
     const bCand = ev.target.closest('[data-pe-cand]');
+    const bDet = ev.target.closest('[data-pe-detalle]');
+    if (bDet) {
+      const oculto = $(`pe-detalle-${bDet.dataset.peDetalle}`).classList.toggle('hidden');
+      bDet.textContent = oculto ? 'ver detalle' : 'ocultar detalle';
+      return;
+    }
     try {
       if (bPas) {
         bPas.disabled = true;
