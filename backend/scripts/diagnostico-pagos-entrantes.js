@@ -24,6 +24,25 @@ db.all("SELECT estado, nombre_emisor, cuit_emisor, crudo FROM pagos_entrantes WH
     if (nombre) conNombre++;
     if (doc) conDoc++;
   }
+  // Forma de cada dato que puede decir quién pagó: cuántos cobros lo traen cargado y cómo es
+  // (cantidad de dígitos, o "texto"). Nunca el valor.
+  const INTERESA = /payer|ident|name|holder|owner|cuit|doc|account|bank|descrip|reference|additional|collector/i;
+  const formas = {};
+  const forma = (v) => (typeof v === 'number' ? 'número' : typeof v === 'boolean' ? 'sí/no'
+    : /^\d+$/.test(v) ? `${v.length} dígitos` : /\d{7,}/.test(v) ? 'texto con número largo' : 'texto');
+  const andar = (o, ruta, tipo) => {
+    if (o === null || o === undefined || o === '') return;
+    if (Array.isArray(o)) { o.forEach((x) => andar(x, `${ruta}[]`, tipo)); return; }
+    if (typeof o === 'object') { for (const k of Object.keys(o)) andar(o[k], ruta ? `${ruta}.${k}` : k, tipo); return; }
+    if (!INTERESA.test(ruta)) return;
+    const clave = `${tipo} · ${ruta}`;
+    formas[clave] = formas[clave] || {};
+    formas[clave][forma(o)] = (formas[clave][forma(o)] || 0) + 1;
+  };
+  for (const f of filas) { try { const p = JSON.parse(f.crudo); andar(p, '', p.operation_type || '?'); } catch (x) { /* ya contado */ } }
+  console.log('Datos cargados por tipo de cobro (cuántos cobros y qué forma tienen):');
+  for (const k of Object.keys(formas).sort()) console.log(`  ${k}: ${Object.entries(formas[k]).map(([a, b]) => `${b} × ${a}`).join(', ')}`);
+  console.log('');
   console.log(`Cobros de Mercado Pago mirados: ${filas.length}`);
   console.log(`  con nombre del que pagó: ${conNombre}`);
   console.log(`  con CUIT o DNI del que pagó: ${conDoc}`);
