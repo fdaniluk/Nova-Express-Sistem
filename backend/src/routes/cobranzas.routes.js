@@ -55,6 +55,8 @@ router.post('/cheques/:id/acreditar', ctrl.acreditarCheque);
 router.post('/cheques/:id/rebotar', ctrl.rebotarCheque);
 router.post('/comprobantes/:id/nota-credito', ctrl.notaCredito);
 router.post('/creditos/:id/aplicar', ctrl.aplicarCredito);
+// Anular una nota de crédito hecha por error en el sistema (la deuda vuelve a como estaba).
+router.post('/notas-credito/:id/anular', ctrl.anularNotaCredito);
 router.get('/clientes/:id/aplicaciones', ctrl.listarAplicaciones);
 router.post('/aplicaciones/:id/deshacer', ctrl.deshacerAplicacion);
 

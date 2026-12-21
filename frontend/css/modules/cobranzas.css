@@ -451,3 +451,9 @@
 .badge.ch-ya { background: #E8F5EC; color: #166534; }
 .us-imp { width: 8.5rem; text-align: right; padding: .3rem .45rem; border: 1px solid var(--color-border, #D5DBE5); border-radius: 6px; font: inherit; }
 #cheques-cartera .pg-tabla td, #card-cheques .pg-tabla td { vertical-align: middle; }
+
+/* Pagos que se marcaron "No es de un cliente" (21/12/2026) */
+.pe-desc-btn { display: block; margin-top: .6rem; }
+#pe-desc { margin-top: .5rem; }
+#mp-gecom:empty { display: none; }
+#mp-gecom { margin-bottom: .4rem; }

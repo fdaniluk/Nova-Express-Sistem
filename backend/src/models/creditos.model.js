@@ -92,6 +92,16 @@ async function notaCredito(comprobanteId, datos, usuario) {
   const importe = r2(datos.importe);
   if (!(importe > 0)) throw err('El importe tiene que ser mayor a 0');
   if (importe > r2(c.importe) + 0.005) throw err(`La nota de crédito no puede ser por más que el comprobante (${r2(c.importe).toFixed(2)})`);
+  // Si la deuda ya tiene un pago cargado que espera confirmación, la nota de crédito no puede
+  // comerse esa parte: después el pago no se podría confirmar (auditoría 21/12/2026).
+  const comprometido = r2((await db.prepare(
+    `SELECT COALESCE(SUM(i.importe),0) AS s FROM cc_recibo_imputaciones i
+     JOIN cc_recibos r ON r.id = i.recibo_id JOIN cc_comprobantes rc ON rc.id = r.comprobante_id
+     WHERE i.comprobante_id = ? AND i.estado = 'pendiente_valor' AND rc.anulado_at IS NULL`
+  ).get(c.id)).s);
+  if (comprometido > 0.005 && importe > r2(c.saldo - comprometido) + 0.005) {
+    throw err(`Esta deuda tiene un pago sin confirmar por ${comprometido.toFixed(2)}. La nota de crédito puede ser de hasta ${Math.max(0, r2(c.saldo - comprometido)).toFixed(2)}; si tiene que ser por más, primero hay que confirmar o eliminar ese pago.`, 409);
+  }
   const motivo = String(datos.motivo || '').trim();
   if (motivo.length < 3) throw err('Escribí el motivo de la nota de crédito');
   const fecha = String(datos.fecha || hoyLocal());
@@ -171,6 +181,31 @@ async function deshacerAplicacion(id, usuario) {
   return { ok: true };
 }
 
+// ── Anular una nota de crédito hecha por error (21/12/2026) ─────────────────────────
+// Solo las hechas en el sistema. La deuda recupera lo que la nota le había bajado. Si parte
+// de la nota se usó después contra otra deuda ("Usar"), primero hay que deshacer eso.
+async function anularNotaCredito(id, motivo, usuario) {
+  const db = getDb();
+  motivo = String(motivo || '').trim();
+  if (motivo.length < 3) throw err('Escribí por qué se anula la nota de crédito');
+  const nc = await db.prepare('SELECT * FROM cc_comprobantes WHERE id = ?').get(id);
+  if (!nc || nc.tipo !== 'NC') throw err('Esa nota de crédito no existe', 404);
+  if (nc.anulado_at) throw err('Esa nota de crédito ya está anulada', 409);
+  if (nc.origen !== 'sistema') throw err('Esta nota de crédito viene del GECOM: se anula en el GECOM', 409);
+  const usada = r2((await db.prepare('SELECT COALESCE(SUM(importe),0) AS s FROM cc_aplicaciones WHERE credito_id = ? AND deshecha_at IS NULL').get(id)).s);
+  if (usada > 0.005) throw err('Parte de esta nota de crédito se usó contra otra deuda. Primero deshacé eso en "Saldo a favor usado".', 409);
+  const devolver = nc.referencia_id ? r2(nc.importe - nc.saldo) : 0;
+  await db.transaction(async () => {
+    if (devolver > 0.005) {
+      await db.prepare("UPDATE cc_comprobantes SET saldo = MIN(importe, ROUND(saldo + ?, 2)) WHERE id = ? AND tipo IN ('FA','LQ','ND') AND anulado_at IS NULL").run(devolver, nc.referencia_id);
+    }
+    await db.prepare('UPDATE cc_comprobantes SET anulado_at = ?, anulado_por = ?, anulado_motivo = ?, saldo = 0 WHERE id = ?')
+      .run(ahora(), usuario ? usuario.usuario : null, motivo, id);
+  });
+  return { ok: true, devuelto: devolver };
+}
+
 module.exports = {
+  anularNotaCredito,
   listarCheques, acreditarCheque, rebotarCheque, notaCredito, aplicarCredito, listarAplicaciones, deshacerAplicacion,
 };

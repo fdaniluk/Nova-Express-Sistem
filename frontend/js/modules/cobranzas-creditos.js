@@ -217,6 +217,14 @@
     const bn = e.target.closest('[data-nc]');
     const bu = e.target.closest('[data-usar]');
     const bd = e.target.closest('[data-ap-deshacer]');
+    const ba = e.target.closest('[data-nc-anular]');
+    if (ba) {
+      const motivo = await NovaUtils.pedir('¿Por qué se anula esta nota de crédito? (la deuda vuelve a como estaba antes)');
+      if (motivo === null) return undefined;
+      ba.disabled = true;
+      try { await api.cobranzas.anularNotaCredito(ba.dataset.ncAnular, motivo); await recargar(); } catch (err) { ba.disabled = false; avisar(err.message || 'No se pudo anular'); }
+      return undefined;
+    }
     if (bn) return abrirNc(bn.dataset.nc);
     if (bu) return abrirUsar(bu.dataset.usar);
     if (!bd) return undefined;

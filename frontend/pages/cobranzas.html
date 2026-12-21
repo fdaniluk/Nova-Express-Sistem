@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261221a">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261221b">
 </head>
 <body>
 <div class="app-layout">
@@ -143,6 +143,14 @@
             <button class="btn btn-secondary btn-sm hidden" id="pe-buscar">Buscar ahora</button>
           </div>
           <div id="pe-lista"></div>
+          <!-- Lo que se marcó "No es de un cliente": se puede mirar y volver a la lista si fue un error. -->
+          <button type="button" class="pe-cambiar pe-desc-btn" id="pe-desc-ver">Ver los que se marcaron "No es de un cliente"</button>
+          <div class="hidden" id="pe-desc">
+            <div class="table-wrap"><table class="pg-tabla">
+              <thead><tr><th title="Fecha en que entró la plata.">Fecha</th><th title="De dónde vino: Mercado Pago o el banco.">Entró por</th><th class="num" title="Importe que entró.">Importe</th><th title="Nombre de quien pagó, si Mercado Pago o el banco lo informan.">Pagó</th><th title="Qué se anotó al sacarlo de la lista y quién lo hizo.">Por qué se sacó</th><th></th></tr></thead>
+              <tbody id="pe-desc-lista"></tbody>
+            </table></div>
+          </div>
         </section>
         <!-- Bandeja: pagos cargados por la oficina que esperan confirmación (solo quien confirma) -->
         <section class="pg-bandeja hidden" id="bandeja-pagos">
@@ -446,6 +454,7 @@
         <div class="form-group"><label for="mp-talonario">Nº recibo de talonario (si se hizo en papel)</label><input type="text" id="mp-talonario" maxlength="30"></div>
         <div class="form-group mp-obs"><label for="mp-obs">Observaciones</label><input type="text" id="mp-obs" maxlength="200"></div>
       </div>
+      <div class="cob-desc" id="mp-gecom"></div>
       <div class="mp-error" id="mp-error"></div>
     </div>
     <div class="modal-footer">
@@ -554,14 +563,14 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261221a"></script>
+<script src="../js/api.js?v=20261221b"></script>
 <script src="../js/main.js?v=20261214h"></script>
 <script src="/js/app-celular.js?v=20261216a"></script>
-<script src="../js/modules/cobranzas.js?v=20261221a"></script>
-<script src="../js/modules/cobranzas-pagos.js?v=20261221a"></script>
+<script src="../js/modules/cobranzas.js?v=20261221b"></script>
+<script src="../js/modules/cobranzas-pagos.js?v=20261221b"></script>
 <script src="../js/modules/cobranzas-reclamos.js?v=20261216a"></script>
 <script src="../js/modules/cobranzas-observaciones.js?v=20261216d"></script>
 <script src="../js/modules/cobranzas-link-mp.js?v=20261217a"></script>
-<script src="../js/modules/cobranzas-creditos.js?v=20261221a"></script>
+<script src="../js/modules/cobranzas-creditos.js?v=20261221b"></script>
 </body>
 </html>

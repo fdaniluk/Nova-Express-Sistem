@@ -525,6 +525,8 @@ api.cobranzas = {
   pasarEntrante: (id) => api.post(`/cobranzas/entrantes/${id}/pasar`, {}),
   clienteEntrante: (id, clienteId) => api.post(`/cobranzas/entrantes/${id}/cliente`, { cliente_id: Number(clienteId) }),
   descartarEntrante: (id, motivo) => api.post(`/cobranzas/entrantes/${id}/descartar`, { motivo }),
+  reabrirEntrante: (id) => api.post(`/cobranzas/entrantes/${id}/reabrir`, {}),
+  anularNotaCredito: (id, motivo) => api.post(`/cobranzas/notas-credito/${id}/anular`, { motivo }),
 };
 
 // Comisiones por vendedor (24/09/2026). Solo admin.

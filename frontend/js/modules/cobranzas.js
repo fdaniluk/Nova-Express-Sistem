@@ -213,6 +213,7 @@
       await cargarHistorial();
     } catch (e) {
       showAlert(alertBox, e.message || 'No se pudo abrir la cuenta del cliente');
+      if ($('fc-nombre').textContent === 'Cargando…') $('fc-nombre').textContent = 'No se pudo abrir esta cuenta';
     }
   }
 
@@ -265,7 +266,7 @@
           <td>${formatDate(m.fecha)}</td>
           <td><span class="badge badge-tipo ${m.tipo}" title="${TIPO_LABEL[m.tipo] || m.tipo}">${m.tipo}</span></td>
           <td>${esc(comprobanteRef(m))}${m.origen === 'gecom' ? ' <span class="badge badge-origen" title="Este comprobante viene de la copia del GECOM">GECOM</span>' : ''}</td>
-          <td class="cob-desc">${esc(detalle)}${m.anulado_at ? ` · anulado${m.anulado_motivo ? ': ' + esc(m.anulado_motivo) : ''}` : ''}</td>
+          <td class="cob-desc">${esc(detalle)}${m.anulado_at ? ` · anulado${m.anulado_motivo ? ': ' + esc(m.anulado_motivo) : ''}` : ''}${m.tipo === 'NC' && m.origen === 'sistema' && !m.anulado_at ? ` <button type="button" class="pg-link-del" data-nc-anular="${m.id}" title="Si esta nota de crédito se hizo por error: se anula y la deuda vuelve a como estaba.">Anular</button>` : ''}</td>
           <td class="num">${monto(m.debito, moneda)}</td>
           <td class="num">${monto(m.credito, moneda)}</td>
           <td class="num acum">${pend}</td>

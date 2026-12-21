@@ -299,6 +299,7 @@
         if (motivo === null) return;
         await api.cobranzas.descartarEntrante(bDes.dataset.peDescartar, motivo);
         cargarEntrantes();
+        if (!$('pe-desc').classList.contains('hidden')) cargarDescartados();
       } else if (bCam) {
         const id = bCam.dataset.peCambiar;
         const cont = $(`pe-elegir-${id}`);
@@ -318,6 +319,33 @@
       await api.cobranzas.clienteEntrante(sel.dataset.peCliente, sel.value);
       cargarEntrantes();
     } catch (err) { showAlert(alertBox, err.message); }
+  });
+  // Los que se marcaron "No es de un cliente": se pueden mirar y, si fue un error, volver a la lista.
+  async function cargarDescartados() {
+    const tb = $('pe-desc-lista');
+    tb.innerHTML = '<tr><td colspan="6" class="empty">Cargando…</td></tr>';
+    try {
+      const { entrantes } = await api.cobranzas.entrantes('descartado');
+      tb.innerHTML = entrantes.length ? entrantes.map((e) => `<tr>
+        <td>${formatDate(e.fecha)}</td>
+        <td>${e.fuente === 'mercadopago' ? 'Mercado Pago' : 'Banco'}</td>
+        <td class="num"><b>${money(e.importe, e.moneda)}</b></td>
+        <td>${esc(e.nombre_emisor || 'sin nombre')}${e.cuit_emisor ? ` <span class="cob-desc">· ${esc(e.cuit_emisor)}</span>` : ''}</td>
+        <td>${esc(e.descartado_motivo || '—')}<div class="cob-desc">${esc(e.descartado_por || '')}${e.descartado_at ? ' · ' + formatDate(String(e.descartado_at).slice(0, 10)) : ''}</div></td>
+        <td class="pg-acciones"><button type="button" class="btn btn-secondary btn-sm" data-pe-reabrir="${e.id}" title="Si se sacó por error: vuelve a aparecer en Pagos que entraron para pasarlo a un cliente.">Volver a la lista</button></td>
+      </tr>`).join('') : '<tr><td colspan="6" class="empty">No se sacó ningún pago de la lista</td></tr>';
+    } catch (err) { tb.innerHTML = `<tr><td colspan="6" class="empty">${esc(err.message)}</td></tr>`; }
+  }
+  $('pe-desc-ver').addEventListener('click', () => {
+    const oculto = $('pe-desc').classList.toggle('hidden');
+    $('pe-desc-ver').textContent = oculto ? 'Ver los que se marcaron "No es de un cliente"' : 'Ocultar los que se marcaron "No es de un cliente"';
+    if (!oculto) cargarDescartados();
+  });
+  $('pe-desc-lista').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-pe-reabrir]');
+    if (!b) return;
+    b.disabled = true;
+    try { await api.cobranzas.reabrirEntrante(b.dataset.peReabrir); await cargarEntrantes(); await cargarDescartados(); } catch (err) { b.disabled = false; showAlert(alertBox, err.message); }
   });
   $('pe-buscar').addEventListener('click', async () => {
     const b = $('pe-buscar');
@@ -378,6 +406,7 @@
       : (ent ? 'Pasa a Marcelo para que lo apruebe. La deuda baja cuando él lo aprueba.'
         : 'Queda "sin confirmar" hasta que Marcelo lo confirme. La deuda baja cuando él lo confirma.');
     $('mp-guardar').textContent = ent && !puedeConfirmar() ? 'Pasar a Marcelo' : 'Guardar pago';
+    $('mp-gecom').textContent = ctx.pend && ctx.pend.manda_gecom ? 'Mientras se siga usando el GECOM, cargá este recibo también ahí: la copia de cada noche vuelve a poner los saldos del GECOM.' : '';
     $('mp-error').textContent = '';
     $('modal-pago').classList.remove('hidden');
   }

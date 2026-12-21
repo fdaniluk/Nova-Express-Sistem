@@ -161,6 +161,32 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
   await page.click('button:has-text("Sí, deshacer")'); await esperar(1800);
   const p = await pend(id);
   check('"Deshacer" devuelve la deuda y el saldo a favor', p.CF.find((x) => x.id === f3).saldo === 15000 && p.CF.find((x) => x.tipo === 'NC').saldo === 5000 && p.saldo_cf === 10000, JSON.stringify(p.CF.map((x) => [x.tipo, x.saldo])));
+  console.log('\n5. Nota de crédito: no pisa un pago sin confirmar y se puede anular\n');
+  const fM = await F(idOtro, 7000, -2);
+  const nM = await NC(fM, { importe: 2000, motivo: 'Prueba de anulación' });
+  check('nota de crédito de 2.000: la factura de 7.000 queda en 5.000', nM.status === 201 && (await pend(idOtro)).CF.find((x) => x.id === fM).saldo === 5000);
+  const AN = (nc, motivo) => J('POST', `/cobranzas/notas-credito/${nc}/anular`, { motivo });
+  check('anular sin motivo: no', (await AN(nM.body.id, '')).status === 400);
+  check('anular algo que no es una nota de crédito: 404', (await AN(fM, 'error')).status === 404);
+  const an = await AN(nM.body.id, 'Se hizo sobre la factura equivocada');
+  check('anular la nota de crédito devuelve la factura a 7.000', an.status === 200 && an.body.devuelto === 2000 && (await pend(idOtro)).CF.find((x) => x.id === fM).saldo === 7000, JSON.stringify(an.body));
+  check('anularla dos veces: no', (await AN(nM.body.id, 'otra vez')).status === 409);
+  await run('UPDATE usuarios SET confirmar_pagos = 0');
+  const pM = await pagar({ cliente_id: idOtro, libro: 'CF', fecha: dia(0), valores: [{ medio: 'efectivo', moneda: 'ARS', importe: 6000 }], imputaciones: [{ comprobante_id: fM, importe: 6000 }] });
+  check('pago de 6.000 sin confirmar sobre esa factura', pM.status === 201 && pM.body.estado === 'informado');
+  const nB = await NC(fM, { importe: 1500, motivo: 'Más de lo que queda libre' });
+  check('con un pago sin confirmar de 6.000, una nota de crédito de 1.500 no entra (queda libre 1.000) y lo explica', nB.status === 409 && /pago sin confirmar/.test(nB.body.error), JSON.stringify(nB.body));
+  const nC = await NC(fM, { importe: 1000, motivo: 'Lo que queda libre' });
+  await run('UPDATE usuarios SET confirmar_pagos = 1');
+  const cM = await J('POST', `/cobranzas/pagos/${pM.body.id}/confirmar`, {});
+  check('la de 1.000 sí entra, y después el pago se confirma sin problema: la factura queda en cero', nC.status === 201 && cM.status === 200 && !(await pend(idOtro)).CF.find((x) => x.id === fM), JSON.stringify(cM.body).slice(0, 200));
+  await page.goto(`${BASE}/pages/cobranzas.html?cliente=${idOtro}`); await esperar(2200);
+  const nAnular = (await page.$$('#fc-historial [data-nc-anular]')).length;
+  check('en el historial, la nota de crédito viva tiene "Anular" y la anulada no', nAnular === 1, String(nAnular));
+  await page.click('#fc-historial [data-nc-anular]'); await esperar(400);
+  await page.keyboard.type('Prueba desde la pantalla'); await page.keyboard.press('Enter'); await esperar(2000);
+  check('"Anular" desde la pantalla: la factura vuelve a deber 1.000', ((await pend(idOtro)).CF.find((x) => x.id === fM) || {}).saldo === 1000, JSON.stringify((await pend(idOtro)).CF));
+
   check('la pantalla no tiró errores', errores.length === 0, errores.join(' | '));
 
   await browser.close(); srv.kill(); dbx.close();
