@@ -175,8 +175,8 @@ async function main() {
   r = await cotizar('10.0.0.2', BRASIL, 'https://otra-web.com');
   check('🔴 desde otro dominio da 403', r.status === 403, String(r.status));
   check('y no recibe permiso de CORS', r.headers.get('access-control-allow-origin') === null, String(r.headers.get('access-control-allow-origin')));
-  r = await cotizar('10.0.0.2', BRASIL, 'http://novaexpress.com.ar');
-  check('el dominio sin https tampoco pasa', r.status === 403, String(r.status));
+  r = await cotizar('10.0.0.2', BRASIL, 'http://otra-web.com');
+  check('ni otro dominio sin https', r.status === 403, String(r.status));
   r = await cotizar('10.0.0.2', BRASIL, 'https://novaexpress.com.ar.otra-web.com');
   check('ni un dominio que EMPIEZA igual', r.status === 403, String(r.status));
   r = await fetch(INFO, { headers: { Origin: 'https://otra-web.com' } });
@@ -189,6 +189,11 @@ async function main() {
   check('🔴 el permiso de CORS nombra a ESE dominio, no "*"', r.headers.get('access-control-allow-origin') === WEB, String(r.headers.get('access-control-allow-origin')));
   r = await cotizar('10.0.0.2', BRASIL, 'https://www.novaexpress.com.ar');
   check('con www también', r.ok && r.headers.get('access-control-allow-origin') === 'https://www.novaexpress.com.ar', String(r.status));
+  // La web no redirige de http a https: quien entra sin https también tiene que poder cotizar.
+  r = await fetch(INFO, { headers: { Origin: 'http://novaexpress.com.ar' } });
+  check('🔴 la web abierta SIN https también recibe la lista de países', r.ok && r.headers.get('access-control-allow-origin') === 'http://novaexpress.com.ar', String(r.status));
+  r = await fetch(INFO, { headers: { Origin: 'http://www.novaexpress.com.ar' } });
+  check('y con www sin https', r.ok && r.headers.get('access-control-allow-origin') === 'http://www.novaexpress.com.ar', String(r.status));
   r = await cotizar('10.0.0.2', BRASIL, PREVIA);
   check('y un dominio de prueba agregado por entorno', r.ok && r.headers.get('access-control-allow-origin') === PREVIA, String(r.status));
 
