@@ -100,6 +100,11 @@ CREATE TABLE IF NOT EXISTS configuracion_nova (
   -- Ganancia (%) con la que cotiza la web pública (11/12/2026). NULL = sin definir: el
   -- cotizador de la web responde "no disponible" hasta que alguien la cargue.
   web_ganancia_pct     REAL,
+  -- Ganancia de la web por tramos de peso facturable (21/12/2026). web_ganancia_pct es la
+  -- de hasta 20 kg; estas dos, la de más de 20 y hasta 50 kg y la de más de 50 kg.
+  -- NULL = ese tramo usa la de hasta 20 kg.
+  web_ganancia_20_50_pct  REAL,
+  web_ganancia_mas_50_pct REAL,
   -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
   recargos_revisados TEXT
 );

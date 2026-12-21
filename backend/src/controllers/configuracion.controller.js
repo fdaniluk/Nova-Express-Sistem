@@ -227,12 +227,17 @@ const NOMBRE_SERVICIO = {
   DHL: 'DHL Express Worldwide', UPS_EXP: 'UPS Worldwide Expedited', UPS_SAV: 'UPS Worldwide Saver',
 };
 
+// La ganancia va por tramos de peso facturable (21/12/2026): `ganancia_pct` es la de hasta
+// 20 kg (y la que enciende el cotizador); las otras dos, en null, usan esa.
 async function estadoCotizadorWeb() {
-  const ganancia = await configuracionModel.obtenerGananciaWeb();
+  const g = await configuracionModel.obtenerGananciasWeb();
   const lim = cotizadorWeb.limites();
   return {
-    ganancia_pct: ganancia,
-    encendido: ganancia !== null,
+    ganancia_pct: g ? g.hasta_20 : null,
+    ganancia_20_50_pct: g ? g.de_20_a_50 : null,
+    ganancia_mas_50_pct: g ? g.mas_de_50 : null,
+    cortes_kg: cotizadorWeb.CORTES_GANANCIA,
+    encendido: g !== null,
     consultas_hoy: await registroWeb.contarHoy(),
     tope_diario: lim.porDia,
     tope_por_hora: lim.porHora,
@@ -253,13 +258,28 @@ function leerGanancia(raw) {
   return { valor: Math.round(n * 100) / 100 };
 }
 
+// Un tramo que NO viene en el pedido no se toca; si viene vacío, se borra (y ese peso pasa
+// a usar la ganancia de hasta 20 kg).
 async function actualizarCotizadorWeb(req, res, next) {
   try {
-    const g = leerGanancia((req.body || {}).ganancia_pct);
+    const b = req.body || {};
+    const g = leerGanancia(b.ganancia_pct);
     if (g.error) {
       return res.status(400).json({ error: 'La ganancia del cotizador web tiene que ser un porcentaje mayor a 0 y hasta 500 (o vacío para apagarlo).' });
     }
-    await configuracionModel.actualizarGananciaWeb(g.vacio ? null : g.valor);
+    const cambios = { hasta_20: g.vacio ? null : g.valor };
+    for (const [campo, clave, nombre] of [
+      ['ganancia_20_50_pct', 'de_20_a_50', 'de 20 a 50 kg'],
+      ['ganancia_mas_50_pct', 'mas_de_50', 'de más de 50 kg'],
+    ]) {
+      if (b[campo] === undefined) continue;
+      const t = leerGanancia(b[campo]);
+      if (t.error) {
+        return res.status(400).json({ error: `La ganancia ${nombre} tiene que ser un porcentaje mayor a 0 y hasta 500 (o vacío para usar la de hasta 20 kg).` });
+      }
+      cambios[clave] = t.vacio ? null : t.valor;
+    }
+    await configuracionModel.actualizarGananciaWeb(cambios);
     res.json(await estadoCotizadorWeb());
   } catch (e) { next(e); }
 }
@@ -272,16 +292,27 @@ async function probarCotizadorWeb(req, res, next) {
   try {
     const b = req.body || {};
     const g = leerGanancia(b.ganancia_pct);
-    if (g.error) return res.status(400).json({ error: 'La ganancia a probar tiene que ser un porcentaje mayor a 0 y hasta 500.' });
-    const guardada = await configuracionModel.obtenerGananciaWeb();
-    const ganancia = g.vacio ? guardada : g.valor;
-    if (ganancia === null) {
+    const g2 = leerGanancia(b.ganancia_20_50_pct);
+    const g3 = leerGanancia(b.ganancia_mas_50_pct);
+    if (g.error || g2.error || g3.error) return res.status(400).json({ error: 'La ganancia a probar tiene que ser un porcentaje mayor a 0 y hasta 500.' });
+    const guardadas = await configuracionModel.obtenerGananciasWeb();
+    // Cada tramo: lo escrito en la prueba; si está vacío, lo guardado.
+    const aProbar = {
+      hasta_20: g.vacio ? (guardadas ? guardadas.hasta_20 : null) : g.valor,
+      de_20_a_50: g2.vacio ? (guardadas ? guardadas.de_20_a_50 : null) : g2.valor,
+      mas_de_50: g3.vacio ? (guardadas ? guardadas.mas_de_50 : null) : g3.valor,
+    };
+    if (aProbar.hasta_20 === null) {
       return res.status(400).json({ error: 'Cargá una ganancia para probar: el cotizador web no tiene ninguna definida.' });
     }
     const v = cotizadorWeb.validar(b);
     if (!v.ok) return res.status(400).json({ error: v.mensaje, campo: v.campo });
 
-    const r = await cotizadorWeb.calcular(v.datos, ganancia);
+    const r = await cotizadorWeb.calcular(v.datos, aProbar);
+    // La que le tocó a ESTE envío por su peso, y la que le tocaría con lo guardado.
+    const pesoFact = (r.interno || {}).peso_facturable;
+    const ganancia = cotizadorWeb.gananciaPara(pesoFact, aProbar);
+    const guardada = guardadas ? cotizadorWeb.gananciaPara(pesoFact, guardadas) : null;
     if (r.estado === 'no_disponible') {
       return res.status(400).json({ error: 'No hay Fuel Nova cargado: sin fuel el cotizador web no da precio. Cargalo en la pestaña Fuel.' });
     }

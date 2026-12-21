@@ -61,7 +61,7 @@ async function cotizar(req, res) {
   const ip = ipDe(req);
   try {
     // 2. Sin ganancia definida no hay precio: mejor "no disponible" que un número inventado.
-    const ganancia = await configuracionModel.obtenerGananciaWeb();
+    const ganancia = await configuracionModel.obtenerGananciasWeb();
     if (ganancia === null) {
       return res.status(503).json(servicio.respuestaError('no_disponible', NO_DISPONIBLE));
     }

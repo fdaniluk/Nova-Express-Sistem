@@ -1175,6 +1175,13 @@ async function migrateFuelNova() {
   if (!colsNova.includes('web_ganancia_pct')) {
     await dbApi.exec('ALTER TABLE configuracion_nova ADD COLUMN web_ganancia_pct REAL');
   }
+  // Ganancia de la web por tramos de peso (21/12/2026): más de 20 y hasta 50 kg, y más de
+  // 50 kg. NULL = ese tramo usa la de hasta 20 kg (web_ganancia_pct).
+  for (const col of ['web_ganancia_20_50_pct', 'web_ganancia_mas_50_pct']) {
+    if (!colsNova.includes(col)) {
+      await dbApi.exec(`ALTER TABLE configuracion_nova ADD COLUMN ${col} REAL`);
+    }
+  }
 }
 
 // Cotizador de la web pública (11/12/2026): cada consulta que entra por
