@@ -74,11 +74,11 @@ async function vaciarMatriz(req, res, next) {
   }
 }
 
-// GET /api/clientes/:id/profit-resolve?servicio=X&tipo=Y&zona=Z&pf=N
+// GET /api/clientes/:id/profit-resolve?servicio=X&tipo=Y&zona=Z&pf=N[&fecha=YYYY-MM-DD]
 async function resolve(req, res, next) {
   try {
     const { id } = req.params;
-    const { servicio, tipo, zona, pf, pais } = req.query;
+    const { servicio, tipo, zona, pf, pais, fecha } = req.query;
 
     if (!profitService.SERVICIOS.includes(servicio)) {
       return res.status(400).json({ error: `servicio inválido. Válidos: ${profitService.SERVICIOS.join(', ')}` });
@@ -109,6 +109,7 @@ async function resolve(req, res, next) {
       tipo,
       zona: zonaEfectiva === undefined ? null : zonaEfectiva,
       pesoFacturable: pf,
+      fecha: typeof fecha === 'string' ? fecha.slice(0, 10) : undefined,
     });
 
     if (resultado === null) {

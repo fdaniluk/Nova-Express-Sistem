@@ -521,7 +521,7 @@
 
     // Cambiar país, courier o tipo cambia el contexto de la matriz: reset + re-precarga.
     const resetRecotizar = debounce(() => { profitTocado = false; precargarYCotizar(); }, 400);
-    ['pais_destino', 'courier', 'tipo_envio'].forEach((id) => {
+    ['pais_destino', 'courier', 'tipo_envio', 'fecha'].forEach((id) => {
       document.getElementById(id).addEventListener('change', resetRecotizar);
       document.getElementById(id).addEventListener('input', resetRecotizar);
     });
@@ -806,6 +806,9 @@
         // por la matriz del cliente e ignora el número (retrocompatible en ambos sentidos).
         profitManual: profitTocado,
         descuentoPct,
+        // La fecha del envío (21/12/2026): las tablas 2027 y el 7 % rigen por fecha. Sin esto
+        // un envío de la semana anterior cargado hoy se cotizaba con la tarifa de hoy.
+        fecha: (document.getElementById('fecha')?.value || '').slice(0, 10) || undefined,
       });
 
       // El backend puede haber resuelto el profit por matriz: sincronizamos el input
@@ -1356,6 +1359,9 @@
     // pantalla mostraba 75% y el sistema cobraba el 70% de la celda (07/08/2026).
     const params = { servicio: servicioResolve, tipo, pf, pais };
     if (!isNaN(zona)) params.zona = zona;
+    // La fecha del envío: el 7 % de DHL 2027 rige desde el 20/12/2026 y la ganancia depende de ella.
+    const fechaEnvio = (document.getElementById('fecha')?.value || '').slice(0, 10);
+    if (fechaEnvio) params.fecha = fechaEnvio;
 
     try {
       const r = await NovaAPI.clientes.profit.resolver(id, params);

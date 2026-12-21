@@ -12,9 +12,13 @@
  *   node scripts/aumento-dhl-2027.js --csv <archivo> → además guarda el detalle en un CSV
  *   node scripts/aumento-dhl-2027.js --aplicar       → lo aplica (antes hace una copia de la base)
  *
- * --aplicar se niega a correr antes del 01/01/2027 (las tablas nuevas todavía no rigen y el
- * cliente pagaría de más con la tarifa vieja); --igual lo fuerza. Se puede correr más de
- * una vez: al cliente que ya lo tiene aplicado no lo vuelve a tocar.
+ * SE APLICA DESDE EL 20/12/2026 (Felipe, 21/12/2026): a los clientes se les avisó el 7 % desde
+ * el 20/12 para todo. La matriz queda con los valores definitivos de 2027 y el sistema mira la
+ * fecha de cada envío: del 20/12 al 31/12 cobra 7 % justo sobre la tarifa 2026 (todo ganancia
+ * de Nova, DHL todavía no subió) y desde el 01/01 pasa solo al ajuste por zona. Un envío con
+ * fecha anterior al 20/12 sigue con el precio de antes. El 01/01 no hay que hacer nada.
+ * --aplicar se niega a correr antes del 20/12/2026 (--igual lo fuerza). Se puede correr más
+ * de una vez: al cliente que ya lo tiene aplicado no lo vuelve a tocar.
  * Se deshace cliente por cliente desde su ficha (Matriz de tarifas → Último aumento → Deshacer).
  */
 const fs = require('fs');
@@ -30,7 +34,7 @@ const IGUAL = args.includes('--igual');
 const iCsv = args.indexOf('--csv');
 const CSV = iCsv >= 0 ? args[iCsv + 1] : null;
 
-const hoyISO = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const hoyISO = require('../src/utils/fecha').hoyLocal;   // NOVA_HOY lo fija en las pruebas
 const SENTIDO = { export: 'expo', import: 'impo' };
 const NOMBRE_ZONA = { 1: 'Brasil, Chile, Uruguay', 2: 'Colombia, Perú, Caribe', 3: 'EE. UU., México, Canadá', 4: 'Europa', 5: 'China, Japón, India', 6: 'Australia, África, Medio Oriente' };
 const donde = (f) => (f.zona == null && f.peso_min == null ? 'toda la tabla'
@@ -38,9 +42,9 @@ const donde = (f) => (f.zona == null && f.peso_min == null ? 'toda la tabla'
 const rango = (vals) => { const a = Math.min(...vals), b = Math.max(...vals); return a === b ? String(a) : `${a} a ${b}`; };
 
 (async () => {
-  if (APLICAR && !IGUAL && hoyISO() < core.DHL_2027_DESDE) {
-    console.error(`✗ Hoy es ${hoyISO()} y la tarifa DHL 2027 rige desde el ${core.DHL_2027_DESDE}. No se aplicó nada.`);
-    console.error('  Aplicarlo antes le cobraría al cliente el aumento sobre la tarifa vieja. (--igual lo fuerza.)');
+  const PUENTE_DESDE = require('../src/services/aumento-dhl-2027.service').PUENTE_DESDE;
+  if (APLICAR && !IGUAL && hoyISO() < PUENTE_DESDE) {
+    console.error(`✗ Hoy es ${hoyISO()} y el 7 % de DHL se cobra desde el ${PUENTE_DESDE}. No se aplicó nada. (--igual lo fuerza.)`);
     process.exit(1);
   }
   if (APLICAR) {
@@ -99,6 +103,11 @@ const rango = (vals) => { const a = Math.min(...vals), b = Math.max(...vals); re
     }
   }
   console.log(`  precio por kilo × ${svc.factorKg().toFixed(2)}\n`);
+  if (hoyISO() < core.DHL_2027_DESDE) {
+    console.log(`Hasta el 31/12/2026 DHL todavía no subió: el cliente paga 7,00 % más sobre la tarifa 2026 y todo`);
+    console.log(`ese 7 % es ganancia de Nova (una ganancia de 50 % cobra como ${svc.nuevoPct(50, 1.07)} %). Desde el 01/01/2027 pasa solo a`);
+    console.log('los valores de arriba. Los envíos con fecha anterior al 20/12/2026 siguen con el precio de antes.\n');
+  }
   for (const l of lineas) console.log(l);
   console.log('\n' + '─'.repeat(60));
   console.log(`Clientes revisados: ${tot.clientes} · con cambios: ${tot.conCambios}${APLICAR ? ` · aplicados ahora: ${tot.aplicados}` : ''} · ya aplicados antes: ${tot.yaAplicado}`);

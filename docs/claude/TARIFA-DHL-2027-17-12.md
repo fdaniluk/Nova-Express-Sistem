@@ -78,3 +78,29 @@ Sube junto con esto (`GOGREEN-DHL-SOLO-VENTA-15-12.md`): fuera de la compra desd
 
 `test-dhl-2027.js` (53), `test-aumento-dhl-2027.js` (49), `test-gogreen-venta.js` (24), más
 las de siempre de DHL (`test-tarifas-dhl`, `test-tarifa-50`, `test-motor-unico`).
+
+## 21/12/2026 — El 7 % de DHL se cobra desde el 20/12 (pedido de Felipe)
+
+A los clientes se les avisó "7 % desde el 20/12" para todo, pero la tabla de DHL sube recién el
+01/01/2027. Felipe: "que se empiece a cobrar ese 7 % pero mientras DHL no lo cobra que eso pase
+a ser ganancia de Nova". También pidió confirmar que liquidar la semana anterior no cambie.
+
+Cómo quedó:
+
+- `aumento-dhl-2027.js --aplicar` se corre **ahora** (se niega solo antes del 20/12). La matriz
+  queda con los valores definitivos de 2027 (ajuste por zona). El 01/01 no hay que hacer nada.
+- `profit.service → resolverTarifaVenta` recibe la **fecha del envío** y pasa por un "puente"
+  (`puente` en `aumento-dhl-2027.service.js` y `aumento-ups-2027.service.js`):
+  - envío con fecha **anterior al 20/12/2026**: ganancia y precio por kilo de ANTES del aumento,
+    en UPS y en DHL, aunque se cargue o se recalcule después;
+  - DHL del **20/12 al 31/12/2026**: (1 + p) × 1,07 sobre la tabla 2026. El cliente paga 7,00 %
+    más y todo es ganancia de Nova (una ganancia de 50 % cobra como 60,5 %);
+  - DHL desde el **01/01/2027**: lo que dice la matriz, sobre la tabla 2027.
+- El puente solo corre para clientes con el aumento aplicado y sin deshacer, y solo si el valor
+  que manda no se cargó a mano después del aumento (eso se cobra tal cual). A costo no se toca.
+- La fecha la pasan el cotizador (`cotizacion.service`, del body o del envío), la pantalla
+  Cargar envío (ahora manda la fecha también al cotizar: antes un envío atrasado se cotizaba con
+  la tarifa de hoy) y Salidas (por el envío). El tarifario usa la fecha de hoy.
+- Liquidar NO recalcula: usa `envios.total_cobrado` guardado.
+- `verificar-aumentos-2027.js` compara tres fechas de envío: 19/12 (igual que antes), 21/12
+  (UPS 7 %, DHL 7,00 %) y 01/01 (DHL 6,2 a 8,1 %).

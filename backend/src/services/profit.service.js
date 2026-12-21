@@ -675,7 +675,21 @@ async function resolverTarifaKg(args) {
 // `avisar` solo apaga el console.warn, NUNCA la advertencia que se devuelve. El tarifario
 // (services/tarifario.service.js) pide cientos de celdas de una sola vez y llenaba el log
 // del VPS con una línea por celda; quien consume la respuesta sigue recibiendo `advertencia`.
-async function resolverTarifaVenta({
+// `fecha` (21/12/2026) es la fecha del ENVÍO ('YYYY-MM-DD'; sin fecha, hoy). Solo la miran
+// los puentes de los aumentos 2027 (→ puente en services/aumento-dhl-2027.service.js y
+// services/aumento-ups-2027.service.js):
+//   · un envío con fecha anterior al 20/12/2026 usa la ganancia de ANTES del aumento, aunque
+//     se cargue o se recalcule después (la oficina liquida la semana anterior);
+//   · el 7 % de DHL se cobra desde el 20/12/2026 aunque la tabla de DHL recién sube el 01/01/2027.
+async function resolverTarifaVenta({ fecha, ...args }) {
+  const r = await resolverTarifaVentaBase(args);
+  if (!r) return r;
+  // require acá adentro: esos servicios a su vez usan este archivo.
+  const svc = args.servicio === 'DHL' ? require('./aumento-dhl-2027.service') : require('./aumento-ups-2027.service');
+  return svc.puente(r, { ...args, fecha });
+}
+
+async function resolverTarifaVentaBase({
   clienteId, servicio, tipo, zona, pesoFacturable, avisar = true,
 }) {
   const info = await obtenerModoCliente(clienteId);
@@ -736,6 +750,7 @@ async function resolverTarifaVenta({
       profitPct: porcentaje.profitPct,
       precioKg: null,
       origen: porcentaje.origen,
+      desde: porcentaje.desde || null,
       advertencia: aCosto
         ? `${zona ? `La zona ${zona}` : 'Este envío'} no tiene precio por kilo cargado en ` +
           `${servicio} ${tipo} para ${pesoFacturable} kg y el % general del cliente es 0: se ` +
@@ -752,6 +767,7 @@ async function resolverTarifaVenta({
     profitPct: porcentaje.profitPct,
     precioKg: null,
     origen: porcentaje.origen,
+    desde: porcentaje.desde || null,
     advertencia: null,
   };
 }
