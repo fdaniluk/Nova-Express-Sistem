@@ -17,7 +17,13 @@
  */
 const { respuestaError } = require('../services/cotizador-web.service');
 
-const FIJOS = ['https://novaexpress.com.ar', 'https://www.novaexpress.com.ar'];
+// También sin https (21/12/2026): la web no redirige sola de http a https, y a quien entra
+// escribiendo "novaexpress.com.ar" el navegador lo puede dejar en http. Rechazarlo le
+// mostraba "el cotizador no está disponible" a un visitante legítimo de la propia web.
+const FIJOS = [
+  'https://novaexpress.com.ar', 'https://www.novaexpress.com.ar',
+  'http://novaexpress.com.ar', 'http://www.novaexpress.com.ar',
+];
 
 function origenesPermitidos() {
   const extra = String(process.env.WEB_COTIZADOR_ORIGENES || '')
