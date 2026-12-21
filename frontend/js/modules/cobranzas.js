@@ -224,7 +224,7 @@
     const favor = creditos.reduce((a, x) => a + x.saldo, 0);
     $(`fc-favor-${libro.toLowerCase()}`).textContent = favor > 0.005 ? `a favor ${money(favor, moneda)}` : '';
     const tb = $(`fc-abiertos-${libro.toLowerCase()}`);
-    if (!items.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">Nada pendiente</td></tr>'; return; }
+    if (!items.length) { tb.innerHTML = '<tr><td colspan="8" class="empty">Nada pendiente</td></tr>'; return; }
     let acum = 0; // como el "Acumulado" del GECOM: lo que debe sumando hasta ese comprobante
     const fila = (x, cred) => {
       const venc = plazoActual > 0 && x.vencimiento && x.vencimiento < hoy && !cred;
@@ -239,6 +239,9 @@
         <td class="num acum">${money(acum, moneda)}</td>
         <td>${cred || !(plazoActual > 0) ? '<span class="cob-cero">—</span>' : formatDate(x.vencimiento)}</td>
         <td class="num">${cred ? '' : (plazoActual > 0 ? (venc ? `<span class="badge badge-mora">${x.mora_dias} días</span>` : '<span class="cob-cero">—</span>') : `<span class="cob-desc">${dias} días</span>`)}</td>
+        <td class="cob-acc">${cred
+    ? (debitos.length ? `<button type="button" class="cob-mini" data-usar="${x.id}" title="Usar este saldo a favor para bajar una deuda de este cliente.">Usar</button>` : '')
+    : `<button type="button" class="cob-mini" data-nc="${x.id}" title="Hacer una nota de crédito sobre este comprobante: baja lo que falta cobrar y queda anotado el motivo.">Nota de crédito</button>`}</td>
       </tr>`;
     };
     tb.innerHTML = debitos.map((x) => fila(x, false)).join('') + creditos.map((x) => fila(x, true)).join('');

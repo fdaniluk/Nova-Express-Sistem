@@ -198,7 +198,20 @@ const crearLinkPago = conError(async (req, res) => {
   res.status(201).json(await mpLinks.crear({ cliente_id: Number(req.params.id), libro: b.libro, importe: b.importe, tc: b.tc, usuario: req.usuario ? req.usuario.usuario : null }));
 });
 
+// ── Cheques en cartera, nota de crédito desde la deuda y saldo a favor (21/12/2026) ──
+const creditos = require('../models/creditos.model');
+const listarCheques = conError(async (req, res) => {
+  res.json({ cheques: await creditos.listarCheques({ clienteId: req.query.cliente ? Number(req.query.cliente) : null }) });
+});
+const acreditarCheque = conError(async (req, res) => { res.json(await creditos.acreditarCheque(Number(req.params.id), req.usuario)); });
+const rebotarCheque = conError(async (req, res) => { res.json(await creditos.rebotarCheque(Number(req.params.id), req.usuario)); });
+const notaCredito = conError(async (req, res) => { res.status(201).json(await creditos.notaCredito(Number(req.params.id), req.body || {}, req.usuario)); });
+const aplicarCredito = conError(async (req, res) => { res.json(await creditos.aplicarCredito(Number(req.params.id), (req.body || {}).imputaciones, req.usuario)); });
+const listarAplicaciones = conError(async (req, res) => { res.json({ aplicaciones: await creditos.listarAplicaciones(Number(req.params.id)) }); });
+const deshacerAplicacion = conError(async (req, res) => { res.json(await creditos.deshacerAplicacion(Number(req.params.id), req.usuario)); });
+
 module.exports = {
+  listarCheques, acreditarCheque, rebotarCheque, notaCredito, aplicarCredito, listarAplicaciones, deshacerAplicacion,
   saldos, pendientes, historial, crearComprobante, listarTC, guardarTC,
   cargarPago, bandejaPagos, obtenerPago, confirmarPago, eliminarPago, pagosCliente, adjunto,
   listarEntrantes, sincronizarEntrantes, sugerenciaEntrante, clienteEntrante, descartarEntrante, reabrirEntrante,

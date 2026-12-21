@@ -1163,6 +1163,20 @@ CREATE TABLE IF NOT EXISTS cc_cheques (
 );
 CREATE INDEX IF NOT EXISTS idx_cc_cheques_cliente ON cc_cheques(cliente_id, estado);
 
+-- Saldo a favor (AC o NC con saldo) aplicado a una deuda. Deshacer no borra: marca.
+CREATE TABLE IF NOT EXISTS cc_aplicaciones (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  credito_id      INTEGER NOT NULL REFERENCES cc_comprobantes(id),
+  comprobante_id  INTEGER NOT NULL REFERENCES cc_comprobantes(id),
+  importe         REAL NOT NULL,
+  usuario         TEXT,
+  creado_at       TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  deshecha_at     TEXT,
+  deshecha_por    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_cc_aplicaciones_credito ON cc_aplicaciones(credito_id);
+CREATE INDEX IF NOT EXISTS idx_cc_aplicaciones_cpte    ON cc_aplicaciones(comprobante_id);
+
 -- Reclamos de cobranza (lo que hoy Victoria busca en WhatsApp).
 CREATE TABLE IF NOT EXISTS cc_reclamos (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,

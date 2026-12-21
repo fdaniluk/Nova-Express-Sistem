@@ -60,7 +60,9 @@ const R = require('../src/models/recibos.model');
     valores: [{ medio: 'cheque', moneda: 'ARS', importe: 145000, banco: 'Galicia', numero: '123', fecha_vto: '2026-10-10' }],
     imputaciones: [{ comprobante_id: d.id, importe: 100 }] }, {}, marcelo);
   const r2 = await R.obtenerRecibo(id2);
-  assert.equal(r2.estado, 'confirmado'); assert.equal(r2.total, 100); assert.equal(r2.a_favor, 0);
+  // Desde el 21/12 un pago con cheque no se confirma al cargarlo: espera a que el cheque acredite.
+  assert.equal(r2.estado, 'informado'); assert.equal(r2.espera_cheque, 1); assert.equal(r2.total, 100); assert.equal(r2.a_favor, 0);
+  await assert.rejects(R.confirmarPago(id2, marcelo), /cheque/);
   const ch = await db.prepare("SELECT * FROM cc_cheques WHERE recibo_valor_id=?").get(r2.valores[0].id); assert.equal(ch.estado, 'recibido');
   await assert.rejects(R.cargarPago({ cliente_id: cli, libro: 'SF', fecha: '2026-09-24', numero_talonario: 'T-999', valores: [{ medio: 'efectivo', moneda: 'USD', importe: 1 }] }, {}, marcelo), /ya está cargado/);
   await R.eliminarPago(id2, 'prueba', marcelo);

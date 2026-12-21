@@ -148,7 +148,9 @@ async function cargarPago(datos, archivos, usuario) {
     if (ya) throw err(`El recibo de talonario ${talonario} ya está cargado`);
   }
 
-  const confirma = usuario && usuario.confirmar_pagos === 1;
+  // Un pago con cheque no se confirma al cargarlo: el cheque queda en cartera y la deuda
+  // baja recién cuando se marca que acreditó (21/12/2026).
+  const confirma = usuario && usuario.confirmar_pagos === 1 && !vals.some((v) => v.medio === 'cheque');
   // Los archivos se escriben antes de la transacción; si algo falla después quedan
   // huérfanos en disco pero nunca hay un pago en la base sin su comprobante.
   for (const v of vals) v.adjunto_rel = v.file ? guardarAdjunto(v.file) : null;
@@ -232,6 +234,7 @@ async function confirmarPago(reciboId, usuario) {
   if (!r) throw err('Pago inexistente', 404);
   if (r.anulado_at) throw err('Ese pago está eliminado', 409);
   if (r.estado === 'confirmado') throw err('Ese pago ya está confirmado', 409);
+  if (r.espera_cheque) throw err('Este pago tiene un cheque que todavía no se acreditó. Marcá "Acreditó" en Cheques en cartera y después se confirma.', 409);
   await db.transaction(async () => {
     await aplicar(db, reciboId, usuario);
     await db.prepare('UPDATE cc_recibos SET estado = \'confirmado\', confirmado_por = ?, confirmado_at = ? WHERE id = ?')
@@ -241,7 +244,9 @@ async function confirmarPago(reciboId, usuario) {
 }
 
 // ── Eliminar (anular con motivo) ────────────────────────────────────────────────────
-async function eliminarPago(reciboId, motivo, usuario) {
+// opciones.rebote = id del cheque que rebotó: ese cheque queda 'rechazado' (no 'anulado') y,
+// si el pago todavía no estaba confirmado, lo puede eliminar cualquiera de la oficina.
+async function eliminarPago(reciboId, motivo, usuario, opciones = {}) {
   const db = getDb();
   motivo = String(motivo || '').trim();
   if (motivo.length < 3) throw err('Escribí el motivo');
@@ -250,7 +255,7 @@ async function eliminarPago(reciboId, motivo, usuario) {
   if (r.anulado_at) throw err('Ese pago ya está eliminado', 409);
   const puedeConfirmar = usuario && usuario.confirmar_pagos === 1;
   if (r.estado === 'confirmado' && !puedeConfirmar) throw err('Un pago confirmado solo lo puede eliminar quien confirma pagos', 403);
-  if (r.estado === 'informado' && !puedeConfirmar && Number(r.cobrador_id) !== Number(usuario.id)) {
+  if (r.estado === 'informado' && !puedeConfirmar && !opciones.rebote && Number(r.cobrador_id) !== Number(usuario.id)) {
     throw err('Solo quien lo cargó (o quien confirma pagos) puede eliminar este pago', 403);
   }
   await db.transaction(async () => {
@@ -269,6 +274,7 @@ async function eliminarPago(reciboId, motivo, usuario) {
       `UPDATE cc_cheques SET estado = 'anulado', estado_at = ?, estado_por = ?
        WHERE recibo_valor_id IN (SELECT id FROM cc_recibo_valores WHERE recibo_id = ?)`
     ).run(ahora(), usuario.usuario, reciboId);
+    if (opciones.rebote) await db.prepare("UPDATE cc_cheques SET estado = 'rechazado' WHERE id = ?").run(opciones.rebote);
   });
   return obtenerRecibo(reciboId);
 }
@@ -283,7 +289,13 @@ async function obtenerRecibo(reciboId) {
      WHERE r.id = ?`
   ).get(reciboId);
   if (!r) return null;
-  r.valores = await db.prepare('SELECT id, medio, moneda, importe, banco, numero, fecha_vto, cuit_emisor, (comprobante_adjunto IS NOT NULL) AS tiene_adjunto FROM cc_recibo_valores WHERE recibo_id = ? ORDER BY id').all(reciboId);
+  r.valores = await db.prepare(
+    `SELECT v.id, v.medio, v.moneda, v.importe, v.banco, v.numero, v.fecha_vto, v.cuit_emisor,
+            (v.comprobante_adjunto IS NOT NULL) AS tiene_adjunto, v.cheque_id, ch.estado AS cheque_estado
+     FROM cc_recibo_valores v LEFT JOIN cc_cheques ch ON ch.id = v.cheque_id WHERE v.recibo_id = ? ORDER BY v.id`
+  ).all(reciboId);
+  // Cheques del pago que siguen en cartera: mientras haya alguno, el pago no se puede confirmar.
+  r.espera_cheque = r.estado === 'informado' ? r.valores.filter((v) => v.cheque_estado === 'recibido').length : 0;
   r.imputaciones = await db.prepare(
     `SELECT i.id, i.comprobante_id, i.importe, i.estado, c.tipo, c.numero, c.fecha, c.importe AS importe_comprobante, c.liquidacion_id
      FROM cc_recibo_imputaciones i JOIN cc_comprobantes c ON c.id = i.comprobante_id WHERE i.recibo_id = ? ORDER BY c.fecha, c.id`

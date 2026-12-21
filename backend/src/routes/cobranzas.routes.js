@@ -49,6 +49,15 @@ router.post('/clientes/:id/observaciones', ctrl.crearObservacion);
 router.post('/observaciones/:id/hecha', ctrl.marcarObservacion);
 
 // Copia automática del GECOM: cuándo fue la última y cómo salió (solo lectura).
+// Cheques en cartera, nota de crédito desde la deuda y saldo a favor (21/12/2026).
+router.get('/cheques', ctrl.listarCheques);
+router.post('/cheques/:id/acreditar', ctrl.acreditarCheque);
+router.post('/cheques/:id/rebotar', ctrl.rebotarCheque);
+router.post('/comprobantes/:id/nota-credito', ctrl.notaCredito);
+router.post('/creditos/:id/aplicar', ctrl.aplicarCredito);
+router.get('/clientes/:id/aplicaciones', ctrl.listarAplicaciones);
+router.post('/aplicaciones/:id/deshacer', ctrl.deshacerAplicacion);
+
 router.get('/gecom-estado', ctrl.gecomEstado);
 
 module.exports = router;

@@ -88,19 +88,30 @@ async function crearComprobante({
     const rs = await db.prepare('SELECT id FROM clientes_razones_sociales WHERE cliente_id = ? AND activa = 1 ORDER BY principal DESC, id LIMIT 1').get(cliente_id);
     razon_social_id = rs ? rs.id : null;
   }
+  // Nota de crédito sobre una deuda: baja esa deuda hasta donde alcanza y, si sobra, el resto
+  // queda como saldo a favor en la propia NC (antes se perdía).
+  let aplicaNc = 0;
+  if (tipo === 'NC' && referencia_id) {
+    const ref = await db.prepare('SELECT cliente_id, libro, tipo, saldo, anulado_at FROM cc_comprobantes WHERE id = ?').get(referencia_id);
+    if (!ref || Number(ref.cliente_id) !== Number(cliente_id) || ref.libro !== libro || ref.anulado_at || !DEBITOS.includes(ref.tipo)) {
+      throw Object.assign(new Error('La nota de crédito tiene que ir sobre una deuda vigente de este cliente y de este libro'), { status: 400 });
+    }
+    aplicaNc = Math.min(r2(importe), r2(ref.saldo));
+  }
   return db.transaction(async () => {
     const res = await db.prepare(
       `INSERT INTO cc_comprobantes (cliente_id, razon_social_id, libro, tipo, letra, punto_venta, numero, fecha, vencimiento,
          moneda, importe, tc_dia, importe_usd, importe_ars, saldo, referencia_id, descripcion, origen, creado_por)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(cliente_id, razon_social_id, libro, tipo, letra, punto_venta, numero, fecha, venc, moneda, importe, tc,
-      eq.importe_usd, eq.importe_ars, DEBITOS.includes(tipo) ? importe : 0, referencia_id,
+      eq.importe_usd, eq.importe_ars,
+      DEBITOS.includes(tipo) ? importe : (tipo === 'NC' && referencia_id ? r2(importe - aplicaNc) : 0), referencia_id,
       descripcion, origen, usuario);
     // Una NC con referencia baja el saldo de la factura que corrige.
-    if (tipo === 'NC' && referencia_id) {
+    if (tipo === 'NC' && referencia_id && aplicaNc > 0) {
       await db.prepare(
-        'UPDATE cc_comprobantes SET saldo = MAX(0, saldo - ?) WHERE id = ? AND tipo IN (\'FA\',\'LQ\',\'ND\')'
-      ).run(importe, referencia_id);
+        'UPDATE cc_comprobantes SET saldo = MAX(0, ROUND(saldo - ?, 2)) WHERE id = ? AND tipo IN (\'FA\',\'LQ\',\'ND\')'
+      ).run(aplicaNc, referencia_id);
     }
     return res.lastInsertRowid;
   });
@@ -231,7 +242,7 @@ async function pendientesCliente(clienteId) {
   }
   const tot = (arr) => r2(arr.filter((x) => DEBITOS.includes(x.tipo)).reduce((a, x) => a + x.saldo, 0)
     - arr.filter((x) => (x.tipo === 'AC' || x.tipo === 'NC')).reduce((a, x) => a + x.saldo, 0));
-  return { CF: porLibro.CF, SF: porLibro.SF, saldo_cf: tot(porLibro.CF), saldo_sf: tot(porLibro.SF) };
+  return { CF: porLibro.CF, SF: porLibro.SF, saldo_cf: tot(porLibro.CF), saldo_sf: tot(porLibro.SF), manda_gecom: mandaGecom() };
 }
 
 // Pantalla 2: historial completo con débito / crédito / saldo acumulado.

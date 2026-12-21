@@ -70,7 +70,7 @@ const dia = (n) => { const d = new Date(Date.now() + n * 86400000); return new D
 
   const tabla = await page.$$eval('#fc-abiertos-sf tr', (trs) => trs.map((tr) => [...tr.children].map((td) => td.innerText.trim())));
   const cab = await page.$$eval('#libro-SF thead th', (t) => t.map((x) => x.innerText.trim()));
-  check('la deuda va comprobante por comprobante con Acumulado, Vence y Mora', cab.join('|').toLowerCase() === 'fecha|comprobante|importe|falta cobrar|acumulado|vence|mora' && tabla.length === 2, cab.join('|'));
+  check('la deuda va comprobante por comprobante con Acumulado, Vence y Mora', cab.join('|').toLowerCase() === 'fecha|comprobante|importe|falta cobrar|acumulado|vence|mora|' && tabla.length === 2, cab.join('|'));
   check('el acumulado suma: 320,00 y después 500,50', /320,00/.test(tabla[0][4]) && /500,50/.test(tabla[1][4]), JSON.stringify(tabla));
   check('la vieja tiene 20 días de mora y la nueva ninguno', /20 días/.test(tabla[0][6]) && !/días/.test(tabla[1][6]), JSON.stringify(tabla));
   if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA, fullPage: true });

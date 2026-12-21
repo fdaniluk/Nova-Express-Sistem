@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261219c">
+  <link rel="stylesheet" href="../css/modules/cobranzas.css?v=20261221a">
 </head>
 <body>
 <div class="app-layout">
@@ -157,6 +157,15 @@
           <div id="bandeja-lista"></div>
         </section>
 
+        <!-- Cheques en cartera: recibidos y todavía sin acreditar. Solo aparece si hay alguno. -->
+        <section class="pg-bandeja hidden" id="cheques-cartera">
+          <div class="pg-bandeja-head">
+            <h3>Cheques en cartera <span class="pg-bandeja-n" id="ch-n">0</span></h3>
+            <span class="cob-desc">Suman <b id="ch-total"></b>. La deuda del cliente no baja hasta que el cheque acredita. Si rebota, el pago se elimina y la deuda sigue.</span>
+          </div>
+          <div id="ch-lista"></div>
+        </section>
+
         <!-- Copia automática del GECOM: solo aparece cuando ya corrió alguna vez. -->
         <div class="cob-gecom hidden" id="gecom-estado"></div>
         <!-- Con la copia del GECOM grabando: liquidaciones confirmadas en el sistema que no se
@@ -275,7 +284,7 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th title="Fecha del comprobante.">Fecha</th><th title="FA es factura, LQ liquidación, ND nota de débito, NC nota de crédito y AC un pago a cuenta que todavía no se aplicó a ninguna factura. La etiqueta GECOM indica que viene del GECOM.">Comprobante</th><th class="num" title="Importe original del comprobante.">Importe</th><th class="num" title="Lo que queda sin pagar de ese comprobante, descontados los pagos parciales.">Falta cobrar</th><th class="num" title="Lo que debe sumando desde el primer renglón hasta este. El último renglón es el total de la deuda.">Acumulado</th><th title="Fecha del comprobante más el plazo de pago del cliente. Sin plazo cargado queda vacío.">Vence</th><th class="num" title="Días de atraso desde el vencimiento. Si el cliente no tiene plazo de pago cargado, son los días desde la fecha del comprobante.">Mora</th></tr></thead>
+                <thead><tr><th title="Fecha del comprobante.">Fecha</th><th title="FA es factura, LQ liquidación, ND nota de débito, NC nota de crédito y AC un pago a cuenta que todavía no se aplicó a ninguna factura. La etiqueta GECOM indica que viene del GECOM.">Comprobante</th><th class="num" title="Importe original del comprobante.">Importe</th><th class="num" title="Lo que queda sin pagar de ese comprobante, descontados los pagos parciales.">Falta cobrar</th><th class="num" title="Lo que debe sumando desde el primer renglón hasta este. El último renglón es el total de la deuda.">Acumulado</th><th title="Fecha del comprobante más el plazo de pago del cliente. Sin plazo cargado queda vacío.">Vence</th><th class="num" title="Días de atraso desde el vencimiento. Si el cliente no tiene plazo de pago cargado, son los días desde la fecha del comprobante.">Mora</th><th></th></tr></thead>
                 <tbody id="fc-abiertos-cf"></tbody>
               </table>
             </div>
@@ -287,11 +296,28 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th title="Fecha del comprobante.">Fecha</th><th title="FA es factura, LQ liquidación, ND nota de débito, NC nota de crédito y AC un pago a cuenta que todavía no se aplicó a ninguna factura. La etiqueta GECOM indica que viene del GECOM.">Comprobante</th><th class="num" title="Importe original del comprobante.">Importe</th><th class="num" title="Lo que queda sin pagar de ese comprobante, descontados los pagos parciales.">Falta cobrar</th><th class="num" title="Lo que debe sumando desde el primer renglón hasta este. El último renglón es el total de la deuda.">Acumulado</th><th title="Fecha del comprobante más el plazo de pago del cliente. Sin plazo cargado queda vacío.">Vence</th><th class="num" title="Días de atraso desde el vencimiento. Si el cliente no tiene plazo de pago cargado, son los días desde la fecha del comprobante.">Mora</th></tr></thead>
+                <thead><tr><th title="Fecha del comprobante.">Fecha</th><th title="FA es factura, LQ liquidación, ND nota de débito, NC nota de crédito y AC un pago a cuenta que todavía no se aplicó a ninguna factura. La etiqueta GECOM indica que viene del GECOM.">Comprobante</th><th class="num" title="Importe original del comprobante.">Importe</th><th class="num" title="Lo que queda sin pagar de ese comprobante, descontados los pagos parciales.">Falta cobrar</th><th class="num" title="Lo que debe sumando desde el primer renglón hasta este. El último renglón es el total de la deuda.">Acumulado</th><th title="Fecha del comprobante más el plazo de pago del cliente. Sin plazo cargado queda vacío.">Vence</th><th class="num" title="Días de atraso desde el vencimiento. Si el cliente no tiene plazo de pago cargado, son los días desde la fecha del comprobante.">Mora</th><th></th></tr></thead>
                 <tbody id="fc-abiertos-sf"></tbody>
               </table>
             </div>
           </section>
+        </div>
+
+        <div class="card hidden" id="card-cheques">
+          <div class="pg-head">
+            <h2>Cheques <span class="pg-head-n" id="chc-n"></span></h2>
+          </div>
+          <p class="cob-desc" style="margin:-.35rem 0 .75rem">Cheques que entregó este cliente. Mientras un cheque está en cartera, el pago queda sin confirmar y la deuda no baja.</p>
+          <div id="chc-lista"></div>
+        </div>
+
+        <div class="card hidden" id="card-aplicaciones">
+          <div class="pg-head"><h2>Saldo a favor usado</h2></div>
+          <p class="cob-desc" style="margin:-.35rem 0 .75rem">Cada vez que un saldo a favor del cliente se usó para bajar una deuda. Si fue un error, se puede deshacer.</p>
+          <div class="table-wrap"><table class="pg-tabla">
+            <thead><tr><th title="Cuándo se aplicó y quién lo hizo.">Fecha</th><th title="El saldo a favor que se usó: un pago a cuenta o una nota de crédito.">Se usó</th><th title="La deuda que bajó.">Contra</th><th class="num" title="Cuánto se aplicó.">Importe</th><th></th></tr></thead>
+            <tbody id="ap-lista"></tbody>
+          </table></div>
         </div>
 
         <div class="card" id="card-observaciones">
@@ -431,6 +457,54 @@
 </div>
 
 <!-- ===== Modal: link de pago de Mercado Pago (17/12/2026) ===== -->
+<!-- Nota de crédito sobre una deuda -->
+<div class="modal-overlay hidden" id="modal-nc">
+  <div class="modal-box" role="dialog" aria-labelledby="nc-titulo">
+    <div class="modal-header">
+      <h2 id="nc-titulo">Nota de crédito</h2>
+      <button class="modal-close" id="nc-cerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin:0 0 .15rem">Sobre <b id="nc-sobre"></b></p>
+      <p class="cob-desc" id="nc-datos" style="margin:0 0 .75rem"></p>
+      <div class="form-group"><label for="nc-importe" id="nc-importe-l">Importe de la nota de crédito</label><input type="number" id="nc-importe" min="0" step="0.01" inputmode="decimal"></div>
+      <div class="form-group"><label for="nc-motivo">Motivo</label><input type="text" id="nc-motivo" maxlength="200" placeholder="ej. Se facturó un envío de más"></div>
+      <div class="form-group"><label for="nc-numero" title="Si la nota de crédito ya se emitió, el número que tiene. Se puede dejar vacío.">Número de la nota de crédito (si ya se emitió)</label><input type="text" id="nc-numero" maxlength="30"></div>
+      <div class="cob-desc" id="nc-resultado"></div>
+      <div class="cob-desc" id="nc-gecom" style="margin-top:.4rem"></div>
+      <div class="mp-error" id="nc-error"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="nc-cancelar">Cancelar</button>
+      <button class="btn btn-primary" id="nc-guardar">Hacer la nota de crédito</button>
+    </div>
+  </div>
+</div>
+
+<!-- Usar un saldo a favor contra deudas del cliente -->
+<div class="modal-overlay hidden" id="modal-usar">
+  <div class="modal-box lk-box" role="dialog" aria-labelledby="us-titulo">
+    <div class="modal-header">
+      <h2 id="us-titulo">Usar saldo a favor</h2>
+      <button class="modal-close" id="us-cerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin:0 0 .75rem"><b id="us-credito"></b> · a favor <b id="us-disponible"></b></p>
+      <div class="table-wrap"><table class="pg-tabla">
+        <thead><tr><th>Fecha</th><th>Deuda</th><th class="num">Falta cobrar</th><th class="num" title="Cuánto del saldo a favor va a esta deuda. Viene propuesto de la más vieja a la más nueva y se puede cambiar.">Se aplica</th></tr></thead>
+        <tbody id="us-deudas"></tbody>
+      </table></div>
+      <div class="cob-desc" id="us-total" style="margin-top:.6rem"></div>
+      <div class="cob-desc" id="us-gecom" style="margin-top:.4rem"></div>
+      <div class="mp-error" id="us-error"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="us-cancelar">Cancelar</button>
+      <button class="btn btn-primary" id="us-guardar">Aplicar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay hidden" id="modal-link">
   <div class="modal-box lk-box" role="dialog" aria-labelledby="lk-titulo">
     <div class="modal-header">
@@ -480,13 +554,14 @@
 </div>
 
 <script src="/js/auth-guard.js?v=20261201a"></script>
-<script src="../js/api.js?v=20261219a"></script>
+<script src="../js/api.js?v=20261221a"></script>
 <script src="../js/main.js?v=20261214h"></script>
 <script src="/js/app-celular.js?v=20261216a"></script>
-<script src="../js/modules/cobranzas.js?v=20261217a"></script>
-<script src="../js/modules/cobranzas-pagos.js?v=20261219c"></script>
+<script src="../js/modules/cobranzas.js?v=20261221a"></script>
+<script src="../js/modules/cobranzas-pagos.js?v=20261221a"></script>
 <script src="../js/modules/cobranzas-reclamos.js?v=20261216a"></script>
 <script src="../js/modules/cobranzas-observaciones.js?v=20261216d"></script>
 <script src="../js/modules/cobranzas-link-mp.js?v=20261217a"></script>
+<script src="../js/modules/cobranzas-creditos.js?v=20261221a"></script>
 </body>
 </html>

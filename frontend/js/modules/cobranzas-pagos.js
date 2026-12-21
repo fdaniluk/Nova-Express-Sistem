@@ -74,12 +74,13 @@
   function estadoPago(p) {
     if (p.anulado_at) return `<span class="badge pg-est-anulado" title="${esc(p.anulado_motivo || '')}">Eliminado</span><div class="cob-desc">${esc(p.anulado_por || '')}: ${esc(p.anulado_motivo || '')}</div>`;
     if (p.estado === 'confirmado') return `<span class="badge pg-est-ok">Confirmado</span><div class="cob-desc">${esc(p.confirmado_por || '')}</div>`;
+    if (p.espera_cheque) return '<span class="badge pg-est-pend" title="El cheque está en cartera. Cuando se marque que acreditó, el pago se puede confirmar y recién ahí baja la deuda.">Espera el cheque</span>';
     return '<span class="badge pg-est-pend">Sin confirmar</span>';
   }
 
   function filaPago(p) {
     const acciones = p.anulado_at ? '' : `
-      ${p.estado === 'informado' && puedeConfirmar() ? `<button class="btn btn-primary btn-sm" data-pg-confirmar="${p.id}">Confirmar</button>` : ''}
+      ${p.estado === 'informado' && puedeConfirmar() && !p.espera_cheque ? `<button class="btn btn-primary btn-sm" data-pg-confirmar="${p.id}">Confirmar</button>` : ''}
       <button class="pg-link-del" data-pg-eliminar="${p.id}">Eliminar</button>`;
     return `<tr class="${p.anulado_at ? 'anulado' : ''} ${p.estado === 'informado' && !p.anulado_at ? 'pg-pend' : ''}">
       <td>${formatDate(p.fecha)}<div class="cob-desc">RC ${p.numero_sistema}${p.numero_talonario ? ` · tal. ${esc(p.numero_talonario)}` : ''}</div></td>
@@ -132,7 +133,7 @@
       $('bandeja-n').textContent = pagos.length;
       $('bandeja-lista').innerHTML = pagos.map((p) => `
         <div class="pg-card">
-          <label class="pg-card-chk" title="Marcar para confirmar varios juntos"><input type="checkbox" data-pg-marca="${p.id}"></label>
+          <label class="pg-card-chk" title="Marcar para confirmar varios juntos">${p.espera_cheque ? '' : `<input type="checkbox" data-pg-marca="${p.id}">`}</label>
           <div class="pg-card-main">
             <div class="pg-card-top">
               <a href="?cliente=${p.cliente_id}" class="pg-cli" data-ir-cliente="${p.cliente_id}">${esc(p.cliente)}</a>
@@ -147,7 +148,7 @@
             ${p.observaciones ? `<div class="cob-desc">“${esc(p.observaciones)}”</div>` : ''}
           </div>
           <div class="pg-card-acc">
-            <button class="btn btn-primary" data-pg-confirmar="${p.id}">✓ Confirmar</button>
+            ${p.espera_cheque ? '<span class="badge pg-est-pend" title="Cuando se marque en Cheques en cartera que acreditó, se puede confirmar.">Espera el cheque</span>' : `<button class="btn btn-primary" data-pg-confirmar="${p.id}">✓ Confirmar</button>`}
             <button class="pg-link-del" data-pg-eliminar="${p.id}">Rechazar</button>
           </div>
         </div>`).join('');
