@@ -115,6 +115,7 @@ const F = (tipo, zona, rango) => svc.factorGanancia(tipo, zona, rango);
   await J('PUT', `/clientes/${D.id}/profit-matrix`, { servicio: 'DHL', tipo: 'export', profit_pct: 30 });
   await esperar(30);
   await J('PUT', `/clientes/${D.id}`, { nombre: 'GENERAL PISA TABLA', tarifa_pct: 60, tipo_cobro: 'CC' });
+  const G = (await J('POST', '/clientes', { nombre: 'CARGA DESPUES', tarifa_pct: 50, tipo_cobro: 'CC' })).body;
   const E = (await J('POST', '/clientes', { nombre: 'TABLA MANDA', tarifa_pct: 20, tipo_cobro: 'CC' })).body;
   await esperar(30);
   await J('PUT', `/clientes/${E.id}/profit-matrix`, { servicio: 'DHL', tipo: 'import', profit_pct: 35 });
@@ -143,8 +144,8 @@ const F = (tipo, zona, rango) => svc.factorGanancia(tipo, zona, rango);
   check('muestra la tabla por zona y nombra a los clientes', /zona 4 \(Europa\): DHL sube 5\.62 %/.test(r.stdout) && /SOLO GENERAL/.test(r.stdout) && /CON MATRIZ/.test(r.stdout) && /A COSTO.*a costo/.test(r.stdout), r.stdout.slice(0, 900));
   const sinTocar = await venta(A, 'DHL', 'export', 'España', 10, '2026-12-31');
   check('después de la vista previa todo cotiza igual', sinTocar.precioFinal === antes[0].precioFinal);
-  r = script('--aplicar');
-  check('--aplicar antes del 01/01 se niega (la tarifa nueva todavía no rige)', new Date() >= new Date('2027-01-01T00:00:00') ? true : (r.status === 1 && /No se aplicó nada/.test(r.stderr)), r.stderr.slice(0, 200));
+  r = spawnSync('node', [path.join(__dirname, 'aumento-dhl-2027.js'), '--aplicar'], { env: { ...process.env, DB_PATH: DB, NOVA_HOY: '2026-12-19' }, encoding: 'utf8' });
+  check('--aplicar antes del 20/12 se niega (el 7 % se cobra desde el 20/12)', r.status === 1 && /No se aplicó nada/.test(r.stderr), r.stderr.slice(0, 200));
 
   console.log('\n2. Aplicado: la ganancia de cada zona queda donde tiene que quedar\n');
   r = script('--aplicar', '--igual', '--csv', '/tmp/test_aumento_dhl_2027.csv');
@@ -170,6 +171,47 @@ const F = (tipo, zona, rango) => svc.factorGanancia(tipo, zona, rango);
   check('B: UPS no se movió', upsDesp.precioFinal === upsAntes.precioFinal && upsDesp.profit_aplicado === upsAntes.profit_aplicado, `${upsAntes.precioFinal} → ${upsDesp.precioFinal}`);
   const costoDesp = await venta(C, 'DHL', 'export', 'España', 10, '2026-12-31');
   check('el cliente a costo sigue a costo (ganancia 0)', costoDesp.profit_aplicado === costoAntes.profit_aplicado && costoDesp.precioFinal === costoAntes.precioFinal, `${costoAntes.profit_aplicado} → ${costoDesp.profit_aplicado}`);
+
+  console.log('\n2b. Según la fecha del envío: antes del 20/12 igual que antes, del 20/12 al 31/12 7 % justo\n');
+  {
+    const mal19 = []; const mal21 = []; const mal31 = [];
+    for (let i = 0; i < CASOS.length; i++) {
+      const [nom, cli, t, p, , kg, pct] = CASOS[i];
+      const a = antes[i];
+      const d19 = await venta(cli, 'DHL', t, p, kg, '2026-12-19');
+      if (Math.abs(d19.flete_venta / a.flete_venta - 1) > 0.0001 || Math.abs(d19.profit_aplicado - pct) > 0.011) mal19.push(`${nom} ${t} ${p} ${kg}: ${a.flete_venta} → ${d19.flete_venta} (${d19.profit_aplicado} %)`);
+      for (const [f, mal] of [['2026-12-20', mal21], ['2026-12-21', mal21], ['2026-12-31', mal31]]) {
+        const d = await venta(cli, 'DHL', t, p, kg, f);
+        const suba = (d.flete_venta / a.flete_venta - 1) * 100;
+        if (Math.abs(suba - 7) > 0.02 || Math.abs(d.profit_aplicado - svc.nuevoPct(pct, 1.07)) > 0.011) mal.push(`${nom} ${t} ${p} ${kg} al ${f}: +${suba.toFixed(3)} % (${d.profit_aplicado} %)`);
+      }
+    }
+    check('envío con fecha 19/12: paga lo mismo que antes del aumento, con la ganancia de antes', mal19.length === 0, mal19.slice(0, 4).join(' | '));
+    check('envío del 20/12 y del 21/12: paga 7,00 % más sobre la tarifa 2026 (todo a la ganancia)', mal21.length === 0, mal21.slice(0, 4).join(' | '));
+    check('envío del 31/12: sigue en 7,00 %', mal31.length === 0, mal31.slice(0, 4).join(' | '));
+    const a21 = await venta(A, 'DHL', 'export', 'España', 10, '2026-12-21');
+    const us21 = await venta(A, 'DHL', 'export', 'Estados Unidos', 10, '2026-12-21');
+    check('A el 21/12: 50 % cobra como 60,5 % a Europa y también a EE. UU.', a21.profit_aplicado === 60.5 && us21.profit_aplicado === 60.5, `${a21.profit_aplicado} / ${us21.profit_aplicado}`);
+    const k19 = await venta(B, 'DHL', 'export', 'China', 4, '2026-12-19');
+    const k21 = await venta(B, 'DHL', 'export', 'China', 4, '2026-12-21');
+    check('B por kilo: 12 en un envío del 19/12 y 12,84 desde el 20/12', k19.precio_kg_aplicado === 12 && k21.precio_kg_aplicado === 12.84, `${k19.precio_kg_aplicado} / ${k21.precio_kg_aplicado}`);
+    const c21 = await venta(C, 'DHL', 'export', 'España', 10, '2026-12-21');
+    check('el cliente a costo el 21/12 sigue a costo', c21.profit_aplicado === 0 && c21.precioFinal === costoAntes.precioFinal, `${c21.profit_aplicado}`);
+    const u21 = await venta(B, 'UPS_EXP', 'export', 'Estados Unidos', 10, '2026-12-19');
+    check('B: UPS con fecha 19/12 no se mueve por el aumento de DHL', u21.profit_aplicado === upsAntes.profit_aplicado, `${u21.profit_aplicado}`);
+    // Una tarifa cargada a mano DESPUÉS del aumento se cobra tal cual, sin puente.
+    await esperar(1100);
+    await J('PUT', `/clientes/${G.id}/profit-matrix`, { servicio: 'DHL', tipo: 'export', zona: 4, profit_pct: 55 });
+    const g21 = await venta(G, 'DHL', 'export', 'España', 10, '2026-12-21');
+    const g19 = await venta(G, 'DHL', 'export', 'España', 10, '2026-12-19');
+    const gBr = await venta(G, 'DHL', 'export', 'Brasil', 10, '2026-12-21');
+    check('una ganancia cargada a mano después del aumento se cobra tal cual (55 %), en cualquier fecha', g21.profit_aplicado === 55 && g19.profit_aplicado === 55, `${g21.profit_aplicado} / ${g19.profit_aplicado}`);
+    check('y el resto de ese cliente sigue con el 7 % (Brasil 60,5 %)', gBr.profit_aplicado === 60.5, String(gBr.profit_aplicado));
+    // La pantalla de carga pregunta la ganancia con la fecha del envío.
+    const q = (f) => J('GET', `/clientes/${A.id}/profit-resolve?servicio=DHL&tipo=export&pais=Espa%C3%B1a&pf=10&fecha=${f}`);
+    const [p19, p21, p01] = [await q('2026-12-19'), await q('2026-12-21'), await q('2027-01-01')];
+    check('la pantalla de carga recibe 50 / 60,5 / 51,96 según la fecha del envío', p19.body.profitPct === 50 && p21.body.profitPct === 60.5 && p01.body.profitPct === 51.96, `${p19.body.profitPct} / ${p21.body.profitPct} / ${p01.body.profitPct}`);
+  }
 
   console.log('\n3. Queda registrado, no se repite y se puede deshacer\n');
   const histDe = async (cli) => { const h = (await J('GET', `/clientes/${cli.id}/tarifa-aumento`)).body; return Array.isArray(h) ? h : (h.aumentos || h.historial || []); };

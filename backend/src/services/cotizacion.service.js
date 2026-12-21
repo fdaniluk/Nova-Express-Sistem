@@ -303,6 +303,7 @@ async function normalizarEntrada(crudo = {}) {
   // Cliente por kilo sin precio en esta zona y con % general 0 (ver resolverTarifaVenta).
   let aCosto = false;
 
+  const fechaEnvio = (c.fecha && /^\d{4}-\d{2}-\d{2}$/.test(String(c.fecha))) ? String(c.fecha) : (envio ? envio.fecha : null);
   if (c.profitManual === true) {
     profitOrigen = 'manual';
   } else if (clienteId) {
@@ -312,6 +313,8 @@ async function normalizarEntrada(crudo = {}) {
       tipo,
       zona,
       pesoFacturable,
+      // La fecha del envío: el 7 % de DHL 2027 se cobra desde el 20/12/2026 (ver puente).
+      fecha: fechaEnvio,
     });
     if (resuelto) {
       profitPct = resuelto.profitPct;
@@ -340,7 +343,7 @@ async function normalizarEntrada(crudo = {}) {
     // Fecha del envío (29/09/2026): el surge de importación cambió el 27-sep y el de DHL
     // rige por calendario. Sin esto "Calcular venta" de un envío de agosto usaba la tabla
     // de hoy mientras el costo congelado usaba la de su fecha.
-    fecha: (c.fecha && /^\d{4}-\d{2}-\d{2}$/.test(String(c.fecha))) ? String(c.fecha) : (envio ? envio.fecha : null),
+    fecha: fechaEnvio,
     // Para mostrar y para auditar de dónde salió cada número
     cliente_id: clienteId,
     envio_id: envio ? envio.id : null,

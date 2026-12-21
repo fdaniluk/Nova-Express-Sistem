@@ -185,7 +185,34 @@ async function clientesARecorrer() {
   return (await db.prepare('SELECT id FROM clientes ORDER BY id').all()).map((c) => c.id);
 }
 
+// ── Envíos con fecha anterior al 20/12/2026 (Felipe, 21/12/2026) ────────────────────────────
+// El aumento se aplicó el 21/12 y la oficina siguió liquidando la semana anterior. Un envío
+// con fecha previa al 20/12 que se carga o se recalcula después cotiza con la tabla vieja de
+// UPS (va por fecha) y tiene que llevar también la ganancia de ANTES: (1 + p) ÷ factor, y el
+// precio por kilo ÷ 1,07. Solo para un cliente con este aumento aplicado y sin deshacer, y
+// solo si el valor que manda no se cargó a mano después del aumento.
+const esFecha = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+// tarifa_aumentos.creado_en es hora LOCAL ('2026-12-21 10:31:02'); vigente_desde es ISO en UTC.
+// creado_en no tiene milésimas: lo cargado en ese mismo segundo es de ANTES del aumento (+999 ms).
+const aIsoUtc = (local) => { const d = new Date(String(local).replace(' ', 'T')); return Number.isNaN(d.getTime()) ? null : new Date(d.getTime() + 999).toISOString(); };
+const DESDE = '2026-12-20';   // = UPS_2027_DESDE del motor
+async function puente(r, { clienteId, servicio, tipo, fecha }) {
+  const f = esFecha(fecha) ? String(fecha) : require('../utils/fecha').hoyLocal();
+  if (!SERVICIOS_UPS.includes(servicio) || f >= DESDE) return r;
+  const esKg = r.modo === 'por_kg';
+  if (esKg ? !(Number(r.precioKg) > 0) : !(Number(r.profitPct) > 0)) return r;
+  const ya = await getDb().prepare(
+    'SELECT creado_en FROM tarifa_aumentos WHERE cliente_id = ? AND usuario = ? AND revertido_en IS NULL ORDER BY id DESC LIMIT 1'
+  ).get(clienteId, MARCA);
+  if (!ya) return r;
+  const aplicado = aIsoUtc(ya.creado_en);
+  if (r.desde && aplicado && String(r.desde) > aplicado) return r;
+  if (esKg) return { ...r, precioKg: r2(r.precioKg / factorKg()), puente_ups: 'antes' };
+  return { ...r, profitPct: r2(((1 + Number(r.profitPct) / 100) / factorGanancia(tipo) - 1) * 100), puente_ups: 'antes' };
+}
+
 module.exports = {
+  puente,
   MARCA, PCT_CLIENTE, SUBA_UPS, factorGanancia, factorKg, nuevoPct, nuevoKg,
   mandaTablaOGeneral, planCliente, aplicarCliente, clientesARecorrer,
 };

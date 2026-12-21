@@ -261,6 +261,56 @@ async function aplicarCliente(clienteId) {
   });
 }
 
+// ── Puente del 20/12/2026 al 31/12/2026 (Felipe, 21/12/2026) ────────────────────────────────
+// A los clientes se les avisó el 7 % "desde el 20/12" para todo, pero DHL recién sube su tabla
+// el 01/01/2027. Felipe: "que se empiece a cobrar ese 7 % pero mientras DHL no lo cobra que
+// eso pase a ser ganancia de Nova". Entonces el aumento se APLICA desde el 20/12 (la matriz
+// queda con los valores definitivos de 2027) y la ganancia se mira según la FECHA DEL ENVÍO:
+//
+//   · desde el 01/01/2027: lo que dice la matriz. Compra 2027 × (1 + p) × factor de la zona.
+//   · del 20/12 al 31/12/2026: la compra todavía es la de 2026, así que la ganancia se lleva
+//     el 7 % entero: (1 + p) × 1,07. El cliente paga 7,00 % más y todo eso es de Nova.
+//   · antes del 20/12/2026 (un envío viejo que se carga o recalcula después): la ganancia de
+//     antes del aumento, (1 + p). El cliente paga lo mismo que pagaba.
+//   · precio por kilo: ya quedó × 1,07; solo se devuelve al de antes en envíos previos al 20/12.
+//
+// Solo corre para un cliente que tiene este aumento aplicado y sin deshacer, y solo si el valor
+// que manda NO se cargó después del aumento: una tarifa que la oficina carga a mano después
+// es lo que quieren cobrar tal cual, y no se toca. A costo (ganancia 0) no se toca nunca.
+const PUENTE_DESDE = '2026-12-20';
+const esFecha = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+// tarifa_aumentos.creado_en es hora LOCAL ('2026-12-21 10:31:02'); vigente_desde es ISO en UTC.
+// creado_en no tiene milésimas: lo cargado en ese mismo segundo es de ANTES del aumento (+999 ms).
+const aIsoUtc = (local) => { const d = new Date(String(local).replace(' ', 'T')); return Number.isNaN(d.getTime()) ? null : new Date(d.getTime() + 999).toISOString(); };
+
+async function puente(r, { clienteId, tipo, zona, pesoFacturable, fecha }) {
+  const { hoyLocal } = require('../utils/fecha');
+  const f = esFecha(fecha) ? String(fecha) : hoyLocal();
+  if (f >= DESPUES) return r;
+  const esKg = r.modo === 'por_kg';
+  if (esKg ? !(Number(r.precioKg) > 0) : !(Number(r.profitPct) > 0)) return r;
+  if (esKg && f >= PUENTE_DESDE) return r;
+  const ya = await getDb().prepare(
+    'SELECT creado_en FROM tarifa_aumentos WHERE cliente_id = ? AND usuario = ? AND revertido_en IS NULL ORDER BY id DESC LIMIT 1'
+  ).get(clienteId, MARCA);
+  if (!ya) return r;
+  const aplicado = aIsoUtc(ya.creado_en);
+  if (r.desde && aplicado && String(r.desde) > aplicado) return r;   // cargado a mano después del aumento
+  const antes = f < PUENTE_DESDE;
+  if (esKg) return { ...r, precioKg: r2(r.precioKg / factorKg()), puente_dhl: 'antes' };
+  // Con zona, el valor que manda ya lleva el factor de su zona y rango; sin zona sale de un
+  // nivel que el aumento no toca (% general o "toda la tabla").
+  const z = Number(zona);
+  let factor = 1;
+  if (ZONAS.includes(z)) {
+    const tramo = profitService.derivarTramo(await profitService.obtenerTramos(clienteId), pesoFacturable);
+    factor = factorGanancia(tipo, z, tramo ? rangoDe(tramo) : (Number(pesoFacturable) > 50 ? 'alto' : 'bajo'));
+  }
+  const mult = (antes ? 1 : factorKg()) / factor;
+  if (mult === 1) return r;
+  return { ...r, profitPct: r2(((1 + Number(r.profitPct) / 100) * mult - 1) * 100), puente_dhl: antes ? 'antes' : 'ventana' };
+}
+
 /** Ids de los clientes a recorrer. */
 async function clientesARecorrer() {
   const db = getDb();
@@ -269,5 +319,5 @@ async function clientesARecorrer() {
 
 module.exports = {
   MARCA, PCT_CLIENTE, SUBA_SIN_AJUSTE, subaDhl, factorGanancia, factorKg, nuevoPct, nuevoKg, tablaFactores,
-  resolver, planTipo, planCliente, aplicarCliente, clientesARecorrer,
+  resolver, planTipo, planCliente, aplicarCliente, clientesARecorrer, puente, PUENTE_DESDE,
 };

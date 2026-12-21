@@ -107,6 +107,19 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   const kB = await venta(B, 'UPS_SAV', 'export', 'Estados Unidos', 4, '2026-12-20');
   check('B: el precio por kilo pasa de 12 a 12,84', kB.precio_kg_aplicado === 12.84, String(kB.precio_kg_aplicado));
 
+  console.log('\n2b. Un envío con fecha anterior al 20/12 sigue con el precio de antes\n');
+  {
+    const mal = [];
+    for (let i = 0; i < CASOS.length; i++) {
+      const [nom, cli, s, t, p, kg] = CASOS[i];
+      const d = await venta(cli, s, t, p, kg, '2026-12-18');
+      const a = antes[i];
+      const ref = a.flete_venta || a.precioFinal; const val = d.flete_venta || d.precioFinal;
+      if (Math.abs(val / ref - 1) > 0.0001) mal.push(`${nom} ${s} ${t} ${p} ${kg}: ${ref} → ${val}`);
+    }
+    check('todos los casos con fecha 18/12 pagan lo mismo que antes del aumento (ganancia y precio por kilo de antes)', mal.length === 0, mal.slice(0, 4).join(' | '));
+  }
+
   console.log('\n3. Queda registrado, no se repite y se puede deshacer\n');
   const hist = (await J('GET', `/clientes/${A.id}/tarifa-aumento`)).body;
   const lista = Array.isArray(hist) ? hist : (hist.aumentos || hist.historial || []);
