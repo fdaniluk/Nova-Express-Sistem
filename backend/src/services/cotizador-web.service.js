@@ -9,7 +9,9 @@
  * ═══ CON QUÉ CALCULA ═══
  * Con el MISMO motor y la misma resolución que el cotizador de la oficina
  * (cotizacion.service + shared/cotizador/cotizador-core). Lo único propio de la web es:
- *   · la ganancia: la de Configuración → "Ganancia cotizador web %". Sin ese valor NO cotiza;
+ *   · la ganancia: la de Configuración → "Ganancia cotizador web %". Sin ese valor NO cotiza.
+ *     Va por tramos del peso facturable TOTAL del envío (21/12/2026): hasta 20 kg, más de
+ *     20 y hasta 50 kg, y más de 50 kg. Un tramo vacío usa la de hasta 20 kg;
  *   · el fuel: el Fuel Nova, que es el que viene puesto en el cotizador de la oficina;
  *   · el seguro: según el valor declarado, igual que la oficina (asegura desde USD 100);
  *   · el redondeo: el total se redondea para ARRIBA al dólar entero.
@@ -45,6 +47,25 @@ const enteroPositivo = (v, def) => {
   const n = parseInt(v, 10);
   return Number.isFinite(n) && n > 0 ? n : def;
 };
+
+/** Los dos cortes de la ganancia por tramos, en kilos facturables del envío entero. */
+const CORTES_GANANCIA = [20, 50];
+
+/**
+ * La ganancia que le toca a un envío según su peso facturable total.
+ * `ganancias` es `{ hasta_20, de_20_a_50, mas_de_50 }` (un tramo en null usa la de hasta
+ * 20 kg) o un número suelto, que vale para todos los pesos.
+ * Los cortes son "hasta e inclusive": 20 kg justos van con el primer tramo y 50 kg justos
+ * con el segundo.
+ */
+function gananciaPara(pesoFacturable, ganancias) {
+  if (typeof ganancias === 'number') return ganancias;
+  const g = ganancias || {};
+  const general = g.hasta_20;
+  if (pesoFacturable <= CORTES_GANANCIA[0]) return general;
+  if (pesoFacturable <= CORTES_GANANCIA[1]) return g.de_20_a_50 ?? general;
+  return g.mas_de_50 ?? general;
+}
 
 /** Topes y máximos. Se leen del entorno cada vez (los tests los achican). */
 function limites() {
@@ -146,14 +167,16 @@ function excedeMaximos(datos, pesoFacturable) {
 }
 
 /**
- * El cálculo. `gananciaPct` viene de Configuración (el que llama ya verificó que existe).
+ * El cálculo. `ganancias` viene de Configuración (el que llama ya verificó que existe):
+ * los tres tramos, o un número suelto. De ahí sale la del peso de ESTE envío.
  * Devuelve:
  *   { estado:'ok', publico:{…lo que viaja a la web…}, interno:{…lo que se guarda…} }
  *   { estado:'consultar', motivo, interno }
  *   { estado:'no_disponible', motivo:'sin_fuel' }
  */
-async function calcular(datos, gananciaPct) {
+async function calcular(datos, ganancias) {
   const { pesoReal, pesoFacturable } = pesos(datos);
+  const gananciaPct = gananciaPara(pesoFacturable, ganancias);
   const base = { peso_real: pesoReal, peso_facturable: pesoFacturable, ganancia_pct: gananciaPct, fuel_pct: null };
 
   const excede = excedeMaximos(datos, pesoFacturable);
@@ -287,5 +310,6 @@ function respuestaError(motivo, mensaje, extra = {}) {
 
 module.exports = {
   WHATSAPP, WHATSAPP_LINK, SERVICIOS,
+  CORTES_GANANCIA, gananciaPara,
   limites, paises, validar, calcular, respuestaConsultar, respuestaError,
 };

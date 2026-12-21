@@ -257,16 +257,33 @@
     const actual = document.getElementById('web-actual');
     const detalle = document.getElementById('web-detalle');
     const input = document.getElementById('web-ganancia-input');
+    const input2050 = document.getElementById('web-ganancia-20-50-input');
+    const inputMas50 = document.getElementById('web-ganancia-mas-50-input');
     if (!actual || !input) return;
     const esc = NovaUtils.escapeHtml || ((s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])));
     const coma = (n) => String(n).replace('.', ',');
     const usd = (n) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+    // La ganancia va por tramos de peso facturable (21/12/2026). Si los tres tramos dan lo
+    // mismo se dice como una sola ganancia.
+    const resumen = (e) => {
+      const g1 = e.ganancia_pct;
+      const g2 = e.ganancia_20_50_pct == null ? g1 : e.ganancia_20_50_pct;
+      const g3 = e.ganancia_mas_50_pct == null ? g1 : e.ganancia_mas_50_pct;
+      if (g1 === g2 && g1 === g3) return `${coma(g1)} % de ganancia`;
+      return `${coma(g1)} % hasta 20 kg, ${coma(g2)} % de 20 a 50 kg y ${coma(g3)} % en más de 50 kg`;
+    };
+    const escritas = () => {
+      const v = (el) => (el && el.value.trim() !== '' ? el.value.trim() : null);
+      return { ganancia_pct: v(input), ganancia_20_50_pct: v(input2050), ganancia_mas_50_pct: v(inputMas50) };
+    };
     let estado = await NovaAPI.configuracion.cotizadorWeb();
     const pintar = (e) => {
       estado = e;
-      actual.textContent = e.encendido ? `encendido, con ${coma(e.ganancia_pct)} % de ganancia` : 'apagado (sin ganancia definida)';
+      actual.textContent = e.encendido ? `encendido, con ${resumen(e)}` : 'apagado (sin ganancia definida)';
       input.value = e.ganancia_pct == null ? '' : coma(e.ganancia_pct);
+      if (input2050) input2050.value = e.ganancia_20_50_pct == null ? '' : coma(e.ganancia_20_50_pct);
+      if (inputMas50) inputMas50.value = e.ganancia_mas_50_pct == null ? '' : coma(e.ganancia_mas_50_pct);
       detalle.textContent = `Consultas de hoy: ${e.consultas_hoy} de ${e.tope_diario}. Cada visitante puede hacer ${e.tope_por_hora} por hora. `
         + `Cotiza solo hasta ${e.maximos.bultos} bultos, ${e.maximos.kg_por_bulto} kg por bulto y ${e.maximos.kg_totales} kg en total; más que eso responde "consultanos por WhatsApp".`;
     };
@@ -278,13 +295,12 @@
     if (btn.dataset.bound) return;
     btn.dataset.bound = '1';
     btn.addEventListener('click', async () => {
-      const raw = input.value.trim();
       btn.disabled = true;
       try {
-        const res = await NovaAPI.configuracion.actualizarCotizadorWeb(raw === '' ? null : raw);
+        const res = await NovaAPI.configuracion.actualizarCotizadorWeb(escritas());
         pintar(res);
         NovaUtils.showAlert(alertBox, res.encendido
-          ? `El cotizador de la web queda encendido con ${coma(res.ganancia_pct)} % de ganancia.`
+          ? `El cotizador de la web queda encendido con ${resumen(res)}.`
           : 'El cotizador de la web queda apagado.', 'success');
       } catch (err) {
         pintar(estado);
@@ -301,7 +317,7 @@
       btnProbar.disabled = true;
       try {
         const r = await NovaAPI.configuracion.probarCotizadorWeb({
-          ganancia_pct: input.value.trim() === '' ? null : input.value.trim(),
+          ...escritas(),
           tipo: val('web-p-tipo'),
           pais: val('web-p-pais'),
           valor_declarado: val('web-p-valor') === '' ? '0' : val('web-p-valor'),

@@ -94,6 +94,28 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   cfg = (await J('GET', '/configuracion/cotizador-web')).body;
   check('un valor que no es número no se guarda y vuelve el anterior', cfg.ganancia_pct === 62.5 && (await page.inputValue('#web-ganancia-input')) === '62,5', `${cfg.ganancia_pct} / ${await page.inputValue('#web-ganancia-input')}`);
 
+  // Los tres tramos de peso (21/12/2026).
+  await page.fill('#web-ganancia-input', '90');
+  await page.fill('#web-ganancia-20-50-input', '85');
+  await page.fill('#web-ganancia-mas-50-input', '80');
+  await page.click('#btn-web-guardar');
+  await esperar(1000);
+  cfg = (await J('GET', '/configuracion/cotizador-web')).body;
+  check('Guardar los tres tramos deja 90 / 85 / 80', cfg.ganancia_pct === 90 && cfg.ganancia_20_50_pct === 85 && cfg.ganancia_mas_50_pct === 80, JSON.stringify(cfg).slice(0, 120));
+  check('la tarjeta dice los tres tramos', /90 % hasta 20 kg, 85 % de 20 a 50 kg y 80 % en más de 50 kg/.test(await page.textContent('#web-actual')), await page.textContent('#web-actual'));
+  await cargar('Brasil', '30', '30', '30', '20', '0');
+  await page.click('#btn-web-probar');
+  await esperar(1200);
+  txt = await page.textContent('#web-p-resultado');
+  check('probar 30 kg usa el 85 %', /Con 85 % de ganancia/.test(txt) && !/sin guardar/.test(txt), txt.slice(0, 160));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'cotizador-web-tramos.png'), fullPage: true });
+  await page.reload();
+  await esperar(1500);
+  await esperar(600);
+  check('al volver a entrar los tres campos traen lo guardado',
+    (await page.inputValue('#web-ganancia-input')) === '90' && (await page.inputValue('#web-ganancia-20-50-input')) === '85' && (await page.inputValue('#web-ganancia-mas-50-input')) === '80',
+    `${await page.inputValue('#web-ganancia-input')} ${await page.inputValue('#web-ganancia-20-50-input')} ${await page.inputValue('#web-ganancia-mas-50-input')}`);
+
   await page.fill('#web-ganancia-input', '');
   await page.click('#btn-web-guardar');
   await esperar(1000);

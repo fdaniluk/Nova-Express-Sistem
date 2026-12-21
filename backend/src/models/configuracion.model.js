@@ -250,19 +250,51 @@ async function actualizarMargenObjetivo(pct) {
 }
 
 // Ganancia del cotizador de la web pública (11/12/2026). null = sin definir.
-async function obtenerGananciaWeb() {
-  const fila = await getDb().prepare('SELECT web_ganancia_pct FROM configuracion_nova WHERE id = 1').get();
-  if (!fila || fila.web_ganancia_pct === null || fila.web_ganancia_pct === undefined) return null;
-  const v = Number(fila.web_ganancia_pct);
-  return Number.isFinite(v) && v > 0 ? v : null;
+// Desde el 21/12/2026 va POR TRAMOS de peso facturable, con dos cortes fijos (20 y 50 kg):
+//   · web_ganancia_pct          → hasta 20 kg. Es además la que ENCIENDE el cotizador.
+//   · web_ganancia_20_50_pct    → más de 20 y hasta 50 kg. Vacía = usa la de hasta 20.
+//   · web_ganancia_mas_50_pct   → más de 50 kg. Vacía = usa la de hasta 20.
+const pctONull = (v) => {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/** Los tres porcentajes guardados, o null si el cotizador está apagado (sin el primero). */
+async function obtenerGananciasWeb() {
+  const fila = await getDb().prepare(
+    'SELECT web_ganancia_pct, web_ganancia_20_50_pct, web_ganancia_mas_50_pct FROM configuracion_nova WHERE id = 1'
+  ).get();
+  const hasta20 = pctONull(fila && fila.web_ganancia_pct);
+  if (hasta20 === null) return null;
+  return {
+    hasta_20: hasta20,
+    de_20_a_50: pctONull(fila.web_ganancia_20_50_pct),
+    mas_de_50: pctONull(fila.web_ganancia_mas_50_pct),
+  };
 }
 
-async function actualizarGananciaWeb(pct) {
-  await getDb().prepare(
-    `INSERT INTO configuracion_nova (id, fuel_pct, web_ganancia_pct)
-     VALUES (1, 0, ?)
-     ON CONFLICT(id) DO UPDATE SET web_ganancia_pct = excluded.web_ganancia_pct`
-  ).run(pct);
+async function obtenerGananciaWeb() {
+  const g = await obtenerGananciasWeb();
+  return g ? g.hasta_20 : null;
+}
+
+/**
+ * Guarda los porcentajes. Una clave que NO viene (undefined) no se toca; null la vacía.
+ * `{ hasta_20, de_20_a_50, mas_de_50 }`; un número suelto es la de hasta 20 (como antes).
+ */
+async function actualizarGananciaWeb(valores) {
+  const v = valores !== null && typeof valores === 'object' ? valores : { hasta_20: valores };
+  const columnas = [
+    ['web_ganancia_pct', v.hasta_20],
+    ['web_ganancia_20_50_pct', v.de_20_a_50],
+    ['web_ganancia_mas_50_pct', v.mas_de_50],
+  ].filter(([, valor]) => valor !== undefined);
+  const db = getDb();
+  await db.prepare('INSERT OR IGNORE INTO configuracion_nova (id, fuel_pct) VALUES (1, 0)').run();
+  for (const [columna, valor] of columnas) {
+    await db.prepare(`UPDATE configuracion_nova SET ${columna} = ? WHERE id = 1`).run(valor);
+  }
   return { ganancia_pct: await obtenerGananciaWeb() };
 }
 
@@ -282,7 +314,7 @@ async function listarFuelTodos() {
 module.exports = {
   obtenerRecargosRevisados, marcarRecargosRevisados,
   obtenerMargenObjetivo, actualizarMargenObjetivo,
-  obtenerGananciaWeb, actualizarGananciaWeb,
+  obtenerGananciaWeb, obtenerGananciasWeb, actualizarGananciaWeb,
   obtenerProformaProximo, actualizarProformaProximo, tomarNumeroProforma, registrarNumeroProformaManual,
   obtenerFuel, listarFuel, actualizarFuel, historialFuel,
   obtenerFuelNova, actualizarFuelNova, historialFuelNova, listarFuelTodos,

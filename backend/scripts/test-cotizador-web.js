@@ -274,6 +274,76 @@ async function main() {
     r.ok && j.opciones[0].precio === esp.eco.p && j.opciones[0].precio < eco.precio, `${JSON.stringify(j.opciones)} vs ${esp.eco.p}`);
   await ganancia(70);
 
+  console.log('\n4 bis. La ganancia por tramos de peso (hasta 20, de 20 a 50, más de 50 kg)\n');
+
+  const tramos = (g1, g2, g3) => fetch(CFG, {
+    method: 'PUT', headers: H(), body: JSON.stringify({ ganancia_pct: g1, ganancia_20_50_pct: g2, ganancia_mas_50_pct: g3 }),
+  });
+  // Un solo bulto chato (el volumétrico no pisa al peso real): el facturable es el peso.
+  const DE = (kg) => ({ tipo: 'export', pais: 'Brasil', valor_declarado: 500, bultos: [{ peso: kg, largo: 30, ancho: 30, alto: 20 }] });
+  // Más de 50 kg en total sin pasar el máximo de 50 kg por bulto: dos bultos.
+  const DOS = (kg) => ({ tipo: 'export', pais: 'Brasil', valor_declarado: 500, bultos: [DE(kg).bultos[0], DE(kg).bultos[0]] });
+
+  for (const [malo, campo] of [['abc', 'ganancia_20_50_pct'], ['-5', 'ganancia_mas_50_pct'], ['900', 'ganancia_20_50_pct']]) {
+    r = await fetch(CFG, { method: 'PUT', headers: H(), body: JSON.stringify({ ganancia_pct: 70, [campo]: malo }) });
+    check(`un tramo "${malo}" se rechaza (400)`, r.status === 400, String(r.status));
+  }
+  j = await (await fetch(CFG, { headers: H() })).json();
+  check('y los tramos siguen vacíos', j.ganancia_pct === 70 && j.ganancia_20_50_pct === null && j.ganancia_mas_50_pct === null, JSON.stringify(j).slice(0, 120));
+
+  r = await tramos('90', '85', '80');
+  j = await r.json();
+  check('se cargan 90 / 85 / 80 y la configuración los devuelve',
+    r.ok && j.encendido === true && j.ganancia_pct === 90 && j.ganancia_20_50_pct === 85 && j.ganancia_mas_50_pct === 80 && String(j.cortes_kg) === '20,50',
+    JSON.stringify(j).slice(0, 160));
+
+  let ipTramo = 20;
+  for (const [nombre, pedido, pf, pct] of [
+    ['5 kg', DE(5), 5, 90],
+    ['20 kg justos (todavía el primer tramo)', DE(20), 20, 90],
+    ['20,5 kg', DE(20.5), 20.5, 85],
+    ['50 kg justos (todavía el segundo tramo)', DE(50), 50, 85],
+    ['50,5 kg en dos bultos', DOS(25.25), 51, 80],
+    ['90 kg en dos bultos', DOS(45), 90, 80],
+  ]) {
+    r = await cotizar(`10.0.1.${ipTramo++}`, pedido);
+    j = await r.json();
+    esp = await esperadoDeLaOficina(pedido, pct, pf);
+    check(`🔴 ${nombre}: la web cobra lo que la oficina con ${pct} %`,
+      r.ok && j.ok === true && j.peso_facturable === pf && j.opciones[0].precio === esp.eco.p, `${JSON.stringify(j).slice(0, 140)} vs ${esp.eco.p}`);
+    const otro = await esperadoDeLaOficina(pedido, pct === 90 ? 85 : 90, pf);
+    check(`   y no lo que daría con otro tramo (${otro.eco.p})`, otro.eco.p !== esp.eco.p, `${otro.eco.p} = ${esp.eco.p}`);
+  }
+  const guardadas = await q('SELECT peso_facturable, ganancia_pct FROM web_cotizaciones WHERE peso_facturable IN (20, 20.5, 51) ORDER BY id DESC LIMIT 3');
+  check('el registro guarda la ganancia del tramo que se usó',
+    guardadas.length === 3 && guardadas.every((f) => f.ganancia_pct === (f.peso_facturable <= 20 ? 90 : f.peso_facturable <= 50 ? 85 : 80)), JSON.stringify(guardadas));
+
+  // La prueba de Configuración usa los mismos tramos, y deja probar otros sin guardar.
+  r = await fetch(`${CFG}/probar`, { method: 'POST', headers: H(), body: JSON.stringify(DE(30)) });
+  j = await r.json();
+  check('la prueba de 30 kg usa el 85 % guardado', r.ok && j.ganancia_pct === 85 && j.ganancia_guardada === 85, `${j.ganancia_pct} ${j.ganancia_guardada}`);
+  r = await fetch(`${CFG}/probar`, { method: 'POST', headers: H(), body: JSON.stringify({ ...DE(30), ganancia_20_50_pct: '60' }) });
+  j = await r.json();
+  check('y se puede probar 60 % en ese tramo sin guardarlo', r.ok && j.ganancia_pct === 60 && j.ganancia_guardada === 85, `${j.ganancia_pct} ${j.ganancia_guardada}`);
+
+  // Un tramo vacío usa la de hasta 20 kg.
+  r = await tramos('90', '', '80');
+  j = await r.json();
+  check('vaciar el tramo de 20 a 50 lo deja en null', r.ok && j.ganancia_20_50_pct === null && j.ganancia_mas_50_pct === 80, JSON.stringify(j).slice(0, 140));
+  r = await cotizar(`10.0.1.${ipTramo++}`, DE(30));
+  j = await r.json();
+  esp = await esperadoDeLaOficina(DE(30), 90, 30);
+  check('🔴 con ese tramo vacío, 30 kg se cobra con la de hasta 20 kg (90 %)', r.ok && j.opciones[0].precio === esp.eco.p, `${JSON.stringify(j.opciones)} vs ${esp.eco.p}`);
+
+  // Cambiar solo la primera (como hacía la pantalla vieja) no toca los otros tramos.
+  await ganancia(70);
+  j = await (await fetch(CFG, { headers: H() })).json();
+  check('guardar solo la de hasta 20 kg no borra las otras', j.ganancia_pct === 70 && j.ganancia_mas_50_pct === 80, JSON.stringify(j).slice(0, 140));
+  // Vuelta al punto de partida del resto del test: una sola ganancia de 70 %.
+  await tramos('70', '', '');
+  j = await (await fetch(CFG, { headers: H() })).json();
+  check('y queda otra vez con una sola ganancia de 70 %', j.ganancia_pct === 70 && j.ganancia_20_50_pct === null && j.ganancia_mas_50_pct === null, JSON.stringify(j).slice(0, 140));
+
   console.log('\n5. El seguro va incluido desde USD 100, como en la oficina\n');
 
   const conValor = async (ip, valor) => (await cotizar(ip, { ...BRASIL, valor_declarado: valor })).json();
