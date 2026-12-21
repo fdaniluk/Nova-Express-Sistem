@@ -60,7 +60,9 @@ CREATE TABLE IF NOT EXISTS clientes (
   gecom_agenda_sf      TEXT,
   -- Agregadas a schema.sql el 14/12/2026 (ya estaban en la base por migración):
   liquidacion_formato TEXT NOT NULL DEFAULT 'estandar',
-  tarifa_pct_desde TEXT
+  tarifa_pct_desde TEXT,
+  -- Aumento 2027 (UPS y DHL) recién desde esta fecha de envío para este cliente (21/12/2026).
+  aumento_2027_desde TEXT
 );
 
 -- Configuración por courier (fuel y umbrales de negocio)

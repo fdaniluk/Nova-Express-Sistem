@@ -671,7 +671,10 @@ async function migrateTarifaKg() {
      aplican (% general del cliente, celda de %, precio por kilo). Las filas sin fecha son
      las cargadas antes de esta regla y se resuelven como siempre (por kilo > celda de % >
      general). Ver profit.service elegirCandidato. */
-  for (const [tabla, col] of [['profit_overrides', 'vigente_desde'], ['tarifa_kg_overrides', 'vigente_desde'], ['clientes', 'tarifa_pct_desde']]) {
+  // clientes.aumento_2027_desde (21/12/2026, pedido de Felipe): cliente al que el aumento 2027
+  // (UPS y DHL) le rige recién desde esa fecha de envío; hasta entonces paga lo de antes.
+  // Vacío = como todos (20/12/2026). Ver puente en services/aumento-{ups,dhl}-2027.service.js.
+  for (const [tabla, col] of [['profit_overrides', 'vigente_desde'], ['tarifa_kg_overrides', 'vigente_desde'], ['clientes', 'tarifa_pct_desde'], ['clientes', 'aumento_2027_desde']]) {
     const cols = (await dbApi.prepare(`PRAGMA table_info(${tabla})`).all()).map((c) => c.name);
     if (!cols.includes(col)) await dbApi.exec(`ALTER TABLE ${tabla} ADD COLUMN ${col} TEXT`);
   }

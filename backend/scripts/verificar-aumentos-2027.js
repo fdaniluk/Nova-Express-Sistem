@@ -41,7 +41,7 @@ async function medir(cuando, salida) {
   const profitService = require('../src/services/profit.service');
   await initDb();
   const db = getDb();
-  const clientes = await db.prepare(`SELECT id, COALESCE(NULLIF(nombre_nova, ''), nombre) AS nombre, activo, tarifa_pct FROM clientes ORDER BY id`).all();
+  const clientes = await db.prepare(`SELECT id, COALESCE(NULLIF(nombre_nova, ''), nombre) AS nombre, activo, tarifa_pct, aumento_2027_desde FROM clientes ORDER BY id`).all();
   const out = { clientes: [], generales: {} };
   const cotizar = async (cli, matriz, motor, courier, tipo, zona, pais, pf) => {
     const zonaEf = pais ? core.resolverZona(pais, courier === 'DHL' ? 'DHL' : 'UPS', tipo) : zona;
@@ -66,7 +66,7 @@ async function medir(cuando, salida) {
       const v = await cotizar(cli, matriz, motor, courier, tipo, null, pais, pf);
       if (v) filas[`${matriz}|${tipo}|${pais}|${pf}`] = v;
     }
-    out.clientes.push({ id: cli.id, nombre: cli.nombre, activo: cli.activo ? 1 : 0, filas });
+    out.clientes.push({ id: cli.id, nombre: cli.nombre, activo: cli.activo ? 1 : 0, sinAumentoHasta: cli.aumento_2027_desde || null, filas });
   }
   fs.writeFileSync(salida, JSON.stringify(out));
   try { await db.close(); } catch { /* nada */ }
@@ -105,7 +105,11 @@ function comparar(A, D, cuando) {
       const clave = `${courier} ${ma}`;
       const rg = r.rango[clave] || (r.rango[clave] = [99, -99]);
       rg[0] = Math.min(rg[0], suba); rg[1] = Math.max(rg[1], suba);
-      const [mn, mx] = esperado(cuando, servicio, ma, Number(pfTxt));
+      // Cliente con el aumento corrido (aumento-2027-excepcion.js): hasta su fecha paga lo de
+      // antes (UPS arriba de 31,5 kg puede moverse hasta 0,35 %: ahí UPS no sube 6 % justo).
+      const sinAumento = cd.sinAumentoHasta && FECHAS[cuando] < cd.sinAumentoHasta;
+      const [mn, mx] = sinAumento ? [-0.05, courier === 'UPS' && ma !== 'kg' ? 0.35 : 0.05] : esperado(cuando, servicio, ma, Number(pfTxt));
+      if (sinAumento) r.sinAumentoHasta = cd.sinAumentoHasta;
       if (suba < mn - 1e-9 || suba > mx + 1e-9) r.mal.push(`${servicio} ${tipo} ${donde} ${pfTxt} kg (${ma === 'kg' ? 'por kilo ' + pd : ma === 'costo' ? 'a costo' : 'ganancia ' + pd + ' %'}): sube ${suba.toFixed(2)} %, se esperaba ${mn} a ${mx}`);
     }
     for (const k of Object.keys((cd && cd.filas) || {})) if (!ca.filas[k]) r.mal.push(`${k}: antes no cotizaba y después sí`);
@@ -164,12 +168,14 @@ function comparar(A, D, cuando) {
     const tot = { ups: [99, -99], upsKg: [99, -99], dhl: [99, -99], dhlKg: [99, -99] };
     const junta = (acc, r, k) => { if (r.rango[k]) { acc[0] = Math.min(acc[0], r.rango[k][0]); acc[1] = Math.max(acc[1], r.rango[k][1]); } };
     for (const r of res) {
-      cot += r.n; junta(tot.ups, r, 'UPS pct'); junta(tot.upsKg, r, 'UPS kg'); junta(tot.dhl, r, 'DHL pct'); junta(tot.dhlKg, r, 'DHL kg');
+      cot += r.n; if (!r.sinAumentoHasta) { junta(tot.ups, r, 'UPS pct'); junta(tot.upsKg, r, 'UPS kg'); junta(tot.dhl, r, 'DHL pct'); junta(tot.dhlKg, r, 'DHL kg'); }
       if (r.mal.length) { const m = malPorCliente.get(r.id) || { nombre: r.nombre, casos: [] }; m.casos.push(...r.mal.map((x) => `[${FECHAS[cuando].slice(8)}/${FECHAS[cuando].slice(5, 7)}] ${x}`)); malPorCliente.set(r.id, m); }
     }
     console.log(TITULO[cuando]);
     console.log(`  UPS con ganancia: ${par(tot.ups)} · UPS por kilo: ${par(tot.upsKg)}`);
     console.log(`  DHL con ganancia: ${par(tot.dhl)} · DHL por kilo: ${par(tot.dhlKg)}`);
+    const exc = res.filter((r) => r.sinAumentoHasta);
+    if (exc.length) console.log(`  Sin aumento todavía en esta fecha (no entran en los rangos de arriba): ${exc.map((r) => `${r.nombre} (#${r.id}, hasta el ${r.sinAumentoHasta})`).join(' · ')}`);
     if (DETALLE) for (const r of res) {
       const p = [];
       for (const k of ['UPS pct', 'UPS kg', 'UPS costo', 'DHL pct', 'DHL kg', 'DHL costo']) if (r.rango[k]) p.push(`${k.replace('pct', 'ganancia').replace('kg', 'por kilo').replace('costo', 'a costo')} ${rg(r, k)}`);

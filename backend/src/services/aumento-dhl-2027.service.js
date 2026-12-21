@@ -283,32 +283,41 @@ const esFecha = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 // creado_en no tiene milésimas: lo cargado en ese mismo segundo es de ANTES del aumento (+999 ms).
 const aIsoUtc = (local) => { const d = new Date(String(local).replace(' ', 'T')); return Number.isNaN(d.getTime()) ? null : new Date(d.getTime() + 999).toISOString(); };
 
+// Cliente SIN AUMENTO hasta una fecha (clientes.aumento_2027_desde; Felipe, 21/12/2026, por PIO
+// ALVAREZ): hasta esa fecha paga lo mismo que pagaba. Si la fecha cae después del 01/01/2027,
+// con la tabla de DHL ya subida, la ganancia baja lo que subió el total de su zona.
 async function puente(r, { clienteId, tipo, zona, pesoFacturable, fecha }) {
   const { hoyLocal } = require('../utils/fecha');
   const f = esFecha(fecha) ? String(fecha) : hoyLocal();
-  if (f >= DESPUES) return r;
   const esKg = r.modo === 'por_kg';
   if (esKg ? !(Number(r.precioKg) > 0) : !(Number(r.profitPct) > 0)) return r;
-  if (esKg && f >= PUENTE_DESDE) return r;
+  const c = await getDb().prepare('SELECT aumento_2027_desde AS d FROM clientes WHERE id = ?').get(clienteId);
+  const desde = c && esFecha(c.d) && c.d > PUENTE_DESDE ? c.d : PUENTE_DESDE;
+  const sinAumento = f < desde;          // todavía no le rige el aumento
+  if (!sinAumento && (f >= DESPUES || esKg)) return r;
   const ya = await getDb().prepare(
     'SELECT creado_en FROM tarifa_aumentos WHERE cliente_id = ? AND usuario = ? AND revertido_en IS NULL ORDER BY id DESC LIMIT 1'
   ).get(clienteId, MARCA);
   if (!ya) return r;
   const aplicado = aIsoUtc(ya.creado_en);
   if (r.desde && aplicado && String(r.desde) > aplicado) return r;   // cargado a mano después del aumento
-  const antes = f < PUENTE_DESDE;
-  if (esKg) return { ...r, precioKg: r2(r.precioKg / factorKg()), puente_dhl: 'antes' };
+  const marca = sinAumento ? (f < PUENTE_DESDE ? 'antes' : 'sin_aumento') : 'ventana';
+  if (esKg) return { ...r, precioKg: r2(r.precioKg / factorKg()), puente_dhl: marca };
   // Con zona, el valor que manda ya lleva el factor de su zona y rango; sin zona sale de un
   // nivel que el aumento no toca (% general o "toda la tabla").
   const z = Number(zona);
-  let factor = 1;
+  let factor = 1; let suba = 0;
   if (ZONAS.includes(z)) {
     const tramo = profitService.derivarTramo(await profitService.obtenerTramos(clienteId), pesoFacturable);
-    factor = factorGanancia(tipo, z, tramo ? rangoDe(tramo) : (Number(pesoFacturable) > 50 ? 'alto' : 'bajo'));
+    const rango = tramo ? rangoDe(tramo) : (Number(pesoFacturable) > 50 ? 'alto' : 'bajo');
+    factor = factorGanancia(tipo, z, rango);
+    suba = subaDhl(tipo, z, rango);
   }
-  const mult = (antes ? 1 : factorKg()) / factor;
+  // sin aumento: la de antes (y si la tabla ya es la 2027, además se descuenta su suba);
+  // ventana 20/12–31/12: la de antes × 1,07.
+  const mult = sinAumento ? 1 / (factor * (f >= DESPUES ? 1 + suba / 100 : 1)) : factorKg() / factor;
   if (mult === 1) return r;
-  return { ...r, profitPct: r2(((1 + Number(r.profitPct) / 100) * mult - 1) * 100), puente_dhl: antes ? 'antes' : 'ventana' };
+  return { ...r, profitPct: Math.max(0, r2(((1 + Number(r.profitPct) / 100) * mult - 1) * 100)), puente_dhl: marca };
 }
 
 /** Ids de los clientes a recorrer. */
