@@ -457,3 +457,5 @@
 #pe-desc { margin-top: .5rem; }
 #mp-gecom:empty { display: none; }
 #mp-gecom { margin-bottom: .4rem; }
+/* En celular el aviso del pie del formulario de pago va arriba de los botones, a todo el ancho. */
+@media (max-width: 640px) { .modal-footer { flex-wrap: wrap; } .mp-aviso { flex: 1 1 100%; margin-right: 0; } }
