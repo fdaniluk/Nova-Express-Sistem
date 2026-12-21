@@ -196,23 +196,36 @@ const esFecha = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 // creado_en no tiene milésimas: lo cargado en ese mismo segundo es de ANTES del aumento (+999 ms).
 const aIsoUtc = (local) => { const d = new Date(String(local).replace(' ', 'T')); return Number.isNaN(d.getTime()) ? null : new Date(d.getTime() + 999).toISOString(); };
 const DESDE = '2026-12-20';   // = UPS_2027_DESDE del motor
+/** Desde qué fecha de envío le rige el aumento 2027 a un cliente (clientes.aumento_2027_desde). */
+async function aumentoDesde(clienteId) {
+  const c = await getDb().prepare('SELECT aumento_2027_desde AS d FROM clientes WHERE id = ?').get(clienteId);
+  return c && esFecha(c.d) && c.d > DESDE ? c.d : DESDE;
+}
+// Cliente SIN AUMENTO hasta una fecha (Felipe, 21/12/2026: "PIO ALVAREZ no se le aplica ningún
+// aumento hasta el 1 de enero"): hasta esa fecha paga lo mismo que pagaba. Como la tabla de UPS
+// ya subió el 20/12, del 20/12 a esa fecha la ganancia baja lo que subió el total:
+// (1 + p nuevo) ÷ 1,07 = (1 + p de antes) ÷ 1,06 en expo (÷ 1,05 en impo). Nunca menos que 0.
 async function puente(r, { clienteId, servicio, tipo, fecha }) {
+  if (!SERVICIOS_UPS.includes(servicio)) return r;
   const f = esFecha(fecha) ? String(fecha) : require('../utils/fecha').hoyLocal();
-  if (!SERVICIOS_UPS.includes(servicio) || f >= DESDE) return r;
   const esKg = r.modo === 'por_kg';
   if (esKg ? !(Number(r.precioKg) > 0) : !(Number(r.profitPct) > 0)) return r;
+  const desde = await aumentoDesde(clienteId);
+  if (f >= desde) return r;
   const ya = await getDb().prepare(
     'SELECT creado_en FROM tarifa_aumentos WHERE cliente_id = ? AND usuario = ? AND revertido_en IS NULL ORDER BY id DESC LIMIT 1'
   ).get(clienteId, MARCA);
   if (!ya) return r;
   const aplicado = aIsoUtc(ya.creado_en);
   if (r.desde && aplicado && String(r.desde) > aplicado) return r;
-  if (esKg) return { ...r, precioKg: r2(r.precioKg / factorKg()), puente_ups: 'antes' };
-  return { ...r, profitPct: r2(((1 + Number(r.profitPct) / 100) / factorGanancia(tipo) - 1) * 100), puente_ups: 'antes' };
+  const marca = f < DESDE ? 'antes' : 'sin_aumento';
+  if (esKg) return { ...r, precioKg: r2(r.precioKg / factorKg()), puente_ups: marca };
+  const div = f < DESDE ? factorGanancia(tipo) : factorKg();
+  return { ...r, profitPct: Math.max(0, r2(((1 + Number(r.profitPct) / 100) / div - 1) * 100)), puente_ups: marca };
 }
 
 module.exports = {
-  puente,
+  puente, aumentoDesde,
   MARCA, PCT_CLIENTE, SUBA_UPS, factorGanancia, factorKg, nuevoPct, nuevoKg,
   mandaTablaOGeneral, planCliente, aplicarCliente, clientesARecorrer,
 };

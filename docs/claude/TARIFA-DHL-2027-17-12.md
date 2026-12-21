@@ -104,3 +104,15 @@ Cómo quedó:
 - Liquidar NO recalcula: usa `envios.total_cobrado` guardado.
 - `verificar-aumentos-2027.js` compara tres fechas de envío: 19/12 (igual que antes), 21/12
   (UPS 7 %, DHL 7,00 %) y 01/01 (DHL 6,2 a 8,1 %).
+
+## 21/12/2026 — Cliente sin aumento hasta una fecha (PIO ALVAREZ)
+
+Felipe: "el cliente PIO ALVAREZ no se le aplica ningún aumento hasta el 1 de enero".
+
+- Columna `clientes.aumento_2027_desde` (fecha de envío desde la que le rige el aumento 2027;
+  vacía = 20/12/2026 como todos). Se carga con `backend/scripts/aumento-2027-excepcion.js`
+  (`"NOMBRE" 2027-01-01`, `--quitar`, o sin argumentos para listar).
+- Hasta esa fecha el puente le devuelve lo que pagaba antes: precio por kilo ÷ 1,07; ganancia
+  de DHL la de antes; ganancia de UPS (1 + p nuevo) ÷ 1,07, porque la tabla de UPS ya subió
+  el 20/12 (Nova absorbe ese 6 % / 5 % hasta la fecha). Desde la fecha, la tarifa con aumento.
+- No toca la tarifa cargada del cliente ni el registro del aumento.
