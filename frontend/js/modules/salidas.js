@@ -593,10 +593,15 @@
     const alto = b.alto != null ? b.alto : e.alto;
     const numBulto = b.numero_bulto != null ? b.numero_bulto : (idx + 1);
 
-    // Iconos (revisión/alerta/tracking) solo en el primer renglón del envío.
+    // Iconos de revisión/alerta: solo en el primer renglón del envío. El camioncito de
+    // tracking va también en cada bulto que tenga su propia guía (pedido de Felipe, 22/12):
+    // en un multibulto cada caja se sigue por separado en la página del courier.
+    const esCourierConTracking = e.courier === 'UPS' || e.courier === 'DHL';
+    const guiaTrack = isFirst ? (e.numero_guia || '') : String(b.numero_guia || '').trim();
+    const trackIcon = esCourierConTracking && guiaTrack ? trackBtnHtml(guiaTrack, e.courier) : '';
     const guiaIcons = isFirst
-      ? `${revisionIconHtml(e)}${alert ? alertIconHtml(alert, e) : ''}${(e.courier === 'UPS' || e.courier === 'DHL') && e.numero_guia ? trackBtnHtml(e.numero_guia, e.courier) : ''}`
-      : '';
+      ? `${revisionIconHtml(e)}${alert ? alertIconHtml(alert, e) : ''}${trackIcon}`
+      : trackIcon;
 
     // Lápiz para editar la guía de ESTE bulto: solo en bultos reales (id no nulo).
     // En el bulto único (sintético, id null) la guía se edita con el modal del envío.
@@ -4969,6 +4974,15 @@
         cell.innerHTML = original;
         const guiaNueva = bulto.numero_guia || envio.numero_guia || '';
         cell.querySelector('.bulto-guia-text').textContent = guiaNueva;
+        // El camioncito de un bulto (sub-fila) sigue la guía de ESE bulto: si la cambiaron,
+        // tiene que llevar a la nueva; si la borraron, se va; si no tenía y ahora tiene, aparece.
+        if (tr.classList.contains('bulto-detail-row')) {
+          cell.querySelector('.track-btn')?.remove();
+          const guiaBulto = String(bulto.numero_guia || '').trim();
+          if (guiaBulto && (envio.courier === 'UPS' || envio.courier === 'DHL')) {
+            cell.insertAdjacentHTML('beforeend', trackBtnHtml(guiaBulto, envio.courier));
+          }
+        }
         // Se re-evalúa el pintado: si la corrigieron, la celda tiene que dejar de estar
         // marcada en el acto, sin recargar la pantalla.
         const malAhora = typeof validarGuia === 'function'
