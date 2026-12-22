@@ -1222,3 +1222,36 @@
   .semana-row { flex-wrap: wrap; row-gap: 4px; }
   .semana-row-name { flex: 1 1 calc(100% - 24px); white-space: normal; }
 }
+
+/* Google Maps (22/12/2026): la dirección con calle y número es un botón que abre el
+   recorrido. Pensado para el pulgar: toda la franja se toca, 48px de alto mínimo. */
+.pickup-dir-maps {
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0.4rem 0.4rem 0.4rem 0.7rem;
+  background: var(--color-ice);
+  border: 1px solid #D3DFEE;
+  border-radius: 10px;
+  color: var(--color-primary);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pickup-dir-maps svg { margin-top: 0; }
+.pickup-dir-maps .dir-texto { flex: 1; min-width: 0; font-weight: 500; line-height: 1.25; }
+.pickup-dir-maps .dir-ir {
+  display: inline-flex; align-items: center; gap: 0.35rem; flex-shrink: 0;
+  min-height: 38px; padding: 0 0.8rem;
+  background: var(--color-primary); color: #fff;
+  border-radius: 8px; font-weight: 600; font-size: 0.82rem; white-space: nowrap;
+}
+.pickup-dir-maps .dir-ir svg { color: #fff; }
+.pickup-dir-maps:hover .dir-ir { background: var(--color-primary-light); }
+.pickup-dir-maps:active { opacity: 0.85; }
+.en-camioneta .pickup-dir-maps { background: rgba(255,255,255,0.6); border-color: rgba(37,99,235,0.35); }
+.detalle-maps {
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 44px; margin-top: 0.5rem; padding: 0 1rem;
+  background: var(--color-primary); color: #fff; border-radius: 8px;
+  font-weight: 600; font-size: 0.9rem; text-decoration: none;
+}
