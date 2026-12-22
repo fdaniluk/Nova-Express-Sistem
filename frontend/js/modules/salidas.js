@@ -2453,7 +2453,7 @@
     let title = info.label;
     if (envio && (envio.tracking_detalle || envio.tracking_fecha)) {
       const partes = [info.label];
-      if (envio.tracking_detalle) partes.push('UPS: ' + envio.tracking_detalle);
+      if (envio.tracking_detalle) partes.push((envio.courier === 'DHL' ? 'DHL' : 'UPS') + ': ' + envio.tracking_detalle);
       if (envio.tracking_fecha) partes.push('consultado ' + envio.tracking_fecha);
       title = partes.join('\n');
     }
