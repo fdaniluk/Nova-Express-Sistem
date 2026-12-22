@@ -232,7 +232,11 @@ async function avisosDePickup(antes, despues, actorId) {
     if (ids.length) salida.push({ usuarios: ids, aviso: base('Cambió un pickup tuyo', despues) });
   }
 
-  for (const s of salida) await enviarAUsuarios(s.usuarios, s.aviso);
+  for (const s of salida) {
+    const n = await enviarAUsuarios(s.usuarios, s.aviso);
+    // Rastro en el log (22/12/2026): sin esto no se podía saber si un aviso había salido.
+    console.log(`[push] pickup ${id}: "${s.aviso.titulo}" → usuarios ${s.usuarios.join(',')} · ${n} dispositivo(s) · lo hizo el usuario ${actorId ?? '?'}`);
+  }
   return salida;
 }
 
