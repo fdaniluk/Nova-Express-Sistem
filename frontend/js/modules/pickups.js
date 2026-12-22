@@ -416,6 +416,44 @@
     guardarOrden(id, nueva);
   }
 
+  // Google Maps (22/12/2026): si la dirección tiene calle y número y todavía hay que ir,
+  // la dirección entera es un botón que abre Maps con el recorrido desde donde está el
+  // chofer (en el celular abre la app). Con solo la zona ("Hurlingham") queda como texto.
+  const PIN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+  const IR_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M21.2 2.8 2.9 10.4c-.8.3-.7 1.4.1 1.6l7 1.9 1.9 7c.2.8 1.3.9 1.6.1L21.2 2.8z"/></svg>';
+  function tieneCalleYNumero(dir) {
+    return /[a-záéíóúñü]{3,}[^\d]*\d{1,5}/i.test(String(dir || ''));
+  }
+  // Lo que se le pasa a Maps. Muchas direcciones se cargan sin localidad ("Zuviria 230"):
+  // si es la dirección de recolección de la ficha del cliente, se le suman la localidad y
+  // el código postal de la ficha para que Maps no la confunda con otra calle igual.
+  const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  function destinoMaps(p) {
+    const partes = [String(p.direccion || '').trim()];
+    const c = clientes.find((x) => x.id === p.cliente_id);
+    if (c && sinAcentos(c.direccion_recoleccion) === sinAcentos(p.direccion)) {
+      const dir = sinAcentos(p.direccion);
+      if (c.localidad && !dir.includes(sinAcentos(c.localidad))) partes.push(String(c.localidad).trim());
+      if (c.codigo_postal && !dir.includes(sinAcentos(c.codigo_postal))) partes.push(String(c.codigo_postal).trim());
+    }
+    if (!/argentina/i.test(partes[0])) partes.push('Buenos Aires', 'Argentina');
+    return partes.join(', ');
+  }
+  function mapsUrl(p, comoLlegar) {
+    const q = encodeURIComponent(destinoMaps(p));
+    return comoLlegar
+      ? `https://www.google.com/maps/dir/?api=1&destination=${q}`
+      : `https://www.google.com/maps/search/?api=1&query=${q}`;
+  }
+  function direccionHtml(p, esEntrega, tipo, sc) {
+    const texto = `${esEntrega && tipo !== 'cliente' ? 'Entregar en: ' : ''}${escHtml(p.direccion)}`;
+    const hayQueIr = tipo !== 'cliente' && tipo !== 'courier' && sc !== 'dep';
+    if (hayQueIr && tieneCalleYNumero(p.direccion)) {
+      return `<a class="pickup-direccion pickup-dir-maps" href="${escAttr(mapsUrl(p, true))}" target="_blank" rel="noopener" draggable="false" title="Abrir el recorrido en Google Maps">${PIN_SVG}<span class="dir-texto">${texto}</span><span class="dir-ir">${IR_SVG}Cómo llegar</span></a>`;
+    }
+    return `<div class="pickup-direccion">${PIN_SVG}<span>${texto}</span></div>`;
+  }
+
   function buildPickupCard(p) {
     const tipo = p.tipo_recoleccion || 'normal';
     const esGris = tipo === 'cliente' || tipo === 'courier';
@@ -526,7 +564,7 @@
           </div>
           <div class="pickup-client-name">${escHtml(p.cliente_nombre)}</div>
         </div>
-        <div class="pickup-direccion"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${esEntrega && tipo !== 'cliente' ? 'Entregar en: ' : ''}${escHtml(p.direccion)}</span></div>
+        ${direccionHtml(p, esEntrega, tipo, sc)}
         <div class="pickup-actions">
           ${actionsHtml}
           ${cobranzaRowHtml}
@@ -674,6 +712,8 @@
     document.getElementById('detalle-fecha').textContent = NovaUtils.formatDate(p.fecha);
     document.getElementById('detalle-hora').innerHTML = horarioHtml(p);
     document.getElementById('detalle-dir').textContent = p.direccion;
+    const dm = document.getElementById('detalle-maps');
+    if (dm) dm.href = mapsUrl(p, tieneCalleYNumero(p.direccion));
     document.getElementById('detalle-notas').textContent = p.notas || '—';
     document.getElementById('detalle-courier').textContent = p.courier || '—';
     const sc = estadoPickup(p);
