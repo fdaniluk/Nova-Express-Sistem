@@ -119,7 +119,7 @@ async function main() {
   check('envío sin precio: profit_flete null', sal0 && sal0.profit_flete == null, JSON.stringify(sal0 && sal0.profit_flete));
   const fs = require('fs');
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'salidas.html'), 'utf8');
-  check('la grilla tiene "Profit total" y "Profit flete" (41 columnas, Resultado estimado de 3)', /Profit total</.test(html) && /data-col="profit_flete"/.test(html) && /thg-resultado" colspan="3"/.test(html) && /colspan="41"/.test(html));
+  check('la grilla tiene "Profit total" y "Profit flete" (42 columnas, Resultado estimado de 4)', /Profit total</.test(html) && /data-col="profit_flete"/.test(html) && /thg-resultado" colspan="4"/.test(html) && /colspan="42"/.test(html));
 
   // ── 3a. Otros conceptos en la liquidación ────────────────────────────────────────
   console.log('\n3a. Otros conceptos en la liquidación\n');

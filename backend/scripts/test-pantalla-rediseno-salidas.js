@@ -145,13 +145,13 @@ async function main() {
     const c = (col) => tr.querySelector(`td[data-col="${col}"]`);
     return {
       total: c('total').textContent.trim(), flete: c('flete').textContent.trim(),
-      descuento: c('descuento').innerHTML, profit: c('profit').textContent.trim(),
+      seguro: c('seguro').innerHTML, profit: c('profit').textContent.trim(),
       compra: c('compra_total').textContent.trim(),
     };
   }, e1.id);
   check('Venta Total dice 250.00 (sin "$")', celdas.total.startsWith('250.00'), celdas.total);
   check('Flete es un número con punto decimal', /^\d+\.\d\d$/.test(celdas.flete), celdas.flete);
-  check('Descuento 0 va en gris (.em) y no como "$0.00"', /class="em">0</.test(celdas.descuento) && !/\$/.test(celdas.descuento), celdas.descuento);
+  check('Un importe en 0 (Seguro) va en gris (.em) y no como "$0.00"', /class="em">0</.test(celdas.seguro) && !/\$/.test(celdas.seguro), celdas.seguro);
   check('Profit sin "$"', !/\$/.test(celdas.profit) && cerca(num(celdas.total) - num(celdas.compra), num(celdas.profit)), `${celdas.total} − ${celdas.compra} = ${celdas.profit}`);
 
   console.log('\n3. La banda de grupos cubre las 41 columnas y se pliega con el bloque UPS\n');
@@ -170,10 +170,10 @@ async function main() {
     };
   });
   check('hay 8 grupos', banda.grupos === 8, String(banda.grupos));
-  check('la suma de colspans es igual a las columnas de abajo (41)', banda.colspanTotal === banda.cols && banda.cols === 41, `${banda.colspanTotal} vs ${banda.cols}`);
+  check('la suma de colspans es igual a las columnas de abajo (42)', banda.colspanTotal === banda.cols && banda.cols === 42, `${banda.colspanTotal} vs ${banda.cols}`);
   check('los grupos son Identificación · Bulto · Medidas · Venta · Costos · Resultado · Factura UPS · Estado',
     /Identificaci/.test(banda.textos[0]) && /Bulto/.test(banda.textos[1]) && /Medidas/.test(banda.textos[2]) && /Venta/.test(banda.textos[3])
-      && /Costos/.test(banda.textos[4]) && /Resultado/.test(banda.textos[5]) && /UPS/.test(banda.textos[6]) && /Estado/.test(banda.textos[7]), banda.textos.join(' | '));
+      && /Costo estimado/.test(banda.textos[4]) && /Resultado/.test(banda.textos[5]) && /UPS/.test(banda.textos[6]) && /Estado/.test(banda.textos[7]), banda.textos.join(' | '));
   check('el grupo "Factura UPS" está plegado junto con el bloque UPS (nada pendiente de revisión)', banda.tablaPlegada && !banda.upsVisible, JSON.stringify({ plegada: banda.tablaPlegada, ups: banda.upsVisible }));
   check('la fila de rótulos se pega debajo de la banda (top > 0)', parseFloat(banda.topRotulos) >= 20, banda.topRotulos);
   await page.click('#btn-toggle-ups');

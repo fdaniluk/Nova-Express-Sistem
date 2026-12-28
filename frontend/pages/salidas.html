@@ -17,7 +17,7 @@
        inline, porque si queda solo en main.css Chrome a veces lo lee tarde y saltea el fundido. -->
   <style>@view-transition { navigation: auto; }</style>
   <link rel="stylesheet" href="../css/main.css?v=20261215a">
-  <link rel="stylesheet" href="../css/modules/salidas.css?v=20261214e">
+  <link rel="stylesheet" href="../css/modules/salidas.css?v=20261228a">
   <!-- Acá se cargaba la librería xlsx desde un CDN, para el viejo botón "Exportar Excel".
        Se fue con el botón el 06/08/2026: la planilla del cierre la arma el servidor, así
        que esta pantalla ya no le pide nada a internet. Si alguna vez vuelve a hacer falta
@@ -195,7 +195,7 @@
           <table class="salidas-table" id="salidas-table">
             <thead>
               <!-- Banda de grupos (09/09/2026): una fila arriba de los rótulos que agrupa las
-                   columnas por lo que son. Los colspans SUMAN 41 = las columnas de abajo; si se
+                   columnas por lo que son. Los colspans SUMAN 42 = las columnas de abajo; si se
                    agrega o saca una columna hay que tocar el grupo que corresponde. El grupo
                    "Factura UPS" lleva .ups-col para plegarse con las columnas UPS. -->
               <tr class="th-groups">
@@ -203,9 +203,9 @@
                 <th class="thg thg-bulto" colspan="3" title="Bulto, tipo de paquete y dirección">Bulto</th>
                 <th class="thg thg-medidas" colspan="6" title="Medidas en cm y pesos en kg; el facturable es el que se cobra">Medidas y pesos</th>
                 <th class="thg thg-venta" colspan="3" title="Lo que se le cobra al cliente">Venta</th>
-                <th class="thg thg-costos" colspan="9" title="Lo que el sistema estima que nos cobra el courier, concepto por concepto (compra estimada)">Costo estimado</th>
-                <th class="thg thg-resultado" colspan="3" title="Profit total y % calculados por nosotros (venta − compra estimada) y el profit de solo el flete. El real contra la factura está en el bloque Factura UPS.">Resultado estimado</th>
-                <th class="thg thg-ups ups-col" colspan="7" title="Lo que el courier facturó de verdad por esta guía (se carga en Facturas). Costo UPS es el total; Flete+Fuel UPS solo el renglón base, la diferencia son los recargos">Factura UPS</th>
+                <th class="thg thg-costos" colspan="5" title="Lo que el sistema estima que nos cobra el courier, concepto por concepto (compra estimada)">Costo estimado</th>
+                <th class="thg thg-resultado" colspan="4" title="Profit total y profit de solo el flete, cada uno con su % sobre el costo, calculados por nosotros (venta − compra estimada). La comparación contra la factura está en el bloque de al lado.">Resultado estimado</th>
+                <th class="thg thg-ups ups-col" colspan="11" title="De a pares: primero lo que estimamos nosotros y pegado, con fondo, lo que el courier facturó de verdad por esta guía (se carga en Facturas). Sin factura, lo real queda con una raya.">Estimado vs Factura UPS</th>
                 <th class="thg thg-estado" colspan="2" title="Estado de cobro del envío y observaciones">Estado</th>
               </tr>
               <tr class="th-cols">
@@ -230,32 +230,32 @@
                 <th data-col="asegurado" style="width:52px" title="Si el envío lleva seguro (valor declarado)"><div class="th-inner">Aseg<button class="filter-btn" data-filter="asegurado" title="Filtrar">▼</button></div></th>
                 <th data-col="total" class="num" style="width:75px" title="Venta total: lo que se le cobra al cliente por el envío (sin cargos posteriores)"><div class="th-inner">Venta Total<span class="sort-icon"></span></div></th>
                 <th data-col="flete" class="num" style="width:70px" title="Flete de tabla del courier para ese peso y zona (compra estimada, sin fuel)"><div class="th-inner">Flete<span class="sort-icon"></span></div></th>
-                <th data-col="descuento" class="num" style="width:65px" title="Descuento del courier sobre el flete (resta de la compra)"><div class="th-inner">Dscto<span class="sort-icon"></span></div></th>
                 <th data-col="seguro" class="num" style="width:65px" title="Seguro al costo: lo que cobra el courier por el valor declarado (o la protección de documentos en DHL)"><div class="th-inner">Seguro<span class="sort-icon"></span></div></th>
                 <th data-col="fuel" class="num" style="width:65px" title="Fuel al costo: el % de combustible del courier aplicado sobre flete y recargos"><div class="th-inner">Fuel<span class="sort-icon"></span></div></th>
-                <th data-col="flete_fuel" class="num" style="width:78px" title="Flete + Fuel: es el renglón que UPS factura junto por cada guía"><div class="th-inner">Flete+Fuel<span class="sort-icon"></span></div></th>
-                <th data-col="derechos" class="num" style="width:65px" title="Derechos de exportación al costo (cuando el courier los cobra)"><div class="th-inner">Derechos<span class="sort-icon"></span></div></th>
                 <th data-col="adicionales" class="num" style="width:65px" title="Adicionales al costo: surge, manejo, área remota, residencial, mayor tamaño… (el detalle está en el modal, bloque Costos)"><div class="th-inner">Adic<span class="sort-icon"></span></div></th>
-                <th data-col="otros" class="num" style="width:60px" title="Otros costos al costo que no entran en ninguna columna"><div class="th-inner">Otros<span class="sort-icon"></span></div></th>
                 <th data-col="compra_total" class="num" style="width:80px" title="Compra total estimada: flete − descuento + seguro + fuel + derechos + adicionales + otros + cargos posteriores. Es lo que el sistema calcula que nos va a cobrar el courier"><div class="th-inner">Compra Total<span class="sort-icon"></span></div></th>
                 <th data-col="profit" class="num" style="width:74px" title="Profit total del envío: venta − compra estimada (flete, fuel, seguro, surge, adicionales…)"><div class="th-inner">Profit total<span class="sort-icon"></span></div></th>
+                <th data-col="porcentaje" class="num" style="width:64px" title="% del profit total: profit total ÷ compra estimada"><div class="th-inner">% Profit<span class="sort-icon"></span></div></th>
                 <th data-col="profit_flete" class="num" style="width:74px" title="Lo que deja SOLO el flete: flete de venta − flete de tabla del courier. Sin fuel, seguro, surge ni ningún otro concepto"><div class="th-inner">Profit flete<span class="sort-icon"></span></div></th>
-                <th data-col="porcentaje" class="num" style="width:64px" title="Margen estimado: profit total ÷ compra estimada, en %"><div class="th-inner">Margen %<span class="sort-icon"></span></div></th>
-                <th data-col="costo_facturado" class="num ups-col" style="width:78px" title="Costo UPS: TODO lo que el courier facturó por esta guía (flete + fuel + recargos + percepción si la hubo). En rojo con ⚠ cuando trae algo no previsto; comparar contra Compra total"><div class="th-inner">Costo UPS<span class="sort-icon"></span></div></th>
-                <th data-col="flete_fuel_ups" class="num ups-col" style="width:88px" title="Flete + fuel que facturó UPS por la guía (sin recargos). Rojo si difiere de nuestro Flete+Fuel en más de USD 2"><div class="th-inner">Flete+Fuel UPS<span class="sort-icon"></span></div></th>
-                <th data-col="porcentaje_real" class="num ups-col" style="width:70px" title="Margen real: profit real ÷ costo facturado por el courier, en %"><div class="th-inner">Margen real<span class="sort-icon"></span></div></th>
-                <!-- La doble vista (31/08): el profit contra la factura REAL del courier, al lado
-                     del estimado de siempre. Ninguno pisa al otro. -->
-                <th class="num ups-col" style="width:80px" title="Profit real: Venta − Costo UPS facturado (lo que de verdad quedó, contra la factura y no contra la estimación)"><div class="th-inner">Profit Real</div></th>
-                <th data-col="peso_facturado" class="num ups-col" style="width:70px" title="Kilos que facturó UPS. En rojo cuando pesó de más de lo tolerado; el % va en el tooltip de la celda"><div class="th-inner">Peso UPS<span class="sort-icon"></span></div></th>
+                <th data-col="porcentaje_flete" class="num" style="width:64px" title="% del profit de flete: profit flete ÷ flete de tabla del courier (neto de su descuento)"><div class="th-inner">% Flete<span class="sort-icon"></span></div></th>
+                <!-- Espejo estimado vs factura (28/12/2026, pedido de Felipe): de a pares, primero el nuestro y pegado el de la factura (.col-real), para comparar lo mismo contra lo mismo. Los estimados se repiten acá a propósito: el bloque se pliega entero. -->
+                <th data-col="compra_est" class="num ups-col" style="width:80px" title="Compra total estimada por nosotros (la misma de Costo estimado), al lado de lo que facturó el courier"><div class="th-inner">Compra est.</div></th>
+                <th data-col="costo_facturado" class="num ups-col col-real" style="width:78px" title="Costo UPS: TODO lo que el courier facturó por esta guía (flete + fuel + recargos + percepción si la hubo). En rojo con ⚠ cuando trae algo no previsto; comparar contra Compra total"><div class="th-inner">Costo UPS<span class="sort-icon"></span></div></th>
+                <th data-col="flete_fuel" class="num ups-col" style="width:84px" title="Flete + Fuel estimado por nosotros: es el renglón que UPS factura junto por cada guía"><div class="th-inner">Flete+Fuel est.<span class="sort-icon"></span></div></th>
+                <th data-col="flete_fuel_ups" class="num ups-col col-real" style="width:88px" title="Flete + fuel que facturó UPS por la guía (sin recargos). Rojo si difiere de nuestro Flete+Fuel en más de USD 2"><div class="th-inner">Flete+Fuel UPS<span class="sort-icon"></span></div></th>
+                <th data-col="profit_est" class="num ups-col" style="width:74px" title="Profit total estimado (el mismo de Resultado estimado), al lado del real"><div class="th-inner">Profit est.</div></th>
+                <th class="num ups-col col-real" style="width:80px" title="Profit real: Venta − Costo UPS facturado (lo que de verdad quedó, contra la factura y no contra la estimación)"><div class="th-inner">Profit Real</div></th>
+                <th data-col="porcentaje_est" class="num ups-col" style="width:64px" title="% estimado: profit total ÷ compra estimada"><div class="th-inner">% est.</div></th>
+                <th data-col="porcentaje_real" class="num ups-col col-real" style="width:70px" title="Margen real: profit real ÷ costo facturado por el courier, en %"><div class="th-inner">% real<span class="sort-icon"></span></div></th>
                 <th class="num ups-col" style="width:70px" title="Nuestro peso facturable (el mismo P.Fact de la izquierda), puesto acá para compararlo con el de UPS"><div class="th-inner">Peso Nova</div></th>
+                <th data-col="peso_facturado" class="num ups-col col-real" style="width:70px" title="Kilos que facturó UPS. En rojo cuando pesó de más de lo tolerado; el % va en el tooltip de la celda"><div class="th-inner">Peso UPS<span class="sort-icon"></span></div></th>
                 <th class="ups-col" style="width:70px" title="Revisión de la factura: ✓ aprobada, ✕ a revisar, ⚑ en reclamo. Con factura y sin decisión aparece la botonera"><div class="th-inner">Revisión<button class="filter-btn" data-filter="revision" title="Filtrar">▼</button></div></th>
                 <th data-col="estado" style="width:100px" title="Estado de cobro: pendiente (con los días desde la salida), liquidado, etc."><div class="th-inner">Estado<button class="filter-btn" data-filter="estado" title="Filtrar">▼</button><span class="sort-icon"></span></div></th>
                 <th style="width:140px" title="Observaciones del envío (se editan en el modal)">Observaciones</th>
               </tr>
             </thead>
             <tbody id="salidas-body">
-              <tr><td colspan="41" class="salidas-empty">Cargando…</td></tr>
+              <tr><td colspan="42" class="salidas-empty">Cargando…</td></tr>
             </tbody>
           </table>
         </div>

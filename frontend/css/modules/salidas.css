@@ -1766,3 +1766,11 @@ body.salidas-page .page-header.sal-header {
 .saled-modo-btn.on { background: var(--color-primary, #1a3a5c); color: #fff; }
 .saled-venta-pie { display: flex; align-items: center; gap: .6rem; margin: .4rem 0 .2rem; flex-wrap: wrap; }
 .venta-manual-chip { font-size: .72rem; background: #fff4e5; color: #8a4b00; border: 1px solid #f3c98b; border-radius: 999px; padding: .05rem .5rem; }
+
+/* Espejo estimado vs factura (28/12/2026): en el bloque UPS las columnas van de a pares, la
+   nuestra y pegada la de la factura. La de la factura (.col-real) lleva un fondo suave del
+   color del bloque y cada par arranca con una raya, para leerlo de un vistazo. */
+.salidas-table thead tr.th-cols th.ups-col.col-real { background: #fde9cd; color: #8a4207; }
+.salidas-table tbody tr[data-envio-id] > td.ups-col.col-real:not(.cell-desvio-rojo) { background: #fff8ee; }
+.salidas-table thead tr.th-cols th.ups-col:not(.col-real),
+.salidas-table tbody tr[data-envio-id] > td.ups-col:not(.col-real) { border-left: 2px solid #e3e6ef; }

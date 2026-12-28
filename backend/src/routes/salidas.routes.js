@@ -306,6 +306,14 @@ async function listarSalidas({ desde, hasta } = {}) {
     if (!vd || row.flete == null) return null;
     return r2(vd.flete - ((Number(row.flete) || 0) - (Number(row.descuento) || 0)));
   };
+  // % del profit de flete (28/12/2026, pedido de Felipe): sobre el costo, como el % del profit
+  // total → profit flete ÷ flete de tabla del courier neto de su descuento. Sin costo, null.
+  const pctFleteDe = (row) => {
+    const pf = profitFleteDe(row);
+    const costo = (Number(row.flete) || 0) - (Number(row.descuento) || 0);
+    if (pf == null || !(costo > 0)) return null;
+    return Math.round((pf / costo) * 10000) / 100;
+  };
 
   // Profit/porcentaje/compra_total derivados AL VUELO por deriveProfit (utils/profit.js),
   // la MISMA función que agrega el Dashboard, para que coincidan al centavo.
@@ -394,6 +402,7 @@ async function listarSalidas({ desde, hasta } = {}) {
     // − flete de tabla del courier (neto del descuento de costo). Estimado siempre: la
     // factura del courier no separa el flete por concepto con esa precisión.
     profit_flete: profitFleteDe(row),
+    porcentaje_flete: pctFleteDe(row),
     ...deriveProfit(row),
     // La doble vista de la oficina (31/08): el estimado SIEMPRE y el real cuando hay
     // factura, cada uno en su campo. Ninguno pisa al otro; deriveProfit queda igual.

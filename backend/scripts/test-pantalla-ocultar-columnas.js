@@ -35,7 +35,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
   const e2 = (await alta('1Z000OCULTAR000002')).body;
   check('fixture: dos envíos', e1 && e1.id && e2 && e2.id);
 
-  const exe = ['/opt/pw-browsers/chromium/chrome-linux/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find((p) => fs.existsSync(p));
+  const exe = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium/chrome-linux/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find((p) => fs.existsSync(p));
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   await ctx.addCookies([{ name: 'nova_session', value: TOKEN, url: BASE }]);
@@ -61,21 +61,23 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
   check('Seguro y Fuel desaparecen del thead', !(await visible('seguro')) && !(await visible('fuel')) && (await visible('flete')));
   check('y de las filas', !(await tdVisible(e1.id, 'seguro')) && !(await tdVisible(e2.id, 'fuel')) && (await tdVisible(e1.id, 'flete')));
   const g = await grupoSpan('thg-costos');
-  check('la banda "Costos (USD)" abarca 2 columnas menos (9 → 7)', g && g[0] === 7, JSON.stringify(g));
+  check('la banda "Costo estimado" abarca 2 columnas menos (5 → 3)', g && g[0] === 3, JSON.stringify(g));
   check('el botón marca 2 ocultas', /2/.test(await page.textContent('#btn-hide-cols')) && !!(await page.$('#btn-hide-cols.active')));
   // Un grupo entero oculto desaparece.
-  // (28/10: el grupo Resultado estimado tiene 3 columnas: Profit total, Profit flete y %.)
+  // (28/12: el grupo Resultado estimado tiene 4 columnas: Profit total, su %, Profit flete y su %.)
   await page.click('#hidden-cols-panel input[value="profit"]');
   await page.click('#hidden-cols-panel input[value="profit_flete"]');
   await page.click('#hidden-cols-panel input[value="porcentaje"]');
+  await page.click('#hidden-cols-panel input[value="porcentaje_flete"]');
   await esperar(300);
   const gr = await grupoSpan('thg-resultado');
   check('ocultando Profit total, Profit flete y % desaparece el título "Resultado"', gr && gr[1] === 'none', JSON.stringify(gr));
   await page.click('#hidden-cols-panel input[value="profit"]');
   await page.click('#hidden-cols-panel input[value="profit_flete"]');
   await page.click('#hidden-cols-panel input[value="porcentaje"]');
+  await page.click('#hidden-cols-panel input[value="porcentaje_flete"]');
   await esperar(300);
-  check('al volver a tildarlas, "Resultado" vuelve con sus 3 columnas', JSON.stringify(await grupoSpan('thg-resultado')) === '[3,"table-cell"]', JSON.stringify(await grupoSpan('thg-resultado')));
+  check('al volver a tildarlas, "Resultado" vuelve con sus 4 columnas', JSON.stringify(await grupoSpan('thg-resultado')) === '[4,"table-cell"]', JSON.stringify(await grupoSpan('thg-resultado')));
 
   console.log('\n2. Sobrevive al re-render, al filtro y a recargar\n');
   await page.fill('#buscador', 'OCULTAR');
@@ -95,10 +97,11 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
   await page.keyboard.press('ArrowRight');
   await esperar(200);
   const despues = await colActiva();
-  check(`→ desde Flete va a Dscto, que está visible (${antes} → ${despues})`, antes === 'flete' && despues === 'descuento', `${antes} → ${despues}`);
+  // (28/12: salieron Dscto, Flete+Fuel, Derechos y Otros de Costo estimado: después de Flete vienen Seguro y Fuel, ocultas, y Adic.)
+  check(`→ desde Flete saltea Seguro y Fuel, ocultas (${antes} → ${despues})`, antes === 'flete' && despues !== 'seguro' && despues !== 'fuel', `${antes} → ${despues}`);
   await page.keyboard.press('ArrowRight');
   await esperar(200);
-  check('la siguiente es Flete+Fuel (Seguro y Fuel salteadas)', (await colActiva()) === 'flete_fuel', await colActiva());
+  check('la siguiente es Compra Total', (await colActiva()) === 'compra_total', await colActiva());
 
   console.log('\n4. Convive con el bloque UPS y las fijas\n');
   await page.click('#btn-toggle-ups');
@@ -118,7 +121,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
   await page.click('#hidden-cols-panel .hidden-cols-all');
   await esperar(300);
   check('"Mostrar todas" las trae de vuelta', (await visible('seguro')) && (await visible('fuel')) && !(await page.$('#btn-hide-cols.active')));
-  check('la banda "Costos (USD)" vuelve a 9', JSON.stringify(await grupoSpan('thg-costos')) === '[9,"table-cell"]', JSON.stringify(await grupoSpan('thg-costos')));
+  check('la banda "Costo estimado" vuelve a 5', JSON.stringify(await grupoSpan('thg-costos')) === '[5,"table-cell"]', JSON.stringify(await grupoSpan('thg-costos')));
   check('ningún error en la pantalla', errores.length === 0, errores.slice(0, 3).join(' | '));
 
   console.log(`\n${ok} pasaron · ${fail} fallaron`);

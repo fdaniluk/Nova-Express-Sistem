@@ -81,16 +81,16 @@
   // El re-render destruye los td, por eso se guardan índices y se vuelve a resolver el td.
   // La columna 0 es el checkbox de selección: NO se navega con flechas (índices 1..36).
   const GRID_MIN_COL = 1;    // columna 0 = checkbox "copiar guías", no navegable
-  const GRID_MAX_COL = 40;   // 41 columnas fijas → índices 0..40; navegables 1..40 (06/10: + Flete+Fuel y Flete+Fuel UPS; 28/10: + Profit flete)
+  const GRID_MAX_COL = 41;   // 42 columnas fijas → índices 0..41; navegables 1..41 (28/12: espejo estimado vs factura) (06/10: + Flete+Fuel y Flete+Fuel UPS; 28/10: + Profit flete)
   let activeCell = null;
 
   // ── Bloque desplegable de columnas UPS (Costo UPS, % Real, Profit Real, Peso UPS, Peso Nova, Revisión)
   // Cinco columnas contiguas (índices 30..34) que solo importan al cruzar facturas. Se ocultan
   // con la clase .ups-collapsed en la tabla (CSS: .ups-col{display:none}). Frontend puro: la
   // exportación a Excel las incluye SIEMPRE, este el bloque plegado o no.
-  const UPS_COL_START = 32;  // Costo UPS (06/10: corrió uno por Flete+Fuel de Costos; 28/10: otro por Profit flete)
-  const UPS_COL_END = 38;    // Revisión (el bloque sumó Profit Real el 31/08 y Flete+Fuel UPS el 06/10)
-  const UPS_BLOCK_COLS = UPS_COL_END - UPS_COL_START + 1;   // 7 columnas ocultables
+  const UPS_COL_START = 29;  // Compra est., primera del espejo (28/12/2026). Antes: Costo UPS (06/10: corrió uno por Flete+Fuel de Costos; 28/10: otro por Profit flete)
+  const UPS_COL_END = 39;    // Revisión (el bloque sumó Profit Real el 31/08 y Flete+Fuel UPS el 06/10)
+  const UPS_BLOCK_COLS = UPS_COL_END - UPS_COL_START + 1;   // 11 columnas ocultables
 
   // Override manual del bloque, guardado en sessionStorage (dura la sesión y después vuelve al
   // comportamiento automático). null = auto (según haya pendientes); true/false = forzado.
@@ -481,12 +481,12 @@
   // Colspan de la celda de CONTENIDO de la sub-fila de detalle (arranca en Venta Total, col 19,
   // y llega hasta Observaciones, col 36). Plegado → restar las 5 columnas del bloque.
   function detailContentColspan() {
-    return (upsVisible ? 22 : 22 - UPS_BLOCK_COLS) - hiddenCountInRange(20, 41);
+    return (upsVisible ? 23 : 23 - UPS_BLOCK_COLS) - hiddenCountInRange(20, 42);
   }
 
   // Colspan de las filas de estado vacío / cargando / error (abarcan toda la tabla).
   function emptyColspan() {
-    return Math.max(1, (upsVisible ? 41 : 41 - UPS_BLOCK_COLS) - hiddenCountInRange(1, 41));
+    return Math.max(1, (upsVisible ? 42 : 42 - UPS_BLOCK_COLS) - hiddenCountInRange(1, 42));
   }
 
   // Cuántas columnas ocultas a mano hay entre dos posiciones (1-based, inclusive), sin
@@ -658,23 +658,24 @@
       <td>${env(e.asegurado ? 'Sí' : 'No')}</td>
       <td class="num venta-total-cell${ventaExp ? ' detail-expandable' : ''}"${ventaExp ? ` data-detail-envio="${e.id}"` : ''} data-col="total">${ventaTotalCellHtml(e, isFirst)}</td>
       <td class="num" data-col="flete">${env(fmtCell(e.flete))}</td>
-      <td class="num" data-col="descuento">${env(fmtCell(e.descuento))}</td>
       <td class="num" data-col="seguro">${env(fmtCell(e.seguro))}</td>
       <td class="num" data-col="fuel">${env(fmtCell(e.fuel))}</td>
-      <td class="num${difFF.rojo ? ' cell-desvio-rojo' : ''}" data-col="flete_fuel"${difFF.title ? ` title="${escAttr(difFF.title)}"` : ''}>${env(fmtCell(e.flete_fuel))}</td>
-      <td class="num" data-col="derechos">${env(fmtCell(e.derechos))}</td>
       <td class="num adic-cell${adicExp ? ' adic-expandable detail-expandable' : ''}"${adicExp ? ` data-detail-envio="${e.id}"` : ''}>${adicCellHtml(e, isFirst)}</td>
-      <td class="num" data-col="otros">${env(fmtCell(e.otros))}</td>
       <td class="num${isRevisionPendiente(e, isFirst) ? ' cell-compra-pendiente' : ''}" data-col="compra_total">${env(fmtCell(e.compra_estimada ?? e.compra_total))}</td>
       <td class="num" data-col="profit">${env(profitCell(e))}</td>
-      <td class="num" data-col="profit_flete">${env(profitFleteCell(e))}</td>
       <td class="num" data-col="porcentaje">${env(pctCell(e))}</td>
-      <td class="num ups-col${difCosto.rojo ? ' cell-desvio-rojo' : ''}" data-col="costo_ups"${difCosto.title ? ` title="${escAttr(difCosto.title)}"` : ''}>${costoUpsCellHtml(e, isFirst)}</td>
-      <td class="num ups-col${difFF.rojo ? ' cell-desvio-rojo' : ''}" data-col="flete_fuel_ups"${difFF.title ? ` title="${escAttr(difFF.title)}"` : ''}>${fleteFuelUpsCellHtml(e, isFirst)}</td>
-      <td class="num ups-col" data-col="porcentaje_real">${pctRealCellHtml(e, isFirst)}</td>
-      <td class="num ups-col" data-col="profit_real">${profitRealCellHtml(e, isFirst)}</td>
-      <td class="num ups-col${difPeso.rojo ? ' cell-desvio-rojo' : ''}" data-col="peso_ups"${difPeso.title ? ` title="${escAttr(difPeso.title)}"` : ''}>${pesoUpsCellHtml(e, isFirst)}</td>
+      <td class="num" data-col="profit_flete">${env(profitFleteCell(e))}</td>
+      <td class="num" data-col="porcentaje_flete">${env(pctFleteCell(e))}</td>
+      <td class="num ups-col" data-col="compra_est">${isFirst ? fmtCell(e.compra_estimada ?? e.compra_total) : ''}</td>
+      <td class="num ups-col col-real${difCosto.rojo ? ' cell-desvio-rojo' : ''}" data-col="costo_ups"${difCosto.title ? ` title="${escAttr(difCosto.title)}"` : ''}>${costoUpsCellHtml(e, isFirst)}</td>
+      <td class="num ups-col${difFF.rojo ? ' cell-desvio-rojo' : ''}" data-col="flete_fuel"${difFF.title ? ` title="${escAttr(difFF.title)}"` : ''}>${isFirst ? fmtCell(e.flete_fuel) : ''}</td>
+      <td class="num ups-col col-real${difFF.rojo ? ' cell-desvio-rojo' : ''}" data-col="flete_fuel_ups"${difFF.title ? ` title="${escAttr(difFF.title)}"` : ''}>${fleteFuelUpsCellHtml(e, isFirst)}</td>
+      <td class="num ups-col" data-col="profit_est">${isFirst ? profitCell(e) : ''}</td>
+      <td class="num ups-col col-real" data-col="profit_real">${profitRealCellHtml(e, isFirst)}</td>
+      <td class="num ups-col" data-col="porcentaje_est">${isFirst ? pctCell(e) : ''}</td>
+      <td class="num ups-col col-real" data-col="porcentaje_real">${pctRealCellHtml(e, isFirst)}</td>
       <td class="num ups-col" data-col="peso_nova">${pesoNovaCellHtml(e, isFirst)}</td>
+      <td class="num ups-col col-real${difPeso.rojo ? ' cell-desvio-rojo' : ''}" data-col="peso_ups"${difPeso.title ? ` title="${escAttr(difPeso.title)}"` : ''}>${pesoUpsCellHtml(e, isFirst)}</td>
       <td class="revision-cell ups-col">${revisionCellHtml(e, isFirst)}</td>
       <td>${env(estadoBadge(e, today))}</td>
       <td class="obs-cell" title="${isFirst ? escAttr(e.observaciones) : ''}">${obsCell(e.observaciones, isFirst)}</td>
@@ -794,7 +795,8 @@
   // comparación no existe y la celda queda con guión como el resto del bloque).
   function pesoNovaCellHtml(e, isFirst) {
     if (!isFirst) return '';
-    if (e.costo_facturado == null) return '<span class="em">—</span>';
+    // Es la mitad "nuestra" del par Peso Nova / Peso UPS: se muestra siempre, haya o no factura
+    // (28/12/2026), igual que los demás estimados del espejo.
     return fmtKg(e.peso_facturable);
   }
 
@@ -2336,6 +2338,14 @@
     const aprobada = e.estado_revision === 'revisado_ok';
     const title = '(Venta − Costo UPS) / Costo UPS' + (aprobada ? '' : ' · la factura aún no está aprobada en Revisión');
     return `<span style="color:${color}" title="${escAttr(title)}">${v.toFixed(1)}%</span>`;
+  }
+
+  // % del profit de flete (28/12/2026): profit flete ÷ flete de tabla del courier neto de su
+  // descuento. Misma convención que el % del profit total (sobre el costo). Lo calcula el backend.
+  function pctFleteCell(e) {
+    const v = e.porcentaje_flete;
+    if (v == null) return '<span class="em">—</span>';
+    return `${Number(v).toFixed(1)}%`;
   }
 
   function pctCell(e) {
@@ -5350,7 +5360,8 @@
     'FOB': 'USD', 'Venta Total': 'USD', 'Flete': 'USD', 'Dscto': 'USD', 'Seguro': 'USD',
     'Fuel': 'USD', 'Derechos': 'USD', 'Adic': 'USD', 'Otros': 'USD', 'Compra Total': 'USD',
     'Profit': 'USD', 'Profit total': 'USD', 'Profit flete': 'USD', 'Costo UPS': 'USD', 'Profit Real': 'USD',
-    '%': '%', '% Real': '%', 'Margen %': '%', 'Margen real': '%',
+    'Compra est.': 'USD', 'Profit est.': 'USD', 'Flete+Fuel est.': 'USD', 'Flete+Fuel UPS': 'USD',
+    '% Profit': '%', '% Flete': '%', '% est.': '%', '% real': '%',
   };
   let unidadPorCol = null;
   function unidadDeColumna(colIndex) {
