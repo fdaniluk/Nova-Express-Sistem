@@ -375,7 +375,10 @@
 
   // Devuelve el valor de la celda que se usa para filtrar/mostrar
   function resolveCell(e, col, today) {
-    if (col === 'estado') return estadoLabel(e, today);
+    // El filtro de Estado NO usa el texto del badge (28/12/2026, pedido de Felipe): "Pendiente ·
+    // 12d" cambia con cada envío y el desplegable ofrecía una opción por cada uno. Para filtrar
+    // hay un solo "No liquidado" que junta todo lo que falta liquidar (pendientes y en borrador).
+    if (col === 'estado') return estadoFiltro(e);
     if (col === 'tipo_paquete') return e.tipo_paquete || '—';
     if (col === 'direccion') return e.direccion || 'expo';
     // Columnas con filtro que no son texto directo de la fila (28/08, pedido de la
@@ -996,6 +999,13 @@
     return `Pendiente · ${dias}d`;
   }
 
+  // Valor de Estado para el filtro de la columna: sin los días, para que agrupe.
+  const ESTADOS_FILTRO = ['No liquidado', 'Liquidado', 'NO VOLÓ'];
+  function estadoFiltro(e) {
+    if (e.no_volo) return 'NO VOLÓ';
+    return e.liquidado ? 'Liquidado' : 'No liquidado';
+  }
+
   function estadoBadge(e, today) {
     if (e.no_volo) {
       const quien = e.no_volo_usuario ? ` — marcado por ${e.no_volo_usuario}` : '';
@@ -1216,6 +1226,10 @@
       }
       // Orden del semáforo, no alfabético: rojo (lo urgente) arriba.
       return Object.values(SEMAFORO_LABEL).filter((l) => set.has(l));
+    } else if (col === 'estado') {
+      // Liquidado y No liquidado se ofrecen siempre, en ese orden fijo; NO VOLÓ solo si hay.
+      const hay = new Set(envios.map((e) => estadoFiltro(e)));
+      return ESTADOS_FILTRO.filter((v) => v !== 'NO VOLÓ' || hay.has(v));
     } else {
       vals = [...new Set(envios.map((e) => String(resolveCell(e, col, today))))];
     }
