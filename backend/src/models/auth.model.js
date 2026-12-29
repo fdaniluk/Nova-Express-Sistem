@@ -12,9 +12,10 @@ async function crearSesion(usuario_id, token_hash, expira_en) {
 
 async function buscarSesionConUsuario(token_hash) {
   return getDb().prepare(
-    `SELECT s.expira_en, s.usuario_id, u.usuario, u.rol, u.ver_dashboard, u.editar_config, u.ver_salud, u.cerrar_mes, u.confirmar_pagos, u.ver_costos, u.activo, u.chofer, u.aviso_pickups_nuevos, u.resumen_diario
+    `SELECT s.expira_en, s.usuario_id, u.usuario, u.rol, u.ver_dashboard, u.editar_config, u.ver_salud, u.cerrar_mes, u.confirmar_pagos, u.ver_costos, u.activo, u.chofer, u.aviso_pickups_nuevos, u.resumen_diario, u.punto_id, pt.nombre AS punto
      FROM sesiones s
      JOIN usuarios u ON u.id = s.usuario_id
+     LEFT JOIN pdv_puntos pt ON pt.id = u.punto_id
      WHERE s.token_hash = ?`
   ).get(token_hash);
 }

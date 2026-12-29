@@ -2,6 +2,11 @@ const { Router } = require('express');
 const { RECOLECTORES } = require('../services/pickups.service');
 const bcrypt = require('bcryptjs');
 const model = require('../models/usuarios.model');
+const pdv = require('../services/pdv.service');
+
+// Usuario de un punto de venta (29/12/2026): es gente de afuera. Va siempre como 'empleado'
+// y sin ningún permiso de la oficina; lo que lo define es el local (punto_id).
+
 
 const router = Router();
 
@@ -16,8 +21,16 @@ router.get('/', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
-    const { usuario, password, rol, ver_dashboard, editar_config, ver_salud, cerrar_mes, confirmar_pagos, ver_costos } =
+    const { usuario, password, ver_dashboard, editar_config, ver_salud, cerrar_mes, confirmar_pagos, ver_costos } =
       req.body || {};
+    let { rol } = req.body || {};
+    // rol 'pdv' = usuario de un punto de venta: se guarda como empleado, con su local.
+    const esPdv = rol === 'pdv';
+    if (esPdv) {
+      rol = 'empleado';
+      if (!String((req.body || {}).punto || '').trim())
+        return res.status(400).json({ error: 'Falta el nombre del local (punto de venta)' });
+    }
 
     if (!usuario || !String(usuario).trim())
       return res.status(400).json({ error: 'El nombre de usuario es requerido' });
@@ -25,9 +38,9 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres' });
     if (!['admin', 'empleado'].includes(rol))
       return res.status(400).json({ error: "El rol debe ser 'admin' o 'empleado'" });
-    if (![0, 1].includes(Number(ver_dashboard)))
+    if (!esPdv && ![0, 1].includes(Number(ver_dashboard)))
       return res.status(400).json({ error: 'ver_dashboard debe ser 0 o 1' });
-    if (![0, 1].includes(Number(editar_config)))
+    if (!esPdv && ![0, 1].includes(Number(editar_config)))
       return res.status(400).json({ error: 'editar_config debe ser 0 o 1' });
     // ver_salud es opcional al crear: un usuario nuevo arranca sin acceso al panel.
     if (ver_salud !== undefined && ![0, 1].includes(Number(ver_salud)))
@@ -44,16 +57,18 @@ router.post('/', async (req, res, next) => {
     if (existente) return res.status(409).json({ error: 'Ya existe un usuario con ese nombre' });
 
     const password_hash = await bcrypt.hash(String(password), 10);
+    const punto = esPdv ? await pdv.puntoPorNombre(req.body.punto, { crear: true }) : null;
     const id = await model.crearUsuario({
       usuario: String(usuario).trim(),
       password_hash,
       rol,
-      ver_dashboard: Number(ver_dashboard),
-      editar_config: Number(editar_config),
-      ver_salud: ver_salud === undefined ? 0 : Number(ver_salud),
-      cerrar_mes: cerrar_mes === undefined ? 0 : Number(cerrar_mes),
-      confirmar_pagos: confirmar_pagos === undefined ? 0 : Number(confirmar_pagos),
-      ver_costos: ver_costos === undefined ? 0 : Number(ver_costos),
+      ver_dashboard: esPdv ? 0 : Number(ver_dashboard),
+      editar_config: esPdv ? 0 : Number(editar_config),
+      ver_salud: esPdv || ver_salud === undefined ? 0 : Number(ver_salud),
+      cerrar_mes: esPdv || cerrar_mes === undefined ? 0 : Number(cerrar_mes),
+      confirmar_pagos: esPdv || confirmar_pagos === undefined ? 0 : Number(confirmar_pagos),
+      ver_costos: esPdv || ver_costos === undefined ? 0 : Number(ver_costos),
+      punto_id: punto ? punto.id : null,
     });
 
     const nuevo = await model.buscarUsuarioPorId(id);
@@ -132,6 +147,13 @@ router.patch('/:id', async (req, res, next) => {
 
     const objetivo = await model.buscarUsuarioPorId(id);
     if (!objetivo) return res.status(404).json({ error: 'Usuario no encontrado' });
+
+    // Un usuario de un punto de venta no puede recibir rol ni permisos de la oficina: lo
+    // único que se le toca es activarlo o desactivarlo (y la contraseña, por su botón).
+    if (objetivo.punto_id) {
+      const otros = Object.keys(campos).filter((k) => k !== 'activo');
+      if (otros.length) return res.status(400).json({ error: 'Es un usuario de un punto de venta: no lleva rol ni permisos de la oficina' });
+    }
 
     if (objetivo.rol === 'admin' && objetivo.activo === 1) {
       if (campos.rol === 'empleado' || campos.activo === 0) {

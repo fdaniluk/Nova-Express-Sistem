@@ -1,12 +1,12 @@
 // Cotizador de puntos de venta (01/12/2026). Lo usa el empleado de un local: tiene que
 // decirle dos cosas, "cobrale al cliente" y "tu ganancia", y explicarle en palabras por qué.
-//   precio = flete y combustible + recargo por demanda + extracargos al costo
-//   flete y combustible = tarifa del escalón × (1 − descuento), con el fuel de Nova adentro
-//     (si la tabla ya lo trae, tal cual; si es solo flete, se le suma). El % no se muestra.
-//   ganancia del punto = comisión sobre "flete y combustible" (no sobre lo demás; a confirmar)
-// La tarifa y los porcentajes vienen del servidor (/api/pdv/config). El peso facturable y
-// los extracargos salen del MISMO motor que el cotizador de la oficina (cotizador-core.js):
-// redondeo a 0,5 kg por bulto, volumétrico ÷ 5000, manejo adicional, residencial, etc.
+//
+// 29/12/2026 — EL PRECIO SE CALCULA EN EL SERVIDOR (POST /api/pdv/cotizar, ver
+// backend/src/services/pdv.service.js). Esta pantalla la usa gente de afuera y ya no carga
+// el motor de precios ni recibe la tabla de tarifa: manda país, cajas, valor y seguro, y
+// dibuja lo que vuelve. Lo único que resuelve sola, para avisar al instante, son los
+// carteles de cada caja (no se puede enviar / paga recargo / cerca del máximo) y el peso
+// que se cobra por caja, que son cuentas de medidas y no de plata.
 (function () {
   const $ = (id) => document.getElementById(id);
   const alertBox = $('alert-box');
@@ -61,31 +61,6 @@
   // el vendedor lo toca a mano, se respeta lo que eligió.
   let seguroTocado = false;
   const SEGURO_DESDE = 100;
-
-  // Zona de venta del país (1 a 4). PROVISORIO hasta que se confirme la equivalencia:
-  // América del Norte = EE.UU., Canadá y México; América = el resto del continente;
-  // Europa; y todo lo demás, Resto del mundo. Las listas de países son las del motor.
-  const NORTE = new Set(['Estados Unidos', 'Canadá', 'México']);
-  const AMERICA_EXTRA = new Set(['Cuba', 'Venezuela']);
-  function zonaDeVenta(pais) {
-    if (NORTE.has(pais)) return 2;
-    if (DHL_D_AMERICAS.has(pais) || AMERICA_EXTRA.has(pais)) return 1;
-    if (DHL_D_EUROPA.has(pais)) return 3;
-    return 4;
-  }
-
-  // Por qué se suma cada extracargo, en palabras del mostrador.
-  const MOTIVOS = [
-    [/^Entrega residencial/, 'Se suma porque va a una casa particular y no a una empresa.'],
-    [/^Tarifa de procesamiento/, 'Cargo fijo de aduana que llevan todos los envíos a ese país.'],
-    [/^Manejo adicional/, 'La caja es muy larga o muy pesada y necesita un manejo especial.'],
-    [/^Recargo por demanda/, 'Recargo que se suma a las cajas con manejo especial.'],
-    [/^Paquete mayor tamaño/, 'La caja supera el tamaño normal de un paquete.'],
-    [/^Área remota/, 'La dirección queda en una zona alejada de las ciudades.'],
-    [/^Área extendida/, 'La dirección queda fuera del área normal de reparto.'],
-    [/^Seguro/, 'Cubre el valor declarado si el envío se pierde o se daña.'],
-  ];
-  const motivoDe = (label) => { const m = MOTIVOS.find(([re]) => re.test(label)); return m ? m[1] : ''; };
 
   function filaBulto(n) {
     const div = document.createElement('div');
@@ -227,122 +202,65 @@
 
   function calcular() {
     if (!cfg) return;
-    if (!seguroTocado) $('pdv-asegurado').checked = aNum($('pdv-valor').value) >= SEGURO_DESDE;
+    if (!seguroTocado) $('pdv-asegurado').checked = aNum($('pdv-valor').value) >= (cfg.seguro_desde || SEGURO_DESDE);
     const pais = $('pdv-pais').value;
     const bultos = leerBultos();
     // Primero lo que NO se puede despachar: se avisa apenas se tipea, aunque falte el país o
     // la tarifa (01/12: una caja de 55 kg mostraba un aviso de tarifa en vez del de peso).
     const bloqueos = revisarCajas(bultos);
-    if (bloqueos.length) { mostrar({ bloqueos }); return; }
+    if (bloqueos.length) { sinPrecio(); mostrar({ bloqueos }); return; }
     const completos = bultos.filter((b) => b.pr > 0 && (contenido === 'documento' || (b.l > 0 && b.a > 0 && b.al > 0)));
-    if (!pais || !completos.length || completos.length !== bultos.length) { mostrar({}); return; }
+    if (!pais || !completos.length || completos.length !== bultos.length) { sinPrecio(); mostrar({}); return; }
     // El valor de lo que manda es OBLIGATORIO en un paquete (va a la aduana y de ahí sale el
     // seguro). Hasta que no esté cargado no se muestra precio: si aparecía antes, el vendedor
     // podía dar por buena una cotización incompleta (03/12/2026). Los documentos no llevan valor.
     $('pdv-valor').classList.toggle('pdv-falta', contenido !== 'documento' && !(aNum($('pdv-valor').value) > 0));
     if (contenido !== 'documento' && !(aNum($('pdv-valor').value) > 0)) {
+      sinPrecio();
       mostrar({ falta: 'Falta el valor de lo que manda (paso 4): es obligatorio para ver el precio.' });
       return;
     }
 
-    // Mismo armado de bultos que el cotizador de la oficina: facturable por bulto, a 0,5 kg.
-    const bultosProc = bultos.map((b, i) => {
-      const pv = b.l * b.a * b.al / 5000;
-      return { num: i + 1, pr: b.pr, pv, pf: Math.ceil(Math.max(b.pr, pv) * 2) / 2, l: b.l, a: b.a, al: b.al, dims: [b.l, b.a, b.al].sort((x, y) => y - x) };
-    });
+    // Peso que se cobra por cada caja (el mayor entre el peso y el volumen, al medio kilo).
+    const fact = bultos.map((b) => { const pv = b.l * b.a * b.al / 5000; return { pr: b.pr, pv, pf: Math.ceil(Math.max(b.pr, pv) * 2) / 2 }; });
     document.querySelectorAll('.pdv-bulto').forEach((f, i) => {
-      const chip = f.querySelector('.pdv-bulto-fact'); const b = bultosProc[i];
+      const chip = f.querySelector('.pdv-bulto-fact'); const b = fact[i];
       chip.hidden = !b; if (b) chip.textContent = `Se cobra por ${num(b.pf)} kg${b.pv > b.pr ? ' (por tamaño)' : ''}`;
     });
-    const pf = Math.round(bultosProc.reduce((s, b) => s + b.pf, 0) * 1000) / 1000;
-    const valor = aNum($('pdv-valor').value);
-
-    const r = cotizarServicio('UPS_EXP', {
-      pais, tipo: 'export', pf, fob: valor, fuelPct: 0, profitPct: 0, bultosProc, contenido,
-      residencial: false, entrega, asegurado: $('pdv-asegurado').checked,
-    });
-    if (!r) { mostrar({ consultar: `No hay tarifa cargada para ${pais}. Consultá a la oficina.` }); return; }
-    if (r.contornoWarn || (r.avisosTope && r.avisosTope.length)) {
-      mostrar({ consultar: 'Este paquete supera las medidas o el peso que se pueden despachar como paquete común. No cotices: consultá a la oficina.' });
-      return;
-    }
-
-    // Paquete de Mayor Tamaño (contorno > 300 cm): UPS factura 40 kg como mínimo por bulto y
-    // el motor ya lo suma en r.pf. El escalón se busca con ESE peso (14/12/2026): antes una
-    // caja de 151×69×10 se cobraba por 21 kg y UPS la factura por 40.
-    const pfCobro = Math.max(pf, Number(r.pf) || 0);
-    let tabla = cfg.tarifa[contenido];
-    let avisoDoc = '';
-    if (contenido === 'documento' && pf > 0.5) { tabla = cfg.tarifa.paquete; avisoDoc = 'Los documentos van hasta 0,5 kg. Como pesa más, se cobra como paquete.'; }
-    const zona = zonaDeVenta(pais);
-    let escalon = cfg.escalones.find((e) => e >= pfCobro && tabla[e]);
-    let base = escalon ? tabla[escalon][zona - 1] : null;
-    // Más pesado que el último escalón: por kilo, como en los tarifarios de Nova (kilos
-    // facturables redondeados para arriba × valor por kilo de la zona, con el último escalón
-    // como mínimo). Hoy esos valores son un RELLENO DE PRUEBA (ver pdv.service.js).
-    let porKilo = null;
-    const pk = cfg.por_kilo;
-    if (!escalon && pk && pfCobro > pk.desde_kg && tabla[pk.desde_kg]) {
-      porKilo = { kilos: Math.ceil(pfCobro), valor: pk.valores[zona - 1] };
-      base = Math.max(tabla[pk.desde_kg][zona - 1], Math.round(porKilo.kilos * porKilo.valor * 100) / 100);
-      escalon = porKilo.kilos;
-    }
-    if (!escalon) { mostrar({ consultar: `Este envío factura ${num(pfCobro)} kg. Los puntos de venta cotizan hasta ${num(cfg.escalones[cfg.escalones.length - 1])} kg: para envíos más pesados, consultá a la oficina.` }); return; }
-    // El fuel vive en segundo plano (03/12/2026): es el de Nova, de Configuración. A una tabla
-    // solo por flete se le suma; a la de trabajo, que ya lo trae, no. Y va sobre el recargo
-    // por demanda, igual que en el cotizador de la oficina.
-    const fuel = (Number(cfg.fuel_pct) || 0) / 100;
-    const surge = Number(r.surge) || 0;
-    if (!(fuel > 0) && (!cfg.tarifa_incluye_fuel || surge > 0)) {
-      mostrar({ consultar: 'Falta cargar el combustible de Nova en Configuración: sin ese dato no se puede cotizar. Avisale a la oficina.' });
-      return;
-    }
-    const neto = base * (1 - cfg.descuento_pct / 100);
-    const precio = Math.round((cfg.tarifa_incluye_fuel ? neto : neto * (1 + fuel)) * 100) / 100;
-    const ganancia = Math.round(precio * cfg.comision_pct / 100 * 100) / 100;
-
-    const pesoReal = bultos.reduce((s, b) => s + b.pr, 0);
-    const porVolumen = bultosProc.some((b) => b.pv > b.pr);
-    const partes = [];
-    if (avisoDoc) partes.push(avisoDoc);
-    if (porVolumen) partes.push(bultos.length === 1
-      ? `La caja pesa ${num(pesoReal)} kg pero por su tamaño ocupa ${num(bultosProc[0].pv)} kg (${num(bultos[0].l)} × ${num(bultos[0].a)} × ${num(bultos[0].al)} cm). Se cobra el mayor de los dos.`
-      : `Las cajas pesan ${num(pesoReal)} kg en total, pero por su tamaño facturan ${num(pf)} kg. En cada caja se cobra el mayor entre el peso y el volumen.`);
-    else if (pf !== pesoReal) partes.push(`Pesa ${num(pesoReal)} kg y se factura ${num(pf)} kg (cada ${contenido === 'documento' ? 'sobre' : 'caja'} se redondea al medio kilo siguiente).`);
-    if (porKilo) partes.push(`Más de ${num(pk.desde_kg)} kg se cobra por kilo: ${porKilo.kilos} kg.`);
-    else if (pfCobro < escalon) partes.push(`Factura ${num(pfCobro)} kg y paga el escalón de ${num(escalon)} kg.`);
-    if (pfCobro > pf) partes.push(`Por su tamaño (más de 300 cm de largo + contorno) UPS la factura como mínimo por ${num(pfCobro)} kg.`);
-
-    const lineas = [{
-      texto: `Flete y combustible · ${contenido === 'documento' && !avisoDoc ? 'documentos' : 'envío'} a ${pais}, ${porKilo ? `${porKilo.kilos} kg (por kilo)` : `hasta ${num(escalon)} kg`}`,
-      monto: precio,
-      motivo: partes.join(' '),
-    }];
-    let extras = 0;
-    // Desglose como en las cotizaciones de la oficina (03/12/2026): cada concepto en su
-    // renglón. El recargo por demanda es de todos los envíos a ese destino: no es un aviso
-    // de "caja con recargo", así que no va en amarillo.
-    if (surge > 0) {
-      const montoSurge = Math.round(surge * (1 + fuel) * 100) / 100;
-      extras += montoSurge;
-      // "Surge fee" a secas, para que no llame la atención de más (pedido de Felipe, 03/12).
-      lineas.push({ texto: 'Surge fee', monto: montoSurge });
-    }
-    for (const [label, monto] of (r.extras || [])) {
-      if (!(monto > 0)) continue;
-      extras += monto;
-      // Todo lo que no es el envío en sí ni el seguro es un recargo que hay que avisar.
-      lineas.push({ texto: label, monto, motivo: motivoDe(label), recargo: !/^Seguro|^Tarifa de procesamiento/.test(label) });
-    }
-    const total = Math.round((precio + extras) * 100) / 100;
-    const datos = { destino: `${pais} · ${cfg.zonas[zona - 1]}`, peso: `${num(pf)} kg`, escalon: porKilo ? `Por kilo · ${porKilo.kilos} kg` : `Hasta ${num(escalon)} kg` };
-    mostrar({ total, ganancia, lineas, datos });
-    ultima = {
-      pais, contenido, valor, cp: $('pdv-cp').value.trim(), asegurado: $('pdv-asegurado').checked, entrega,
+    pedirPrecio({
+      pais, cp: $('pdv-cp').value.trim(), contenido, valor: aNum($('pdv-valor').value), asegurado: $('pdv-asegurado').checked,
       bultos: bultos.map((x) => ({ peso: x.pr, largo: x.l, ancho: x.a, alto: x.al })),
-      total, ganancia, peso_facturable: pf, escalon, zona: cfg.zonas[zona - 1],
-      lineas: lineas.map((l) => ({ texto: l.texto, monto: l.monto })),
-    };
+    });
+  }
+
+  // El precio lo da el servidor. Mientras se tipea salen varios pedidos seguidos: se manda de
+  // a uno, y si mientras tanto cambió algo se manda el último al volver (nunca se dibuja una
+  // respuesta vieja arriba de una nueva).
+  let enVuelo = false; let pendiente = null; let vigente = 0;
+  function pedirPrecio(datos) {
+    vigente += 1;
+    pendiente = { datos, n: vigente };
+    document.querySelector('.pdv').classList.add('pdv-calculando');
+    if (!enVuelo) despachar();
+  }
+  // Lo que cancela un pedido de precio en camino (faltan datos, caja en rojo, "borrar todo").
+  function sinPrecio() { vigente += 1; pendiente = null; document.querySelector('.pdv').classList.remove('pdv-calculando'); }
+  async function despachar() {
+    while (pendiente) {
+      const { datos, n } = pendiente; pendiente = null; enVuelo = true;
+      let r = null;
+      try { r = await NovaAPI.post('/pdv/cotizar', datos); } catch (e) { r = { estado: 'consultar', mensaje: 'No se pudo calcular el precio. Revisá la conexión y probá de nuevo.' }; }
+      enVuelo = false;
+      if (n !== vigente) continue;
+      document.querySelector('.pdv').classList.remove('pdv-calculando');
+      if (r.estado === 'precio') {
+        mostrar({ total: r.total, ganancia: r.ganancia, lineas: r.lineas, datos: r.datos });
+        // Lo que se lleva a "Cargar envío". El precio que se GUARDA lo vuelve a calcular el
+        // servidor con estos mismos datos; total y ganancia van acá solo para mostrarlos.
+        ultima = { ...datos, entrega: r.entrega, total: r.total, ganancia: r.ganancia, peso_facturable: r.peso_facturable };
+      } else if (r.estado === 'consultar') mostrar({ consultar: r.mensaje });
+      else mostrar({});
+    }
   }
 
   // Deja el cotizador en blanco para el próximo cliente (también el seguro: vuelve a tildarse
@@ -501,7 +419,7 @@
     return `<div class="pdv-detalle">
       <div><h4>Quién lo manda</h4>${linea('Nombre', r.nombre)}${linea('DNI o CUIT', r.documento)}${linea('Teléfono', r.telefono)}${linea('Mail', r.email)}${linea('Dirección', `${r.direccion}, ${r.localidad} (${r.cp})`)}</div>
       <div><h4>Quién lo recibe</h4>${linea('Nombre', d.nombre)}${linea('Teléfono', d.telefono)}${linea('Mail', d.email)}${linea('Dirección', `${d.direccion}, ${d.ciudad}${d.estado ? ', ' + d.estado : ''} (${d.cp}), ${d.pais}`)}</div>
-      <div><h4>El envío</h4>${linea('Tipo', c.contenido === 'documento' ? 'Documentos' : 'Paquete')}${linea('Cajas', (c.bultos || []).map((b) => `${num(b.peso)} kg${b.largo ? ` · ${num(b.largo)}×${num(b.ancho)}×${num(b.alto)} cm` : ''}`).join(' | '))}${linea('Se cobra por', `${num(c.peso_facturable)} kg`)}${linea('Motivo', p.motivo)}${linea('Nota', p.nota)}${linea('Cargó', p.usuario)}</div>
+      <div><h4>El envío</h4>${linea('Tipo', c.contenido === 'documento' ? 'Documentos' : 'Paquete')}${linea('Cajas', (c.bultos || []).map((b) => `${num(b.peso)} kg${b.largo ? ` · ${num(b.largo)}×${num(b.ancho)}×${num(b.alto)} cm` : ''}`).join(' | '))}${linea('Se cobra por', `${num(c.peso_facturable)} kg`)}${linea('Motivo', p.motivo)}${linea('Nota', p.nota)}${linea('Cargó', p.usuario)}${linea('Local', p.punto)}</div>
       <div><h4>Qué hay adentro</h4>${(p.items || []).length ? p.items.map((i) => `<div>${esc(i.cantidad)} × ${esc(i.descripcion)} — ${usd(i.valor_unitario)} c/u</div>`).join('') : '<div>Documentos</div>'}
         <h4 class="sep">Lo que se cobró</h4>${(c.lineas || []).map((l) => `<div><span>${esc(l.texto)}</span>${usd(l.monto)}</div>`).join('')}<div class="tot"><span>Total</span>${usd(p.total)}</div></div>
     </div>`;
@@ -519,13 +437,13 @@
       $('pdv-pedidos-lista').innerHTML = dias.map((dia) => {
         const delDia = lista.filter((p) => diaDe(p.creado_en) === dia); const s = sumar(delDia);
         return `
-        <tr class="pdv-dia" data-dia="${esc(dia)}"><td colspan="9"><b>${esc(tituloDia(dia))}</b> · ${envios(s.n)} · vendido ${usd(s.vendido)}<span class="pdv-gan"> · tu ganancia <b>${usd(s.ganancia)}</b></span></td></tr>${delDia.map((p) => `
+        <tr class="pdv-dia" data-dia="${esc(dia)}"><td colspan="10"><b>${esc(tituloDia(dia))}</b> · ${envios(s.n)} · vendido ${usd(s.vendido)}<span class="pdv-gan"> · tu ganancia <b>${usd(s.ganancia)}</b></span></td></tr>${delDia.map((p) => `
         <tr data-id="${p.id}">
-          <td>${p.id}</td><td>${esc(fecha(p.creado_en).slice(11))}</td><td>${esc(p.remitente.nombre)}</td><td>${esc(p.destinatario.nombre)}</td><td>${esc(p.pais)}</td>
+          <td>${p.id}</td><td>${esc(fecha(p.creado_en).slice(11))}</td><td class="pdv-col-local">${esc(p.punto || 'Oficina')}</td><td>${esc(p.remitente.nombre)}</td><td>${esc(p.destinatario.nombre)}</td><td>${esc(p.pais)}</td>
           <td class="num">${usd(p.total)}</td><td class="num pdv-gan">${usd(p.ganancia)}</td><td><span class="pdv-estado-pill">${esc(ESTADOS[p.estado] || p.estado)}</span></td>
           <td><button type="button" class="pdv-ver" aria-expanded="false">Ver datos</button></td>
         </tr>
-        <tr class="pdv-fila-detalle" hidden><td colspan="9">${detalleDe(p)}</td></tr>`).join('')}`;
+        <tr class="pdv-fila-detalle" hidden><td colspan="10">${detalleDe(p)}</td></tr>`).join('')}`;
       }).join('');
       document.querySelectorAll('.pdv-ver').forEach((b) => b.addEventListener('click', () => {
         const det = b.closest('tr').nextElementSibling; const abrir = det.hidden;
@@ -541,8 +459,6 @@
     $('pdv-limpiar').addEventListener('click', limpiarCotizador);
     $('pdv-item-agregar').addEventListener('click', () => { $('pdv-items').appendChild(filaItem()); sumarItems(); });
     $('pdv-form-envio').addEventListener('submit', enviarPedido);
-    const paises = [...new Set([...Object.keys(ZONAS_UPS)])].sort((a, b) => a.localeCompare(b, 'es'));
-    $('pdv-pais').insertAdjacentHTML('beforeend', paises.map((p) => `<option>${esc(p)}</option>`).join(''));
     $('pdv-bultos').appendChild(filaBulto(0));
     $('pdv-agregar').addEventListener('click', () => { $('pdv-bultos').appendChild(filaBulto(1)); numerar(); calcular(); });
     numerar();
@@ -568,7 +484,7 @@
       const n = ++pedido;
       if (!pais || !cp) { entrega = 'normal'; ayudaCp.textContent = AYUDA_CP; ayudaCp.classList.remove('aviso'); calcular(); return; }
       try {
-        const r = await NovaAPI.get(`/ups-areas/buscar?pais=${encodeURIComponent(pais)}&cp=${encodeURIComponent(cp)}`);
+        const r = await NovaAPI.get(`/pdv/zona?pais=${encodeURIComponent(pais)}&cp=${encodeURIComponent(cp)}`);
         if (n !== pedido) return;
         entrega = r.zona === 'remota' || r.zona === 'extendida' ? r.zona : 'normal';
         ayudaCp.classList.toggle('aviso', entrega !== 'normal');
@@ -604,7 +520,12 @@
       try { localStorage.setItem(CLAVE, ver ? '0' : '1'); } catch (e) { /* sin almacenamiento: no pasa nada */ }
     });
     try {
-      cfg = await NovaAPI.get('/pdv/config');
+      cfg = await NovaAPI.get('/pdv/pantalla');
+      $('pdv-pais').insertAdjacentHTML('beforeend', cfg.paises.map((p) => `<option>${esc(p)}</option>`).join(''));
+      // La cabecera dice de qué local es el usuario; a la oficina, que ve todos los locales.
+      const cartel = $('pdv-armado');
+      cartel.textContent = cfg.es_oficina ? 'Oficina · ves los pedidos de todos los locales' : (cfg.punto || '');
+      cartel.hidden = !cartel.textContent;
       cargarPedidos();
       $('pdv-provisorio').hidden = !cfg.provisorio;
       calcular();

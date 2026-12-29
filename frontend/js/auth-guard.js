@@ -21,6 +21,21 @@
     var path = window.location.pathname;
     var irA = function (destino) { if (!soloMirar) location.replace(destino); return true; };
 
+    // Usuario de un punto de venta (29/12/2026): gente de afuera. Ve SOLO su pantalla: el
+    // menú queda con "Puntos de venta" y "Cerrar sesión", y de cualquier otra página vuelve
+    // a la suya. (Esto es lo visual; el que manda es el servidor, que no le entrega nada más.)
+    if (user.punto_id) {
+      document.documentElement.classList.add('nova-pdv');
+      document.querySelectorAll('.sidebar-nav a, a.sidebar-brand, a.mobile-bar-logo').forEach(function (el) {
+        var href = el.getAttribute('href') || '';
+        if (/puntos-venta\.html$/.test(href)) return;
+        if (el.classList.contains('nav-item')) el.style.display = 'none';
+        else el.setAttribute('href', '/pages/puntos-venta.html');
+      });
+      if (!path.endsWith('puntos-venta.html')) return irA('/pages/puntos-venta.html');
+      return false;
+    }
+
     if (user.ver_dashboard !== 1) {
       document.querySelectorAll(
         'a[href="/index.html"], a[href="../index.html"], a[href="index.html"]'

@@ -1702,6 +1702,23 @@ async function migratePdvPedidos() {
     );
     CREATE INDEX IF NOT EXISTS idx_pdv_pedidos_creado ON pdv_pedidos(creado_en);
   `);
+  // Los locales (29/12/2026). Un usuario con punto_id es de un punto de venta: gente de
+  // afuera, que entra SOLO a la pantalla de puntos de venta (ver middleware/auth.js) y ve
+  // solo los pedidos de su local. No se agregó un rol nuevo porque la tabla usuarios de
+  // producción tiene un CHECK(rol IN ('admin','empleado')) y cambiarlo obliga a rehacerla.
+  await dbApi.exec(`
+    CREATE TABLE IF NOT EXISTS pdv_puntos (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre     TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      activo     INTEGER NOT NULL DEFAULT 1,
+      creado_en  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+  `);
+  const colsU = (await dbApi.prepare('PRAGMA table_info(usuarios)').all()).map((c) => c.name);
+  if (!colsU.includes('punto_id')) await dbApi.exec('ALTER TABLE usuarios ADD COLUMN punto_id INTEGER REFERENCES pdv_puntos(id)');
+  const colsP = (await dbApi.prepare('PRAGMA table_info(pdv_pedidos)').all()).map((c) => c.name);
+  if (!colsP.includes('punto_id')) await dbApi.exec('ALTER TABLE pdv_pedidos ADD COLUMN punto_id INTEGER REFERENCES pdv_puntos(id)');
+  await dbApi.exec('CREATE INDEX IF NOT EXISTS idx_pdv_pedidos_punto ON pdv_pedidos(punto_id, id)');
 }
 
 // Aumentos de tarifa por cliente (20/10/2026): cada vez que se aplica un % a todo lo que

@@ -70,6 +70,8 @@ router.post('/login', async (req, res, next) => {
       usuario: user.usuario,
       rol: user.rol,
       ver_dashboard: user.ver_dashboard,
+      // Usuario de un punto de venta: la pantalla de login lo manda derecho a su pantalla.
+      punto_venta: user.punto_id ? 1 : 0,
     });
   } catch (err) {
     next(err);

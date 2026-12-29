@@ -31,7 +31,7 @@ const botWebhookRoutes = require('./bot-webhook');
 const consultasRoutes = require('./consultas.routes');
 const pushRoutes = require('./push.routes');
 const gecomEspejoRoutes = require('./gecom-espejo.routes');
-const { requireAuth, requireDashboard, requireSalud, requireAdmin } = require('../middleware/auth');
+const { requireAuth, requireDashboard, requireSalud, requireAdmin, soloOficina, requirePdv } = require('../middleware/auth');
 
 const router = Router();
 
@@ -53,6 +53,13 @@ router.use('/integraciones/gecom', gecomEspejoRoutes);
 
 // A partir de acá todo requiere sesión válida
 router.use(requireAuth);
+
+// Puntos de venta (29/12/2026): la oficina (administradores) y los usuarios de cada local.
+// Va ANTES del portón de abajo: es lo único del sistema que ve un usuario de afuera.
+router.use('/pdv', requirePdv, pdvRoutes);
+// PORTÓN: de acá para abajo es todo de la oficina. Un usuario de un punto de venta no pasa a
+// ninguna ruta que se agregue debajo de esta línea, aunque quien la agregue se olvide de él.
+router.use(soloOficina);
 
 // Dashboard requiere además ver_dashboard=1
 router.use('/dashboard', requireDashboard, dashboardRoutes);
@@ -97,8 +104,6 @@ router.use('/cobros-pickup', cobrosPickupRoutes);
 // Cuenta corriente por cliente (módulo Cobranzas, reemplazo del GECOM).
 router.use('/cobranzas', cobranzasRoutes);
 router.use('/comisiones', requireAdmin, comisionesRoutes);
-// Puntos de venta: en armado, solo administradores (01/12/2026).
-router.use('/pdv', requireAdmin, pdvRoutes);
 // Costos de la empresa: todos cargan gastos del día a día; con ver_costos se ve todo.
 router.use('/costos', costosRoutes);
 // Áreas de entrega UPS (extendida / remota) por país + código postal.

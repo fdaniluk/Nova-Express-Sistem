@@ -171,3 +171,8 @@
 .pdv-oblig { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #ea6749; margin-left: 0.3rem; }
 .pdv.es-documento .pdv-oblig { display: none; }
 .pdv input.pdv-falta { border-color: #ea6749; box-shadow: 0 0 0 3px rgba(234, 103, 73, 0.18); }
+
+/* 29/12/2026 — usuarios de los locales. La columna "Local" de Pedidos es de la oficina (ve
+   los pedidos de todos los locales); el local ve solo los suyos y no la necesita. */
+.nova-pdv .pdv-col-local { display: none; }
+.pdv-calculando .pdv-total { opacity: 0.55; }

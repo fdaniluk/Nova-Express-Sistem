@@ -36,6 +36,9 @@ async function requireAuth(req, res, next) {
       chofer: session.chofer || null,
       aviso_pickups_nuevos: session.aviso_pickups_nuevos || 0,
       resumen_diario: session.resumen_diario || 0,
+      // Punto de venta (29/12/2026): si tiene local, es un usuario de afuera.
+      punto_id: session.punto_id || null,
+      punto: session.punto_id ? (session.punto || null) : null,
     };
     next();
   } catch (err) {
@@ -101,6 +104,27 @@ function requireCostos(req, res, next) {
   next();
 }
 
+// ── Usuarios de puntos de venta (29/12/2026) ─────────────────────────────────────────────
+// Un usuario con local (punto_id) NO es de la oficina: es el empleado de una librería o una
+// óptica que vende envíos de Nova. El sistema entero se armó suponiendo que todo el que tiene
+// sesión es de la casa (clientes, tarifas, cobranzas y costos se ven con solo estar logueado),
+// así que para esta gente la regla va al revés: no pasa a NADA salvo a lo que se le abre a
+// propósito. `soloOficina` se pone delante de todo lo interno; `requirePdv` abre lo suyo.
+function esDePuntoDeVenta(usuario) {
+  return !!(usuario && usuario.punto_id);
+}
+function soloOficina(req, res, next) {
+  if (esDePuntoDeVenta(req.usuario)) return res.status(403).json({ error: 'Tu usuario es de un punto de venta: no tiene acceso a esta parte del sistema' });
+  next();
+}
+// Puntos de venta: los administradores (la oficina) y los usuarios de un local.
+function requirePdv(req, res, next) {
+  if (!req.usuario || (req.usuario.rol !== 'admin' && !esDePuntoDeVenta(req.usuario))) {
+    return res.status(403).json({ error: 'No tenés acceso a puntos de venta' });
+  }
+  next();
+}
+
 function requireAdmin(req, res, next) {
   if (!req.usuario || req.usuario.rol !== 'admin') {
     return res.status(403).json({ error: 'Se requiere rol administrador' });
@@ -110,4 +134,5 @@ function requireAdmin(req, res, next) {
 
 module.exports = {
   requireAuth, requireDashboard, requireConfig, requireSalud, requireCierre, requireAdmin, requireConfirmarPagos, requireCostos,
+  soloOficina, requirePdv, esDePuntoDeVenta,
 };

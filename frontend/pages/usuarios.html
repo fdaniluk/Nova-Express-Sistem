@@ -145,9 +145,18 @@
                 <select id="u-rol">
                   <option value="empleado">Empleado</option>
                   <option value="admin">Administrador</option>
+                  <option value="pdv">Punto de venta (local de afuera)</option>
                 </select>
               </div>
             </div>
+            <!-- Punto de venta (29/12/2026): usuario para un local. Entra solo a "Puntos de venta". -->
+            <div class="form-group hidden" id="u-punto-grupo">
+              <label for="u-punto">Nombre del local *</label>
+              <input type="text" id="u-punto" list="u-puntos-lista" autocomplete="off" maxlength="80" placeholder="ej. Librería del Centro">
+              <datalist id="u-puntos-lista"></datalist>
+              <span class="em">Este usuario entra solo a la pantalla de Puntos de venta y ve solo los pedidos de su local. Si el local ya tiene otro usuario, escribí el mismo nombre.</span>
+            </div>
+            <div id="u-permisos-grupo">
             <label class="usr-label">Permisos <span class="em">(el administrador los tiene todos)</span></label>
             <!-- Los checkbox siguen existiendo (mismos ids); el chip es la etiqueta que los envuelve. -->
             <div class="usr-permisos" id="usr-permisos-alta">
@@ -157,6 +166,7 @@
               <label class="usr-perm" for="u-cerrar-mes"><input type="checkbox" id="u-cerrar-mes"><span class="dot"></span>Cierre de mes <span class="ayuda">bajar la planilla</span></label>
               <label class="usr-perm" for="u-confirmar-pagos"><input type="checkbox" id="u-confirmar-pagos"><span class="dot"></span>Pagos <span class="ayuda">confirmar cobranzas</span></label>
               <label class="usr-perm" for="u-ver-costos"><input type="checkbox" id="u-ver-costos"><span class="dot"></span>Costos <span class="ayuda">ver todo y confirmar</span></label>
+            </div>
             </div>
             <div class="usr-acciones">
               <button type="submit" class="btn btn-coral">Crear usuario</button>
@@ -190,10 +200,10 @@
   </div>
 </div>
 
-<script src="/js/auth-guard.js?v=20261201a"></script>
+<script src="/js/auth-guard.js?v=20261229a"></script>
 <script src="../js/api.js?v=20261110a"></script>
-<script src="../js/main.js?v=20261214h"></script>
+<script src="../js/main.js?v=20261229a"></script>
 <script src="/js/app-celular.js?v=20261216a"></script>
-<script src="../js/modules/usuarios.js?v=20261215a"></script>
+<script src="../js/modules/usuarios.js?v=20261229a"></script>
 </body>
 </html>
