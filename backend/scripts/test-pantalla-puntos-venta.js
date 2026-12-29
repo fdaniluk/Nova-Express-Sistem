@@ -48,7 +48,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.goto(`${BASE}/pages/puntos-venta.html`, { waitUntil: 'networkidle' });
   await esperar(300);
   const txt = (id) => page.textContent('#' + id);
-  check('la pantalla abre y avisa que es solo para administradores', /solo administradores/i.test(await page.textContent('.pdv-armado')));
+  check('la pantalla abre y al administrador le dice que ve los pedidos de todos los locales', /Oficina/i.test(await page.textContent('.pdv-armado')));
   check('el menú tiene "Puntos de venta" y está marcado', (await page.locator('a.nav-item.active[href="puntos-venta.html"]').count()) === 1);
   check('sin datos no muestra precio', (await txt('pdv-total')).trim() === '—');
 
@@ -261,6 +261,100 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   check('un usuario que no es administrador es redirigido fuera de la pantalla', !/puntos-venta\.html/.test(p2.url()), p2.url());
   await p2.goto(`${BASE}/pages/envios.html`); await esperar(700);
   check('y no ve "Puntos de venta" en el menú', !(await p2.locator('a[href="puntos-venta.html"]').isVisible().catch(() => false)));
+
+  // ══ 29/12/2026 — USUARIOS DE LOS LOCALES (gente de afuera) ═══════════════════════════
+  // Un usuario con local entra SOLO a puntos de venta: nada de clientes, tarifas, cobranzas
+  // ni costos; no recibe el motor con las tablas de costo; y ve solo los pedidos de su local.
+  const C = { 'Content-Type': 'application/json' };
+  const altaLocal = async (usuario, punto) => {
+    const a = await J('POST', '/usuarios', { usuario, password: 'Clave-de-prueba-1', rol: 'pdv', punto });
+    const l = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: C, body: JSON.stringify({ usuario, password: 'Clave-de-prueba-1' }) });
+    return { alta: a, login: await l.json().catch(() => ({})), H: { ...C, Cookie: (l.headers.get('set-cookie') || '').split(';')[0] } };
+  };
+  const sinLocal = await J('POST', '/usuarios', { usuario: 'sinlocal', password: 'Clave-de-prueba-1', rol: 'pdv' });
+  check('un usuario de punto de venta no se puede crear sin el nombre del local', sinLocal.status === 400 && /local/.test(sinLocal.body.error), JSON.stringify(sinLocal.body));
+  const lib = await altaLocal('libreria1', 'Librería del Centro');
+  const lib2 = await altaLocal('libreria2', 'librería del centro');
+  const opt = await altaLocal('optica1', 'Óptica Sur');
+  check('se crea con su local, como empleado y sin ningún permiso de la oficina', lib.alta.status === 201 && lib.alta.body.punto === 'Librería del Centro' && lib.alta.body.rol === 'empleado' && !lib.alta.body.ver_dashboard && !lib.alta.body.editar_config && !lib.alta.body.ver_costos, JSON.stringify(lib.alta.body));
+  check('un segundo usuario con el mismo nombre de local (aunque cambie mayúsculas) queda en el MISMO local', lib2.alta.body.punto_id === lib.alta.body.punto_id && opt.alta.body.punto_id !== lib.alta.body.punto_id, `${lib.alta.body.punto_id} ${lib2.alta.body.punto_id} ${opt.alta.body.punto_id}`);
+  check('el login le avisa a la pantalla que es de un punto de venta', lib.login.punto_venta === 1);
+  const sube = await J('PATCH', `/usuarios/${lib.alta.body.id}`, { rol: 'admin' });
+  const perm = await J('PATCH', `/usuarios/${lib.alta.body.id}`, { ver_costos: 1 });
+  check('a un usuario de un local no se lo puede hacer administrador ni darle permisos de la oficina', sube.status === 400 && perm.status === 400, `${sube.status} ${perm.status}`);
+
+  // 🔴 El portón: no pasa a NADA de la oficina.
+  const cerradas = ['/clientes', '/envios', '/guias', '/salidas', '/liquidaciones', '/cotizaciones', '/cotizador-links', '/configuracion', '/tarifario', '/pickups', '/facturas', '/cobranzas/saldos', '/cobros-pickup', '/comisiones', '/costos', '/usuarios', '/dashboard', '/salud', '/operaciones', '/tracking', '/consultas', '/resumen-dia', '/push/clave', '/bot/conversaciones', '/ups-areas/buscar?pais=Brasil&cp=07500-000', '/pdv/config', '/pdv/puntos'];
+  const estados = [];
+  for (const r of cerradas) estados.push([r, (await J('GET', r, null, lib.H)).status]);
+  check(`🔴 el usuario del local recibe 403 en las ${cerradas.length} rutas de la oficina`, estados.every(([, st]) => st === 403), estados.filter(([, st]) => st !== 403).map((x) => x.join(' ')).join(' · '));
+  const motor = await fetch(BASE + '/shared/cotizador/cotizador-core.js', { headers: lib.H });
+  const motorAdmin = await fetch(BASE + '/shared/cotizador/cotizador-core.js', { headers: H });
+  check('🔴 no se le entrega el motor con las tablas de costo de UPS y DHL (a la oficina sí)', motor.status === 403 && motorAdmin.status === 200, `${motor.status} ${motorAdmin.status}`);
+  const yo = await J('GET', '/auth/me', null, lib.H);
+  check('su sesión dice de qué local es', yo.status === 200 && yo.body.punto === 'Librería del Centro' && yo.body.rol === 'empleado', JSON.stringify(yo.body));
+
+  // Lo suyo: la pantalla y el precio, calculado en el servidor.
+  const pant = await J('GET', '/pdv/pantalla', null, lib.H);
+  const plano = JSON.stringify(pant.body);
+  check('recibe lo que necesita la pantalla (países, topes de caja) y NO la tabla de tarifa ni los porcentajes', pant.status === 200 && pant.body.paises.includes('Estados Unidos') && pant.body.topes_caja.peso_kg === 50 && pant.body.punto === 'Librería del Centro' && pant.body.es_oficina === false && !/tarifa|descuento|comision|fuel|212\.1/.test(plano), plano.slice(0, 200));
+  const envio = { pais: 'Estados Unidos', contenido: 'paquete', valor: 120, asegurado: true, bultos: [{ peso: 4.2, largo: 40, ancho: 30, alto: 25 }] };
+  const cot = await J('POST', '/pdv/cotizar', envio, lib.H);
+  check('el servidor le cotiza: mismo precio que antes hacía la pantalla (212,59 con seguro, ganancia 38,18)', cot.status === 200 && cot.body.estado === 'precio' && cot.body.total === 212.59 && cot.body.ganancia === 38.18 && cot.body.lineas.length === 4 && cot.body.peso_facturable === 6, JSON.stringify(cot.body).slice(0, 300));
+  check('una caja de 55 kg no se cotiza ni llamando directo al servidor', (await J('POST', '/pdv/cotizar', { ...envio, bultos: [{ peso: 55, largo: 40, ancho: 30, alto: 25 }] }, lib.H)).body.estado === 'bloqueo');
+  check('el aviso de zona alejada por código postal le funciona sin entrar a las rutas de la oficina', (await J('GET', '/pdv/zona?pais=Brasil&cp=07500-000', null, lib.H)).body.zona === 'remota');
+
+  // 🔴 El pedido se guarda con el precio del SERVIDOR: el local no puede inventarse su ganancia.
+  const datos = { remitente: { nombre: 'Ana Gómez', documento: '28999111', telefono: '1155556666', direccion: 'Mitre 100', localidad: 'Bella Vista', cp: '1661' }, destinatario: { nombre: 'Bob Jones', telefono: '+1 305 555 0101', direccion: '1 Ocean Dr', ciudad: 'Miami', cp: '33139' }, items: [{ descripcion: 'Cuaderno', cantidad: 6, valor_unitario: 20 }] };
+  const trucho = await J('POST', '/pdv/pedidos', { ...datos, cotizacion: { ...envio, cp: '33139', total: 1, ganancia: 9999, lineas: [{ texto: 'Regalo', monto: 1 }] } }, lib.H);
+  check('🔴 un pedido que llega con total 1 y ganancia 9.999 se guarda con lo que calcula el servidor (212,59 y 38,18)', trucho.status === 201 && trucho.body.total === 212.59 && trucho.body.ganancia === 38.18 && trucho.body.cotizacion.total === 212.59 && trucho.body.cotizacion.lineas.length === 4 && trucho.body.punto === 'Librería del Centro', JSON.stringify(trucho.body).slice(0, 300));
+  const pesado = await J('POST', '/pdv/pedidos', { ...datos, cotizacion: { ...envio, total: 50, bultos: [{ peso: 55, largo: 40, ancho: 30, alto: 25 }] } }, lib.H);
+  check('y un pedido con una caja que no se puede despachar no se guarda', pesado.status === 400, `${pesado.status} ${JSON.stringify(pesado.body)}`);
+
+  // 🔴 Cada local ve solo lo suyo.
+  const deLib = (await J('GET', '/pdv/pedidos', null, lib.H)).body;
+  const deLib2 = (await J('GET', '/pdv/pedidos', null, lib2.H)).body;
+  const deOpt = (await J('GET', '/pdv/pedidos', null, opt.H)).body;
+  check('🔴 la librería ve su pedido y NO el que cargó la oficina; la óptica no ve ninguno', deLib.length === 1 && deLib[0].id === trucho.body.id && deOpt.length === 0, `${deLib.length} / ${deOpt.length}`);
+  check('el otro usuario de la misma librería ve el mismo pedido', deLib2.length === 1 && deLib2[0].id === trucho.body.id);
+  check('🔴 la óptica no puede abrir el pedido de la librería ni pidiéndolo por número', (await J('GET', `/pdv/pedidos/${trucho.body.id}`, null, opt.H)).status === 404 && (await J('GET', `/pdv/pedidos/${trucho.body.id}`, null, lib.H)).status === 200);
+  const deOficina = (await J('GET', '/pdv/pedidos')).body;
+  check('la oficina ve los de todos, con el nombre del local', deOficina.length === 2 && deOficina[0].punto === 'Librería del Centro' && deOficina[1].punto === null, JSON.stringify(deOficina.map((x) => x.punto)));
+
+  // En el navegador, como el empleado de la librería.
+  const ctx3 = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx3.addCookies([{ name: 'nova_session', value: lib.H.Cookie.split('=')[1], url: BASE }]);
+  const p3 = await ctx3.newPage();
+  const errores3 = []; p3.on('pageerror', (e) => errores3.push(e.message));
+  const pedidas = []; const rechazadas = [];
+  p3.on('request', (r) => pedidas.push(r.url()));
+  p3.on('response', (r) => { if (r.status() >= 400) rechazadas.push(`${r.status()} ${r.url()}`); });
+  await p3.goto(`${BASE}/pages/puntos-venta.html`, { waitUntil: 'networkidle' }); await esperar(400);
+  check('el usuario del local entra a su pantalla y la cabecera dice el nombre del local', /puntos-venta\.html/.test(p3.url()) && (await p3.textContent('#pdv-armado')).trim() === 'Librería del Centro', `${p3.url()} · ${await p3.textContent('#pdv-armado')}`);
+  const menu = await p3.$$eval('.sidebar-nav a', (as) => as.filter((a) => a.offsetParent !== null).map((a) => a.textContent.trim()));
+  check('en el menú ve solamente "Puntos de venta" (y el botón de cerrar sesión)', menu.length === 1 && menu[0] === 'Puntos de venta' && (await p3.locator('#btn-logout').isVisible()), JSON.stringify(menu));
+  check('🔴 la pantalla del local no pide el motor de precios ni ninguna ruta de la oficina', !pedidas.some((u) => /\/shared\/|cotizador-core/.test(u)) && rechazadas.length === 0, rechazadas.join(' · ') || pedidas.filter((u) => /shared/.test(u)).join(' · '));
+  await p3.selectOption('#pdv-pais', 'Estados Unidos');
+  const f3 = p3.locator('.pdv-bulto').nth(0); await f3.locator('.b-peso').fill('4,2'); await f3.locator('.b-largo').fill('40'); await f3.locator('.b-ancho').fill('30'); await f3.locator('.b-alto').fill('25');
+  await p3.fill('#pdv-valor', '120'); await esperar(400);
+  check('y cotiza igual que la oficina: 212,59, con su ganancia de 38,18', (await p3.textContent('#pdv-total')).includes('212,59') && (await p3.textContent('#pdv-ganancia')).includes('38,18'), `${await p3.textContent('#pdv-total')} / ${await p3.textContent('#pdv-ganancia')}`);
+  if (process.env.CAPTURA_PDV) await p3.screenshot({ path: process.env.CAPTURA_PDV + '-cotizar.png' });
+  await p3.click('.pdv-tab[data-vista="pedidos"]'); await esperar(400);
+  const lista3 = await p3.textContent('#pdv-pedidos-lista');
+  check('en "Pedidos" ve el de su local, sin la columna "Local" y sin el pedido de la oficina', /Ana Gómez/.test(lista3) && !/Juana Pérez/.test(lista3) && !(await p3.locator('th.pdv-col-local').isVisible()), lista3.replace(/\s+/g, ' ').slice(0, 200));
+  if (process.env.CAPTURA_PDV) await p3.screenshot({ path: process.env.CAPTURA_PDV + '-pedidos.png' });
+  const errLocal = errores3.slice(); const rechLocal = rechazadas.slice();
+  for (const otra of ['envios.html', 'clientes.html', 'cobranzas.html', 'cotizador.html']) { await p3.goto(`${BASE}/pages/${otra}`); await esperar(900); if (!/puntos-venta\.html/.test(p3.url())) break; }
+  check('si escribe a mano la dirección de otra pantalla (envíos, clientes, cobranzas, cotizador) vuelve a la suya', /puntos-venta\.html/.test(p3.url()), p3.url());
+  await p3.goto(`${BASE}/index.html`); await esperar(900);
+  check('y lo mismo con el Dashboard', /puntos-venta\.html/.test(p3.url()), p3.url());
+  check('sin errores de JavaScript ni pedidos rechazados en todo el uso de la pantalla del local', errLocal.length === 0 && rechLocal.length === 0, errLocal.concat(rechLocal).join(' | '));
+  // La oficina, en la misma pantalla, ve la columna Local.
+  await page.reload({ waitUntil: 'networkidle' }); await page.click('.pdv-tab[data-vista="pedidos"]'); await esperar(400);
+  check('la oficina ve en "Pedidos" la columna Local con el nombre de la librería', (await page.locator('th.pdv-col-local').isVisible()) && /Librería del Centro/.test(await page.textContent('#pdv-pedidos-lista')));
+  // Al desactivarlo se le corta la sesión en el momento.
+  const baja = await J('PATCH', `/usuarios/${lib.alta.body.id}`, { activo: 0 });
+  check('al desactivar al usuario del local se le cierra la sesión en el momento', baja.status === 200 && (await J('GET', '/pdv/pantalla', null, lib.H)).status === 401);
 
   check('sin errores de JavaScript', errores.length === 0, errores.join(' | '));
   await browser.close();

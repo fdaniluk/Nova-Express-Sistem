@@ -1,7 +1,10 @@
-// Puntos de venta (01/12/2026). Por ahora solo administradores (ver routes/index.js).
+// Puntos de venta (01/12/2026). Entran los administradores y los usuarios de cada local
+// (29/12/2026, ver routes/index.js y middleware/auth.js). Todo lo de acá lo puede llamar
+// alguien de afuera: no se entrega nada que no sea de su propio local.
 const express = require('express');
 const pdv = require('../services/pdv.service');
 const Configuracion = require('../models/configuracion.model');
+const { requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 const seguro = (fn) => async (req, res) => {
@@ -12,17 +15,37 @@ const seguro = (fn) => async (req, res) => {
   }
 };
 
-// Tarifa y porcentajes vigentes del cotizador de puntos de venta.
-// Lleva también el fuel de Nova (el de Configuración): el cotizador lo usa en segundo plano.
-router.get('/config', seguro(async (req, res) => {
+// Lo que la pantalla necesita para dibujarse: topes de caja y países. La tabla de tarifa y
+// los porcentajes NO viajan (el precio se calcula en /cotizar).
+router.get('/pantalla', seguro(async (req, res) => {
+  res.json({ ...pdv.configPantalla(), punto: req.usuario.punto || null, es_oficina: !req.usuario.punto_id });
+}));
+
+// La tarifa y los porcentajes completos: solo la oficina.
+router.get('/config', requireAdmin, seguro(async (req, res) => {
   const fuel = await Configuracion.obtenerFuelNova();
   res.json({ ...pdv.config(), fuel_pct: Number(fuel && fuel.fuel_pct) || 0, motivos: pdv.MOTIVOS });
 }));
 
-// Pedidos: los datos del envío que el local le manda a la oficina.
-router.get('/pedidos', seguro(async (req, res) => res.json(await pdv.listarPedidos())));
+// El precio de un envío. Se calcula acá y vuelve solo el resultado.
+router.post('/cotizar', seguro(async (req, res) => {
+  const r = await pdv.cotizar(req.body || {});
+  delete r.cotizacion; // la foto que se guarda la arma el servidor al crear el pedido
+  res.json(r);
+}));
+
+// ¿Ese código postal queda en zona alejada? (para avisarlo apenas se tipea)
+router.get('/zona', seguro(async (req, res) => {
+  res.json({ zona: await pdv.zonaDeEntrega(String(req.query.pais || '').slice(0, 80), String(req.query.cp || '').slice(0, 12)) });
+}));
+
+// Los locales cargados (para el alta de usuarios): solo la oficina.
+router.get('/puntos', requireAdmin, seguro(async (req, res) => res.json(await pdv.listarPuntos())));
+
+// Pedidos: los datos del envío que el local le manda a la oficina. Cada local ve los suyos.
+router.get('/pedidos', seguro(async (req, res) => res.json(await pdv.listarPedidos(req.usuario))));
 router.get('/pedidos/:id', seguro(async (req, res) => {
-  const p = await pdv.obtenerPedido(Number(req.params.id));
+  const p = await pdv.obtenerPedido(Number(req.params.id), req.usuario);
   if (!p) return res.status(404).json({ error: 'Pedido no encontrado' });
   res.json(p);
 }));

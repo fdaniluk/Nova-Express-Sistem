@@ -8,7 +8,7 @@ const { initDb, getDb } = require('./db');
 const { migrarColumnas: migrarColumnasliquidacion } = require('./models/liquidacion.model');
 const { hacerBackup } = require('./services/backup.service');
 const { borrarSesionesExpiradas } = require('./models/auth.model');
-const { requireAuth } = require('./middleware/auth');
+const { requireAuth, soloOficina } = require('./middleware/auth');
 const { corsWeb } = require('./middleware/origen-web');
 
 const app = express();
@@ -50,7 +50,8 @@ app.get('/cotizar/:codigo', (req, res) => {
 app.use(express.static(frontendPath));
 // /shared lleva el motor de precios con las tablas de COSTO de DHL y UPS adentro: solo con
 // sesión (29/09/2026). La página pública de cotización no lo carga (cotiza en el servidor).
-app.use('/shared', requireAuth, express.static(path.join(__dirname, '../../shared')));
+// Tampoco se le entrega a un usuario de un punto de venta (29/12/2026): es gente de afuera.
+app.use('/shared', requireAuth, soloOficina, express.static(path.join(__dirname, '../../shared')));
 
 app.use((err, req, res, next) => {
   console.error(err);

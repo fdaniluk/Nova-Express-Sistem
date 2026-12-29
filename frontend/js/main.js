@@ -114,6 +114,10 @@ window.NovaUtils = {
 (function contadorSalud() {
   const link = document.querySelector('.sidebar-nav a[href$="salud.html"]');
   if (!link || !window.NovaAPI || !NovaAPI.salud || !NovaAPI.salud.ultima) return;
+  // Un usuario de un punto de venta (29/12/2026) no tiene Salud ni nada de la oficina: no se
+  // le pregunta. Si todavía no se sabe quién es (primera entrada), se espera al aviso del
+  // portero (auth-guard.js) en vez de preguntar a ciegas.
+  const pedir = () => {
   NovaAPI.salud.ultima().then((u) => {
     if (!u || !(u.rojo > 0)) return;
     const b = document.createElement('span');
@@ -122,6 +126,11 @@ window.NovaUtils = {
     b.title = `${u.rojo} chequeo${u.rojo === 1 ? '' : 's'} en rojo (${String(u.corrida_en || '').slice(0, 16)}): ` + (u.rojos || []).map((r) => r.titulo).join(' · ');
     link.appendChild(b);
   }).catch(() => {});
+  };
+  let decidido = false;
+  const decidir = (u) => { if (decidido || !u) return; decidido = true; if (!u.punto_id) pedir(); };
+  decidir(window.currentUser);
+  window.addEventListener('nova:usuario', (e) => decidir(e.detail));
 })();
 
 // ── Cambio de módulo más rápido (03/11/2026) ─────────────────────────────────

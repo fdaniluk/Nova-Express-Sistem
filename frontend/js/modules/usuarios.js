@@ -79,19 +79,23 @@
 
     tabla.innerHTML = usuarios.map(function (u) {
       const esAdmin = u.rol === 'admin';
-      const permisos = esAdmin
+      // Usuario de un punto de venta: no lleva rol ni permisos de la oficina.
+      const esPdv = !!u.punto_id;
+      const permisos = esPdv
+        ? '<span class="em usr-todos">solo la pantalla de Puntos de venta</span>'
+        : esAdmin
         ? '<span class="em usr-todos">todos</span>'
         : `<div class="usr-perm-mini">${PERMISOS.map(([k, label]) => `<button type="button" class="usr-mini ${u[k] ? 'on' : ''}" data-id="${u.id}" data-permiso="${k}" title="${u[k] ? 'Quitar' : 'Dar'} permiso: ${label}">${label}</button>`).join('')}</div>`;
       return `
         <tr class="${u.activo ? '' : 'usr-inactivo'}">
           <td><strong>${esc(u.usuario)}</strong></td>
-          <td>
+          <td>${esPdv ? `<strong>Punto de venta</strong><br><span class="em">${esc(u.punto || '')}</span>` : `
             <select class="inline-select" data-id="${u.id}" data-action="rol" ${u.activo ? '' : 'disabled'}>
               <option value="empleado" ${u.rol === 'empleado' ? 'selected' : ''}>Empleado</option>
               <option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Administrador</option>
-            </select>
+            </select>`}
           </td>
-          <td>${permisos}${u.activo ? avisosHtml(u) : ''}</td>
+          <td>${permisos}${u.activo && !esPdv ? avisosHtml(u) : ''}</td>
           <td class="usr-acceso">${ultimoAcceso(u.ultimo_acceso)}</td>
           <td><span class="usr-chip ${u.activo ? 'usr-chip-ok' : 'usr-chip-gris'}">${u.activo ? 'activo' : 'inactivo'}</span></td>
           <td>
@@ -183,12 +187,26 @@
   function bindForm() {
     document.querySelectorAll('#usr-permisos-alta input[type="checkbox"]').forEach((cb) => cb.addEventListener('change', pintarChipsAlta));
     formUsuario.addEventListener('reset', () => setTimeout(pintarChipsAlta, 0));
+    // Punto de venta (29/12/2026): al elegirlo se pide el nombre del local y se esconden los
+    // permisos de la oficina, que ese usuario no lleva.
+    const rolSel = document.getElementById('u-rol');
+    const pintarRol = () => {
+      const pdv = rolSel.value === 'pdv';
+      document.getElementById('u-punto-grupo').classList.toggle('hidden', !pdv);
+      document.getElementById('u-permisos-grupo').classList.toggle('hidden', pdv);
+    };
+    rolSel.addEventListener('change', pintarRol);
+    formUsuario.addEventListener('reset', () => setTimeout(pintarRol, 0));
+    NovaAPI.get('/pdv/puntos').then((ps) => {
+      document.getElementById('u-puntos-lista').innerHTML = ps.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('');
+    }).catch(() => {});
     formUsuario.addEventListener('submit', async function (e) {
       e.preventDefault();
       var data = {
         usuario: document.getElementById('u-usuario').value.trim(),
         password: document.getElementById('u-password').value,
         rol: document.getElementById('u-rol').value,
+        punto: document.getElementById('u-punto').value.trim(),
         ver_dashboard: document.getElementById('u-ver-dashboard').checked ? 1 : 0,
         editar_config: document.getElementById('u-editar-config').checked ? 1 : 0,
         ver_salud: document.getElementById('u-ver-salud').checked ? 1 : 0,
