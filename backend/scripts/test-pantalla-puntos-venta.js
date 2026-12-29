@@ -301,6 +301,11 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   const envio = { pais: 'Estados Unidos', contenido: 'paquete', valor: 120, asegurado: true, bultos: [{ peso: 4.2, largo: 40, ancho: 30, alto: 25 }] };
   const cot = await J('POST', '/pdv/cotizar', envio, lib.H);
   check('el servidor le cotiza: mismo precio que antes hacía la pantalla (212,59 con seguro, ganancia 38,18)', cot.status === 200 && cot.body.estado === 'precio' && cot.body.total === 212.59 && cot.body.ganancia === 38.18 && cot.body.lineas.length === 4 && cot.body.peso_facturable === 6, JSON.stringify(cot.body).slice(0, 300));
+  // Zona de venta por país (29/12/2026): los nombres de la lista de UPS tienen que caer en su zona.
+  const zonaDe = async (pais) => ((await J('POST', '/pdv/cotizar', { ...envio, pais, valor: 50, asegurado: false }, lib.H)).body.datos || {}).destino || '';
+  const zonas = {}; for (const pp of ['Antigua y Barbuda', 'St. Kitts y Nevis', 'San Vicente y Las Granadinas', 'Guyana Francesa', 'Islas Feroe', 'Macedonia', 'Guam', 'Samoa Americana']) zonas[pp] = (await zonaDe(pp)).split(' · ')[1];
+  check('el Caribe con nombre largo y la Guyana Francesa van en América (no en Resto del mundo); Feroe y Macedonia en Europa; Guam y Samoa en Resto del mundo',
+    ['Antigua y Barbuda', 'St. Kitts y Nevis', 'San Vicente y Las Granadinas', 'Guyana Francesa'].every((x) => zonas[x] === 'América') && zonas['Islas Feroe'] === 'Europa' && zonas.Macedonia === 'Europa' && zonas.Guam === 'Resto del mundo' && zonas['Samoa Americana'] === 'Resto del mundo', JSON.stringify(zonas));
   check('una caja de 55 kg no se cotiza ni llamando directo al servidor', (await J('POST', '/pdv/cotizar', { ...envio, bultos: [{ peso: 55, largo: 40, ancho: 30, alto: 25 }] }, lib.H)).body.estado === 'bloqueo');
   check('el aviso de zona alejada por código postal le funciona sin entrar a las rutas de la oficina', (await J('GET', '/pdv/zona?pais=Brasil&cp=07500-000', null, lib.H)).body.zona === 'remota');
 
