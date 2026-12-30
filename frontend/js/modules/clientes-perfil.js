@@ -775,6 +775,9 @@
     const pisadaPor = (unidadEditada, ef) => {
       if (ef.val === null || !gana) return '';
       if (gana.unidad === unidadEditada && gana.nivel === ef.nivel) return '';
+      // Mismo número y misma unidad que lo que manda (ej.: la fila "Todas" en 90 % sobre
+      // celdas en 90 %): se cobra lo que dice la celda, tacharla sería mentir.
+      if (gana.unidad === unidadEditada && Number(gana.val) === Number(ef.val)) return '';
       if (gana.nivel === 'cliente') return `Pisada por el % general del cliente (${gana.val} %), cargado después. Volvé a cargarla y manda de nuevo.`;
       return `Pisada por ${gana.unidad === 'kg' ? 'un precio por kilo' : 'un %'} (${formatoValor(gana.val, gana.unidad)}, ${gana.nivel === 'celda' ? 'esta celda' : gana.nivel === 'banda' ? 'la fila "Todas"' : gana.nivel === 'zona' ? 'la zona' : 'la tabla'}) cargado después. Volvé a cargarla y manda de nuevo.`;
     };
@@ -1052,7 +1055,7 @@
     return `<span class="tarifa-general-linea">General (${esKg ? 'USD/kg' : '%'})
       <input type="number" min="0" step="0.5" class="gen-input" value="${g === null ? '' : g}"
         data-serv="${serv}" data-tipo="${tipo}" placeholder="sin general">
-      <button class="btn btn-primary btn-sm gen-guardar" data-serv="${serv}" data-tipo="${tipo}">Guardar</button>
+      <button class="btn btn-primary btn-sm gen-guardar" data-serv="${serv}" data-tipo="${tipo}" title="Guarda SOLO el general de esta tabla. Los casilleros de la grilla se guardan solos al escribirlos.">Guardar general</button>
       <button class="btn btn-secondary btn-sm gen-quitar ${g === null ? 'hidden' : ''}" data-serv="${serv}" data-tipo="${tipo}">Quitar</button>
       <button class="btn btn-secondary btn-sm gen-vaciar" data-serv="${serv}" data-tipo="${tipo}" title="Borra TODAS las celdas, rangos, zonas y el general de esta tabla, para arrancar de cero. No toca las otras tablas ni la tarifa general del cliente.">Vaciar matriz</button>
     </span>`;
@@ -1113,9 +1116,23 @@
         const propio = !!ob;
         const val = ob ? (unidadTodas === 'kg' ? ob.precio_kg : ob.profit_pct) : null;
         let extra = unidadTodas === 'kg' && propio && val === 0 ? ' cero' : '';
+        // Pisada (30/12): la fila "Todas" está cargada pero en NINGUNA zona se cobra su
+        // número (un general o un precio cargado después la tapa). Antes se veía sana.
+        let pisadaTodas = '';
+        if (propio && editando !== null && !banda.vieja) {
+          const ganan = TARIFAS_ZONAS.map((z) => elegirCandidato(candidatosDe(m, z, banda)));
+          const seCobra = ganan.some((g) => g && g.unidad === unidadTodas && Number(g.val) === Number(val));
+          if (!seCobra && ganan[0]) {
+            const g = ganan[0];
+            pisadaTodas = g.nivel === 'cliente'
+              ? `Pisada por el % general del cliente (${g.val} %), cargado después. Volvé a cargarla y manda de nuevo.`
+              : `Pisada por ${g.unidad === 'kg' ? 'un precio por kilo' : 'un %'} (${formatoValor(g.val, g.unidad)}, ${g.nivel === 'tabla' ? 'el general de la tabla' : g.nivel === 'zona' ? 'la zona' : 'las celdas'}) cargado después. Volvé a cargarla y manda de nuevo.`;
+            extra += ' pisada';
+          }
+        }
         html += `<td class="${banda.vieja ? 'celda-vieja' : 'tarifa-cell'} col-todas ${propio ? 'propio' : 'heredado sin-valor'}${extra}"`
           + ` ${dataST} data-zona="" data-min="${banda.min}" data-max="${maxAttr}" data-val="${propio && val !== null ? val : ''}"`
-          + ` title="${editando === null ? 'Precio de este tramo para las seis zonas.' : 'Precio de este tramo para las seis zonas. Hacé clic para ponerlo.'}">`
+          + ` title="${editando === null ? 'Precio de este tramo para las seis zonas.' : (pisadaTodas ? pisadaTodas + ' Clic para cambiarla.' : 'Precio de este tramo para las seis zonas. Hacé clic para ponerlo.')}">`
           + `${propio && editando !== null ? '<span class="cell-del" title="Quitar el precio de todas las zonas">✕</span>' : ''}`
           + `${propio && editando !== null && !banda.vieja ? ASA_RELLENO : ''}`
           + `<span class="cell-val">${propio ? formatoValor(val, unidadTodas) : '—'}</span></td>`;
@@ -1285,6 +1302,25 @@
     const n = parseFloat(val);
     if (val === '' || !Number.isFinite(n)) return;
     const cuerpo = { servicio: serv, tipo, zona: null, peso_min: null, peso_max: null };
+    // "Manda lo último que se cargó": guardar el general le pone fecha de AHORA y pasa a
+    // pisar todos los casilleros de la tabla. El botón está al lado de la grilla y se lo
+    // apretaba como "guardar la matriz" después de cargar celdas (30/12, Francisco Novoa:
+    // el 90 % recién cargado quedaba tachado por el mismo 79,68 de siempre). Por eso:
+    //   · si el número es el que ya estaba, no se guarda nada (los casilleros ya se guardaron);
+    //   · si cambia y hay casilleros cargados, se avisa antes de pisarlos.
+    {
+      const m = matrices[claveM(serv, tipo)] || {};
+      const tabla = editando === 'kg' ? m.kg : m.pct;
+      const campo = editando === 'kg' ? 'precio_kg' : 'profit_pct';
+      const unidad = editando === 'kg' ? 'kg' : 'pct';
+      const actual = tabla && tabla.general_tabla ? Number(tabla.general_tabla[campo]) : null;
+      const cargados = tabla && Array.isArray(tabla.overrides) ? tabla.overrides.length : 0;
+      if (actual !== null && actual === n) {
+        NovaUtils.showAlert(alertBox, `El general de esta tabla ya era ${formatoValor(n, unidad)}: no se cambió nada. Los casilleros se guardan solos al escribirlos, no hace falta apretar Guardar.`, 'success');
+        return;
+      }
+      if (cargados && !await NovaUtils.confirmar(`OJO: vas a ${actual === null ? 'poner' : 'cambiar'} el general de esta tabla${actual === null ? '' : ` de ${formatoValor(actual, unidad)}`} a ${formatoValor(n, unidad)}.\n\nLa tabla tiene ${NovaUtils.plural(cargados, 'casillero cargado', 'casilleros cargados')}. Manda lo último que se carga: el ${formatoValor(n, unidad)} va a pisar TODOS esos casilleros hasta que los vuelvas a cargar.\n\nLos casilleros no se borran. ¿Seguir?`)) return;
+    }
     try {
       if (editando === 'kg') await NovaAPI.clientes.tarifaKg.guardar(clienteId, { ...cuerpo, precio_kg: n });
       else await NovaAPI.clientes.profit.guardar(clienteId, { ...cuerpo, profit_pct: n });
